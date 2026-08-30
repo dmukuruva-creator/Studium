@@ -10,3 +10,7 @@ __pycache__/
 
 # Built app bundle — generated on demand by ./install_studium.sh / Build Studium App.command
 Studium.app/
+
+# Private working state — never published (see .cycle/DECISIONS.md 2026-08-30)
+.cycle/
+docs/PRESSURE_TEST_*.md
