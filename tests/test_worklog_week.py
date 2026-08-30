@@ -20,6 +20,8 @@ render_worklog_section = worklog_week.render_worklog_section
 replace_worklog_section = worklog_week.replace_worklog_section
 write_weekly_metrics = worklog_week.write_weekly_metrics
 query_activitywatch_active_seconds = worklog_week.query_activitywatch_active_seconds
+local_datetime = worklog_week.local_datetime
+worklog_zone = worklog_week.worklog_zone
 
 BASE = {
     "kind": "pomodoro", "status": "completed", "planned_min": 60, "pauses": 0,
@@ -27,9 +29,13 @@ BASE = {
     "output": {"problems": 0, "correct": 0, "proofs": 0, "pages": 0,
                "cards_reviewed": 0, "note": ""},
 }
+# F18. Studium writes ts_start with toISOString(), i.e. always UTC with a `Z`
+# suffix; before this cycle every fixture here used a numeric offset, which is why
+# five cycles of green tests never saw the bug. Both shapes are represented below,
+# and 2026-08-24T12:00Z is exactly 08:00 in America/New_York.
 ROWS = [
-    {**BASE, "id": "wl_math", "ts_start": "2026-08-24T08:00:00-04:00",
-     "ts_end": "2026-08-24T09:00:00-04:00", "actual_min": 60, "lane": "math",
+    {**BASE, "id": "wl_math", "ts_start": "2026-08-24T12:00:00.000Z",
+     "ts_end": "2026-08-24T13:00:00.000Z", "actual_min": 60, "lane": "math",
      "est_min": 90, "pauses": 1,
      "output": {**BASE["output"], "problems": 10, "correct": 8}},
     {**BASE, "id": "wl_research", "ts_start": "2026-08-25T15:00:00-04:00",
@@ -47,10 +53,51 @@ assert rollup["lanes"]["math"]["hours"] == 1.0
 assert rollup["lanes"]["research"]["rates"]["pages"] == 10.0
 assert rollup["calibration"]["mean_abs_pct"] == 16.67
 assert rollup["contributing_ids"] == ["wl_math", "wl_research"]
+assert rollup["timezone"] == "America/New_York"
+assert sorted(rollup["focus_by_hour"]) == ["08", "15"], rollup["focus_by_hour"]
+
+# F18 -- the falsifying cases. A `Z` row and an offset row for one instant must bin
+# together; a 20:00-local session must not migrate to the next day (or, on a Sunday,
+# the next week); and the zone must be configuration, not a hard-coded constant.
+SAME_INSTANT = [
+    {**BASE, "id": "wl_zulu", "ts_start": "2026-08-26T13:00:00.000Z",
+     "ts_end": "2026-08-26T14:00:00.000Z", "actual_min": 60, "lane": "math", "est_min": 60},
+    {**BASE, "id": "wl_offset", "ts_start": "2026-08-26T09:00:00-04:00",
+     "ts_end": "2026-08-26T10:00:00-04:00", "actual_min": 60, "lane": "math", "est_min": 60},
+]
+same = aggregate_worklog(SAME_INSTANT, "2026-08-24", "2026-08-31")
+assert list(same["focus_by_hour"]) == ["09"], same["focus_by_hour"]
+assert same["focus_by_hour"]["09"]["count"] == 2
+
+# 2026-08-25T00:00Z is 20:00 on Monday 2026-08-24 in America/New_York.
+LATE = [{**BASE, "id": "wl_late", "ts_start": "2026-08-25T00:00:00.000Z",
+         "ts_end": "2026-08-25T01:00:00.000Z", "actual_min": 60, "lane": "research", "est_min": 60}]
+assert aggregate_worklog(LATE, "2026-08-24", "2026-08-31")["completed"] == 1
+assert aggregate_worklog(LATE, "2026-08-25", "2026-09-01")["completed"] == 0
+assert list(aggregate_worklog(LATE, "2026-08-24", "2026-08-31")["focus_by_hour"]) == ["20"]
+
+utc_view = aggregate_worklog(LATE, "2026-08-25", "2026-09-01", tz_name="UTC")
+assert utc_view["completed"] == 1 and list(utc_view["focus_by_hour"]) == ["00"]
+assert utc_view["timezone"] == "UTC"
+
+assert local_datetime("2026-08-25T00:00:00.000Z").hour == 20
+assert local_datetime("2026-08-24T20:00:00-04:00").hour == 20
+for bad in ("2026-08-24T20:00:00", "not-a-timestamp"):
+    try:
+        local_datetime(bad)
+        raise AssertionError(f"naive/invalid timestamp accepted: {bad}")
+    except ValueError:
+        pass
+try:
+    worklog_zone("Not/AZone")
+    raise AssertionError("unusable timezone accepted")
+except ValueError:
+    pass
 
 section = render_worklog_section(rollup, activitywatch_reconciliation(180, 14400))
 assert "<!-- STUDIUM-WORKLOG:START -->" in section
 assert "wl_math" in section and "problems/hour" in section
+assert "America/New_York" in section
 assert "4.00 h" in section and "75.0%" in section
 assert "window titles: omitted" in section
 

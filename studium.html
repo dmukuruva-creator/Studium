@@ -7020,10 +7020,15 @@ function _worklogRollup(records, options) {
     completedPauses += Math.max(0, Number(record.pauses) || 0);
     var est = Number(record.est_min);
     if (isFinite(est) && est > 0) calibrationErrors.push(Math.abs(est - minutes) / est * 100);
-    var hourMatch = String(record.ts_start || '').match(/^\d{4}-\d{2}-\d{2}T(\d{2}):/);
-    if (hourMatch) {
+    // F18. ts_start is written by toISOString(), i.e. always UTC with a Z suffix.
+    // Slicing the hour out of the string reported UTC while labelling it local
+    // (+4 h under EDT). Parse the instant and read the browser's local hour, so a
+    // Z row and an offset row for the same instant land in the same bin.
+    var startedAt = new Date(record.ts_start || '');
+    if (isFinite(startedAt.getTime())) {
+      var hourKey = ('0' + startedAt.getHours()).slice(-2);
       var focus = Math.max(1, Math.min(5, Number(record.focus) || 0));
-      var bin = focusByHour[hourMatch[1]] || (focusByHour[hourMatch[1]] = { total: 0, count: 0, mean: 0, ids: [] });
+      var bin = focusByHour[hourKey] || (focusByHour[hourKey] = { total: 0, count: 0, mean: 0, ids: [] });
       bin.total += focus; bin.count++; bin.ids.push(record.id); bin.mean = rounded(bin.total / bin.count);
     }
   });
@@ -7053,7 +7058,7 @@ function _worklogRollup(records, options) {
       output_per_hour: 'Σ native output units ÷ completed focused hours',
       calibration: 'mean(|est_min − actual_min| ÷ est_min) × 100',
       interruptions: '(completed-session pauses + abandoned sessions) ÷ completed sessions',
-      focus_by_hour: 'mean focus rating grouped by local hour in ts_start',
+      focus_by_hour: 'mean focus rating grouped by ts_start converted to this machine\'s local hour',
     },
   };
 }

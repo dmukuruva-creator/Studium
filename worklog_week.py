@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from studium_server import validate_worklog_record
 
@@ -22,9 +23,38 @@ LANES = ("human", "recruiting", "research", "math", "gate", "build", "errand")
 MAX_WORKLOG_BYTES = 50 * 1024 * 1024
 ACTIVITYWATCH_BASE = "http://127.0.0.1:5600"
 
+# F18. Studium writes every Worklog timestamp with `Date.toISOString()`, which is
+# always UTC (`...Z`). Reading the day or the hour off the raw string therefore
+# reports UTC while calling it local: focus bins land +4 h off under EDT, and any
+# session starting at or after 20:00 local is attributed to the next day and,
+# on a Sunday, the next week. The fix lives here in the consumer rather than in
+# the producer because it is correct for *both* timestamp shapes -- a `Z` row and
+# an offset row for the same instant now bin identically -- whereas rewriting the
+# producer to emit a local offset would leave every already-written `Z` row misread.
+# The zone is configuration, not a constant: default America/New_York, overridable
+# in the same style as STUDIUM_METRICS_ROOT.
+WORKLOG_TZ_NAME = os.environ.get("STUDIUM_WORKLOG_TZ", "America/New_York")
+
 
 def _round2(value: float) -> float:
     return round(value + 1e-10, 2)
+
+
+def worklog_zone(name: str | None = None) -> ZoneInfo:
+    """Resolve the reporting zone, failing closed on an unusable STUDIUM_WORKLOG_TZ."""
+    zone_name = WORKLOG_TZ_NAME if name is None else name
+    try:
+        return ZoneInfo(zone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError(f"unusable Worklog timezone {zone_name!r}: {exc}") from exc
+
+
+def local_datetime(timestamp: str, zone: ZoneInfo | None = None) -> datetime:
+    """Parse any ISO-8601 Worklog timestamp -- `Z` or numeric offset -- into the reporting zone."""
+    parsed = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("Worklog timestamp must include a timezone")
+    return parsed.astimezone(zone or worklog_zone())
 
 
 def load_worklog_jsonl(path: Path) -> list[dict]:
@@ -57,17 +87,21 @@ def load_worklog_jsonl(path: Path) -> list[dict]:
     return rows
 
 
-def aggregate_worklog(rows: list[dict], start_date: str, end_date: str) -> dict:
-    """Compute native-unit metrics for [start_date, end_date), excluding abandoned output/time."""
+def aggregate_worklog(
+    rows: list[dict], start_date: str, end_date: str, tz_name: str | None = None
+) -> dict:
+    """Compute native-unit metrics for [start_date, end_date) in the reporting zone."""
     start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
     if end <= start:
         raise ValueError("weekly range end must follow start")
-    completed, abandoned = [], []
+    zone = worklog_zone(tz_name)
+    completed, abandoned, local_starts = [], [], {}
     for raw in rows:
         record = validate_worklog_record(raw)
-        local_day = datetime.fromisoformat(record["ts_start"].replace("Z", "+00:00")).date()
-        if not start <= local_day < end:
+        local_start = local_datetime(record["ts_start"], zone)
+        if not start <= local_start.date() < end:
             continue
+        local_starts[record["id"]] = local_start
         if record["status"] == "completed":
             completed.append(record)
         elif record["status"] == "abandoned":
@@ -92,7 +126,7 @@ def aggregate_worklog(rows: list[dict], start_date: str, end_date: str) -> dict:
             lane_row["output"][field] += value
         if record["est_min"]:
             calibration_errors.append(abs(record["est_min"] - record["actual_min"]) / record["est_min"] * 100)
-        hour = record["ts_start"][11:13]
+        hour = f"{local_starts[record['id']].hour:02d}"
         focus = focus_bins.setdefault(hour, {"total": 0, "count": 0, "mean": 0.0, "ids": []})
         focus["total"] += record["focus"]
         focus["count"] += 1
@@ -111,6 +145,7 @@ def aggregate_worklog(rows: list[dict], start_date: str, end_date: str) -> dict:
         }
     return {
         "range": {"start": start.isoformat(), "end": end.isoformat()},
+        "timezone": str(zone),
         "completed": len(completed), "abandoned": len(abandoned),
         "total_minutes": _round2(total_minutes), "total_hours": total_hours,
         "lanes": lanes, "output": output, "rates": rates,
@@ -130,7 +165,8 @@ def aggregate_worklog(rows: list[dict], start_date: str, end_date: str) -> dict:
             "output/hour": "sum(native output units) / completed focused hours",
             "effort calibration": "mean(abs(est_min - actual_min) / est_min) * 100",
             "interruption rate": "(completed pauses + abandoned sessions) / completed sessions",
-            "focus by hour": "mean(focus) grouped by local hour in ts_start",
+            "focus by hour": f"mean(focus) grouped by ts_start hour converted to {zone}",
+            "day and week attribution": f"ts_start converted to {zone}, then binned by local date",
         },
     }
 
@@ -195,7 +231,9 @@ def render_worklog_section(rollup: dict, reconciliation: dict) -> str:
         START_MARKER,
         "## Studium Worklog — measured",
         "",
-        f"Range: {rollup['range']['start']} to {rollup['range']['end']} (end exclusive). Source: `System/metrics/worklog.jsonl`.",
+        f"Range: {rollup['range']['start']} to {rollup['range']['end']} (end exclusive), "
+        f"days and hours resolved in {rollup.get('timezone', 'unspecified zone')}. "
+        "Source: `System/metrics/worklog.jsonl`.",
         "",
         f"**Output per focused hour:** {native_rates}",
         "",
@@ -203,7 +241,7 @@ def render_worklog_section(rollup: dict, reconciliation: dict) -> str:
         "",
         f"- Effort calibration: {calibration_text}",
         f"- Interruption rate: {interruption_text}",
-        f"- Focus by local start hour: {focus}",
+        f"- Focus by start hour ({rollup.get('timezone', 'unspecified zone')}): {focus}",
         f"- Completed sessions: {rollup['completed']}; abandoned sessions: {rollup['abandoned']}",
         f"- ActivityWatch reconciliation: {aw_text}",
         f"- Contributing Worklog IDs: `{ids}`",
@@ -248,12 +286,13 @@ def _atomic_write(path: Path, content: str) -> None:
 
 
 def write_weekly_metrics(
-    worklog_path: Path, week_path: Path, week_start: str, activity_seconds: float | None
+    worklog_path: Path, week_path: Path, week_start: str, activity_seconds: float | None,
+    tz_name: str | None = None,
 ) -> dict:
     start = date.fromisoformat(week_start)
     end = start + timedelta(days=7)
     rows = load_worklog_jsonl(Path(worklog_path))
-    rollup = aggregate_worklog(rows, start.isoformat(), end.isoformat())
+    rollup = aggregate_worklog(rows, start.isoformat(), end.isoformat(), tz_name)
     reconciliation = activitywatch_reconciliation(rollup["total_minutes"], activity_seconds)
     section = render_worklog_section(rollup, reconciliation)
     target = Path(week_path)
@@ -334,6 +373,10 @@ def main() -> int:
     parser.add_argument("--week-file", type=Path, required=True)
     parser.add_argument("--week-start", required=True, help="ISO Monday, YYYY-MM-DD")
     parser.add_argument("--activitywatch", choices=("auto", "off"), default="auto")
+    parser.add_argument(
+        "--timezone", default=WORKLOG_TZ_NAME,
+        help="IANA zone the day/hour bins are resolved in (env: STUDIUM_WORKLOG_TZ)",
+    )
     args = parser.parse_args()
     root, worklog, week_file = args.metrics_root.expanduser(), args.worklog.expanduser(), args.week_file.expanduser()
     if not _inside(root, worklog) or not _inside(root, week_file) or worklog.suffix != ".jsonl" or week_file.suffix != ".md":
@@ -341,14 +384,19 @@ def main() -> int:
     start_day = date.fromisoformat(args.week_start)
     if start_day.weekday() != 0:
         parser.error("week-start must be an ISO Monday")
+    zone = worklog_zone(args.timezone)
     activity_seconds = None
     if args.activitywatch == "auto":
-        start_dt = datetime.combine(start_day, time.min).astimezone()
+        # F18: the ActivityWatch window must be the same local week the rollup bins by,
+        # not the machine's own zone, or the cross-check compares different weeks.
+        start_dt = datetime.combine(start_day, time.min, tzinfo=zone)
         activity_seconds = query_activitywatch_active_seconds(start_dt, start_dt + timedelta(days=7))
-    result = write_weekly_metrics(worklog, week_file, start_day.isoformat(), activity_seconds)
+    result = write_weekly_metrics(
+        worklog, week_file, start_day.isoformat(), activity_seconds, tz_name=str(zone)
+    )
     print(json.dumps({
         "ok": True, "path": result["path"], "completed": result["rollup"]["completed"],
-        "activitywatch": result["reconciliation"]["status"],
+        "activitywatch": result["reconciliation"]["status"], "timezone": str(zone),
     }))
     return 0
 

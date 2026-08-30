@@ -34,9 +34,14 @@ function ok(name, condition, detail) {
 }
 function close(a, b) { return Math.abs(a - b) < 0.01; }
 
-[' _worklogRollup', '_quantLogId', '_quantOutputDelta', '_captureQuantOutput'].forEach(function(name) {
-  install(name.trim());
-});
+['_worklogRollup', '_quantLogId', '_quantOutputDelta', '_captureQuantOutput'].forEach(install);
+
+// F18. The app writes ts_start with toISOString(), i.e. always UTC with a Z suffix,
+// so fixtures must carry that shape. `hourKey` is how the app is now specified to
+// bin: parse the instant, take the machine-local hour. Deriving the expected key the
+// same way keeps these assertions true under any runner timezone while still
+// falsifying the old raw-string-slice implementation.
+function hourKey(ts) { return ('0' + new Date(ts).getHours()).slice(-2); }
 
 const base = {
   kind: 'pomodoro', status: 'completed', planned_min: 60, pauses: 0,
@@ -45,9 +50,10 @@ const base = {
   export_state: 'exported',
 };
 const records = [
-  { ...base, id: 'wl_math_1', ts_start: '2026-08-24T08:00:00-04:00', ts_end: '2026-08-24T09:00:00-04:00', actual_min: 60, lane: 'math', est_min: 90, pauses: 1,
+  // Z shape (as the app emits): 2026-08-24T12:00Z is 08:00 in America/New_York.
+  { ...base, id: 'wl_math_1', ts_start: '2026-08-24T12:00:00.000Z', ts_end: '2026-08-24T13:00:00.000Z', actual_min: 60, lane: 'math', est_min: 90, pauses: 1,
     output: { ...base.output, problems: 10, correct: 8, proofs: 1 } },
-  { ...base, id: 'wl_math_2', ts_start: '2026-08-25T10:00:00-04:00', ts_end: '2026-08-25T10:30:00-04:00', actual_min: 30, lane: 'math', est_min: 30, focus: 2,
+  { ...base, id: 'wl_math_2', ts_start: '2026-08-25T14:00:00.000Z', ts_end: '2026-08-25T14:30:00.000Z', actual_min: 30, lane: 'math', est_min: 30, focus: 2,
     output: { ...base.output, problems: 5, correct: 5 } },
   { ...base, id: 'wl_research', ts_start: '2026-08-26T15:00:00-04:00', ts_end: '2026-08-26T17:00:00-04:00', actual_min: 120, lane: 'research', est_min: 120, focus: 5, pauses: 1,
     output: { ...base.output, proofs: 2, pages: 20 } },
@@ -69,9 +75,30 @@ ok('output/hour stays in native auditable units',
   close(rollup.lanes.math.rates.problems, 10) && close(rollup.lanes.research.rates.pages, 10));
 ok('effort calibration is mean absolute proportional error', close(rollup.calibration.mean_abs_pct, 11.11));
 ok('interruption rate includes completed pauses and abandoned sessions', close(rollup.interruptions.per_completed, 1));
-ok('focus-by-hour uses the timestamp local hour', rollup.focus_by_hour['08'].mean === 4 && rollup.focus_by_hour['15'].mean === 5);
+ok('focus-by-hour bins a Z timestamp and an offset timestamp by their local hour',
+  rollup.focus_by_hour[hourKey('2026-08-24T12:00:00.000Z')].mean === 4
+  && rollup.focus_by_hour[hourKey('2026-08-26T15:00:00-04:00')].mean === 5);
 ok('every metric exposes contributing stable ids and formula text',
   rollup.contributing_ids.includes('wl_math_1') && /actual_min/.test(rollup.formulas.hours_by_lane));
+
+console.log('\nTimestamp attribution (F18)');
+const sameInstant = context._worklogRollup([
+  { ...base, id: 'wl_zulu', ts_start: '2026-08-26T13:00:00.000Z', ts_end: '2026-08-26T14:00:00.000Z', actual_min: 60, lane: 'math', est_min: 60 },
+  { ...base, id: 'wl_offset', ts_start: '2026-08-26T09:00:00-04:00', ts_end: '2026-08-26T10:00:00-04:00', actual_min: 60, lane: 'math', est_min: 60 },
+], { exportedOnly: true });
+ok('Z and -04:00 encodings of one instant share a single focus bin',
+  Object.keys(sameInstant.focus_by_hour).length === 1
+  && Object.values(sameInstant.focus_by_hour)[0].count === 2);
+
+// 2026-08-25T00:00Z is 20:00 on 2026-08-24 in America/New_York -- the boundary case
+// where the UTC string slice ('00') and the local hour ('20') diverge.
+const lateTs = '2026-08-25T00:00:00.000Z';
+const lateRollup = context._worklogRollup([
+  { ...base, id: 'wl_late', ts_start: lateTs, ts_end: '2026-08-25T01:00:00.000Z', actual_min: 60, lane: 'math', est_min: 60 },
+], { exportedOnly: true });
+ok('a 20:00-local session bins by its local hour, not the UTC string slice',
+  lateRollup.focus_by_hour[hourKey(lateTs)] !== undefined
+  && (hourKey(lateTs) === lateTs.slice(11, 13) || lateRollup.focus_by_hour[lateTs.slice(11, 13)] === undefined));
 
 console.log('\nQuant delta identity');
 const quant = [
