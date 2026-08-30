@@ -5,6 +5,7 @@ import importlib
 import io
 import json
 import pathlib
+import re
 import sys
 import tempfile
 from datetime import datetime
@@ -112,8 +113,25 @@ section = render_worklog_section(rollup, activitywatch_reconciliation(180, 14400
 assert "<!-- STUDIUM-WORKLOG:START -->" in section
 assert "wl_math" in section and "problems/hour" in section
 assert "America/New_York" in section
-assert "4.00 h" in section and "75.0%" in section
+assert "4.00 h observed computer-active" in section and "3.00 h logged" in section
+assert re.search(r"coverage \d", section) is None, "F22: no coverage ratio may be rendered"
 assert "window titles: omitted" in section
+
+# F22. ActivityWatch measures computer time only, so logged routinely exceeds
+# active and the old logged/active*100 rendered "coverage 1000.0%; gap -9.00 h"
+# verbatim into week-NN.md. The reading is now one-sided and both totals survive.
+offline_heavy = activitywatch_reconciliation(600, 3600)
+assert offline_heavy["logged_hours"] == 10.0 and offline_heavy["active_hours"] == 1.0
+assert offline_heavy["unobserved_logged_hours"] == 9.0
+assert offline_heavy["unlogged_active_hours"] == 0.0
+assert "coverage_pct" not in offline_heavy and "gap_hours" not in offline_heavy
+computer_heavy = activitywatch_reconciliation(180, 14400)
+assert computer_heavy["unobserved_logged_hours"] == 0.0
+assert computer_heavy["unlogged_active_hours"] == 1.0
+offline_section = render_worklog_section(rollup, offline_heavy)
+assert "At least 9.00 logged hours had no computer activity" in offline_section
+assert re.search(r"coverage \d", offline_section) is None
+assert not re.search(r"-\d+\.\d+ h", offline_section), "F22: no negative gap may be rendered"
 
 original = "# Week 35\n\nUnrelated human notes.\n"
 first = replace_worklog_section(original, section)

@@ -172,16 +172,42 @@ def aggregate_worklog(
 
 
 def activitywatch_reconciliation(logged_minutes: float, activity_seconds: float | None) -> dict:
+    """Report the two measured totals one-sidedly. No ratio: the two are not comparable.
+
+    F22. ActivityWatch measures AFK-filtered *computer* time. Paper proofs, whiteboard
+    work, tutoring, CTC shifts and HAM are real logged work that no computer observes,
+    so logged routinely exceeds active and the old `logged / active * 100` produced
+    readings like `coverage 1000.0%; gap -9.00 h`, rendered verbatim into week-NN.md.
+    A percentage above 100 is not a coverage figure and a negative gap is not a gap;
+    the quantity is meaningless in exactly the math, research and human lanes where
+    most of the real work happens.
+
+    What is replaced is the ratio, not the measurement. Both raw totals are still
+    reported, plus two named one-sided readings, at most one of which is non-zero:
+
+      unobserved_logged_hours   logged work the computer never saw -- a LOWER BOUND on
+                                offline work, because logged and active overlap only
+                                partially; it is not a measurement of offline time.
+      unlogged_active_hours     AFK-filtered computer time with no Worklog session
+                                against it -- likewise a lower bound.
+
+    Neither total is clamped; the clamp is only on which of the two one-sided readings
+    is populated, and the other is reported as an explicit 0.0 rather than suppressed.
+    """
     if activity_seconds is None:
         return {"status": "unavailable", "logged_hours": _round2(logged_minutes / 60)}
     if not isinstance(activity_seconds, (int, float)) or isinstance(activity_seconds, bool) or activity_seconds < 0:
         raise ValueError("ActivityWatch active seconds must be non-negative")
-    active_minutes = activity_seconds / 60
+    logged_seconds = logged_minutes * 60
     return {
         "status": "measured", "logged_hours": _round2(logged_minutes / 60),
         "active_hours": _round2(activity_seconds / 3600),
-        "coverage_pct": _round2(logged_minutes / active_minutes * 100) if active_minutes else None,
-        "gap_hours": _round2((active_minutes - logged_minutes) / 60),
+        "unobserved_logged_hours": _round2(max(0.0, logged_seconds - activity_seconds) / 3600),
+        "unlogged_active_hours": _round2(max(0.0, activity_seconds - logged_seconds) / 3600),
+        "basis": (
+            "one-sided; ActivityWatch observes computer time only, so neither total "
+            "bounds the other and no coverage ratio is reported"
+        ),
         "redaction": "window titles: omitted; URLs: omitted; raw events: omitted",
     }
 
@@ -233,10 +259,13 @@ def render_worklog_section(rollup: dict, reconciliation: dict) -> str:
         if any(rollup["output"][field] for field in OUTPUT_FIELDS) else "not measured"
     )
     if reconciliation["status"] == "measured":
-        coverage = "not measured" if reconciliation["coverage_pct"] is None else f"{reconciliation['coverage_pct']:.1f}%"
         aw_text = (
-            f"{reconciliation['active_hours']:.2f} h active vs {reconciliation['logged_hours']:.2f} h logged; "
-            f"coverage {coverage}; gap {reconciliation['gap_hours']:.2f} h. {reconciliation['redaction']}."
+            f"{reconciliation['logged_hours']:.2f} h logged; "
+            f"{reconciliation['active_hours']:.2f} h observed computer-active. "
+            f"At least {reconciliation['unobserved_logged_hours']:.2f} logged hours had no "
+            f"computer activity; at least {reconciliation['unlogged_active_hours']:.2f} "
+            f"computer-active hours had no logged session. "
+            f"{reconciliation['basis']}. {reconciliation['redaction']}."
         )
     else:
         aw_text = "ActivityWatch unavailable; intentional Worklog hours are still measured. window titles: omitted; URLs: omitted; raw events: omitted."
