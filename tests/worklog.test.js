@@ -111,7 +111,7 @@ function ok(name, condition, detail) {
   ok('bound focus starts and persists as running', context.pomoStart() === true && context.S.pomo.running && context.S.workDraft.status === 'running');
   context.pomoPause();
   ok('pause is durable and increments interruption count', !context.S.pomo.running && context.S.workDraft.status === 'paused' && context.S.workDraft.pauses === 1);
-  install('workOpenCloseout');
+  ['_captureQuantOutput', 'workOpenCloseout'].forEach(install);
   context.S.quantLog = [{ id: 'qd_new', ts: now, answered: 6, correct: 5, scope: { topic: 'Combinatorics' } }];
   context.S.workDraft.status = 'running'; context.S.workDraft.run_started_ms = now; context.S.workDraft.quant_seen_ids = []; context.S.pomo.running = true;
   context.workOpenCloseout('abandoned');
