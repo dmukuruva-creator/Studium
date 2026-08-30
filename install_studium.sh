@@ -91,6 +91,15 @@ check_bundle() {
   if [ ! -d "$resources/vendor" ]; then
     printf 'DRIFT: missing %s (vendored offline assets)\n' "$resources/vendor" >&2; failed=1
   fi
+  # The tree hash catches any change to vendor/ after a build, but two empty trees
+  # hash alike -- so name the keystone assets explicitly. Without these the app loses
+  # math rendering and PDF import while every hash still agrees.
+  for asset in vendor/katex/katex.min.js vendor/katex/katex.min.css \
+               vendor/pdfjs/pdf.min.js vendor/pdfjs/pdf.worker.min.js; do
+    if [ ! -s "$resources/$asset" ]; then
+      printf 'DRIFT: missing or empty %s\n' "$resources/$asset" >&2; failed=1
+    fi
+  done
   [ "$failed" -eq 0 ] || return 1
 
   local expected_html expected_server expected_launcher

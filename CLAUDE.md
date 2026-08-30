@@ -31,9 +31,9 @@ python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 
 # Counts below were re-derived from each suite's own output on 2026-08-30. Never
 # copy a total from a document; recount. 15 suites report a count and those sum to
-# 430; cache.test.js is green but reports no total, so it is not in the sum.
-# (2026-08-29 baseline was 354 across 13 suites; cycle 06 added bundle-freshness 31
-#  and offline 45. 354 + 31 + 45 = 430. No assertion was removed.)
+# 435; cache.test.js is green but reports no total, so it is not in the sum.
+# (2026-08-29 baseline was 354 across 13 suites; cycle 06 added bundle-freshness 36
+#  and offline 45. 354 + 36 + 45 = 435. No assertion was removed.)
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
@@ -48,7 +48,7 @@ node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
 node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
 node tests/worklog-analytics.test.js  # W-C2 rollups, Quant join, timestamp zone — 17
 node tests/launch.test.js        # origin, lifecycle, package integrity — 18 (needs loopback bind)
-node tests/bundle-freshness.test.js  # stale-bundle refusal + surface identity — 31 (needs loopback bind)
+node tests/bundle-freshness.test.js  # stale-bundle refusal + surface identity — 36 (needs loopback bind)
 node tests/offline.test.js       # no CDN loads; vendored assets served + functional — 45
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap

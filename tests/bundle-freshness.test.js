@@ -204,6 +204,36 @@ function infoValue(text, key) {
     /staleness not checked/.test(orphan.stderr), orphan.stderr);
   fs.renameSync(movedSrc, src);
 
+  // ── 13. An empty vendor/ must not build ──────────────────────────────────
+  // Two empty trees hash alike, so the tree fingerprint alone would accept a bundle
+  // with no offline assets at all. The keystone-asset check is what closes that.
+  const hollow = path.join(tempRoot, 'hollow');
+  fs.mkdirSync(hollow, { recursive: true });
+  for (const f of SOURCES) fs.copyFileSync(path.join(ROOT, f), path.join(hollow, f));
+  fs.mkdirSync(path.join(hollow, 'vendor'), { recursive: true });
+  fs.chmodSync(path.join(hollow, 'install_studium.sh'), 0o755);
+  fs.chmodSync(path.join(hollow, 'studium_launcher.sh'), 0o755);
+  const hollowOut = path.join(tempRoot, 'hollow-app');
+  fs.mkdirSync(hollowOut, { recursive: true });
+  const hollowBuild = await run('bash', [path.join(hollow, 'install_studium.sh'), '--target', hollowOut, '--no-open'], {}, hollow);
+  ok('a build with an empty vendor/ is rejected', hollowBuild.code !== 0, 'exit=' + hollowBuild.code);
+  ok('the rejection names a missing vendored asset',
+    /vendor\/(katex|pdfjs)/.test(hollowBuild.stderr), hollowBuild.stderr);
+  ok('no bundle was installed from the rejected build',
+    !fs.existsSync(path.join(hollowOut, 'Studium.app')));
+
+  // ── 14. A build with vendor/ entirely absent is rejected earlier still ────
+  const noVendor = path.join(tempRoot, 'novendor');
+  fs.mkdirSync(noVendor, { recursive: true });
+  for (const f of SOURCES) fs.copyFileSync(path.join(ROOT, f), path.join(noVendor, f));
+  fs.chmodSync(path.join(noVendor, 'install_studium.sh'), 0o755);
+  const noVendorOut = path.join(tempRoot, 'novendor-app');
+  fs.mkdirSync(noVendorOut, { recursive: true });
+  const noVendorBuild = await run('bash', [path.join(noVendor, 'install_studium.sh'), '--target', noVendorOut, '--no-open'], {}, noVendor);
+  ok('a build with no vendor/ at all is rejected', noVendorBuild.code !== 0, 'exit=' + noVendorBuild.code);
+  ok('the rejection says which source is missing',
+    /required source missing/.test(noVendorBuild.stderr), noVendorBuild.stderr);
+
   fs.rmSync(tempRoot, { recursive: true, force: true });
   console.log('\nbundle-freshness.test.js: ' + passed + ' passed, ' + failed + ' failed\n');
   process.exit(failed ? 1 : 0);
