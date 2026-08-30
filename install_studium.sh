@@ -3,6 +3,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_NAME="Studium"
+# Bumped to 2 on 2026-08-30 (C06-T1): build-info.txt now records source_dir so a
+# bundle can tell at launch whether the source it was built from has moved on.
+# A schema-1 bundle is intentionally rejected — it cannot prove it is current.
+BUILD_SCHEMA="2"
 INSTALL_DIR="$HOME/Applications"
 MODE="install"
 OPEN_AFTER=1
@@ -53,6 +57,19 @@ check_bundle() {
   local resources="$bundle/Contents/Resources"
   local info="$resources/build-info.txt"
   local failed=0
+
+  # A bundle with no build-info.txt at all predates fingerprinting (before
+  # 2026-08-30). Say so plainly instead of emitting two bare "missing file" lines:
+  # this is the state the ignored 2026-07-25 Studium.app is in, and the useful
+  # verdict is "unverifiable, do not trust", not "a file is absent".
+  if [ ! -f "$info" ]; then
+    printf 'STALE: %s carries no build fingerprint.\n' "$bundle" >&2
+    printf '       It was built before 2026-08-30 and cannot be checked against source.\n' >&2
+    printf '       The 2026-07-25 build predates every cycle 01-05 fix (FSRS lapse, Anthropic 400).\n' >&2
+    printf '       Rebuild:  ./install_studium.sh --target "%s"\n' "$(dirname "$bundle")" >&2
+    printf '       Nothing was changed or removed by this check.\n' >&2
+    return 1
+  fi
   for required in \
     "$bundle/Contents/Info.plist" "$bundle/Contents/MacOS/studium" \
     "$resources/index.html" "$resources/studium_server.py" \
@@ -68,7 +85,8 @@ check_bundle() {
   [ "$(metadata_value "$info" html_sha256)" = "$expected_html" ] || { printf 'DRIFT: HTML source hash differs\n' >&2; failed=1; }
   [ "$(metadata_value "$info" server_sha256)" = "$expected_server" ] || { printf 'DRIFT: server source hash differs\n' >&2; failed=1; }
   [ "$(metadata_value "$info" launcher_sha256)" = "$expected_launcher" ] || { printf 'DRIFT: launcher source hash differs\n' >&2; failed=1; }
-  [ "$(metadata_value "$info" schema)" = "1" ] || { printf 'DRIFT: build metadata schema differs\n' >&2; failed=1; }
+  [ "$(metadata_value "$info" schema)" = "$BUILD_SCHEMA" ] || { printf 'DRIFT: build metadata schema differs (want %s, got "%s")\n' "$BUILD_SCHEMA" "$(metadata_value "$info" schema)" >&2; failed=1; }
+  [ -n "$(metadata_value "$info" source_dir)" ] || { printf 'DRIFT: build metadata records no source directory\n' >&2; failed=1; }
   [ -n "$(metadata_value "$info" built_at)" ] || { printf 'DRIFT: build timestamp missing\n' >&2; failed=1; }
   [ "$(sha256_file "$resources/index.html")" = "$expected_html" ] || { printf 'DRIFT: bundled HTML differs\n' >&2; failed=1; }
   [ "$(sha256_file "$resources/studium_server.py")" = "$expected_server" ] || { printf 'DRIFT: bundled server differs\n' >&2; failed=1; }
@@ -113,8 +131,9 @@ cp "$LAUNCHER_SOURCE" "$STAGED_RESOURCES/studium_launcher.sh"
 BUILD_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 BUILD_NUMBER="$(date -u +'%Y%m%d%H%M%S')"
 cat > "$STAGED_RESOURCES/build-info.txt" << INFO
-schema=1
+schema=$BUILD_SCHEMA
 built_at=$BUILD_AT
+source_dir=$SCRIPT_DIR
 html_sha256=$(sha256_file "$HTML_SOURCE")
 server_sha256=$(sha256_file "$SERVER_SOURCE")
 launcher_sha256=$(sha256_file "$LAUNCHER_SOURCE")
@@ -184,5 +203,6 @@ fi
 SWAP_PENDING=0
 
 printf 'Installed to %s\n' "$APP_PATH"
+printf 'Built from source: %s\n' "$SCRIPT_DIR"
 printf 'Source fingerprint: %s\n' "$(metadata_value "$APP_PATH/Contents/Resources/build-info.txt" html_sha256)"
 if [ "$OPEN_AFTER" -eq 1 ]; then open "$INSTALL_DIR"; fi

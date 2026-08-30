@@ -43,6 +43,31 @@ Double-click **`Build Studium App.command`**. It bundles `studium.html` +
 to run. It's the app's "container": local-only (server binds `127.0.0.1`, keys stay in
 macOS Keychain, your Quant Prep files never leave the machine), no Docker, no daemon.
 
+### Which surface am I looking at?
+
+Two things in this folder are double-clickable and they do **not** run the same code.
+Since 2026-08-30 each says which it is on its first line of output:
+
+| Surface | Runs | First-run line | Can it go stale? |
+|---|---|---|---|
+| `Studium.command` | `studium.html` in **this folder**, live | `Studium: SOURCE build — running studium.html directly from …` | No. It always runs the current source. |
+| `Studium.app` | its **own copy**, frozen at build time | `Studium: PACKAGED build <timestamp> — verified current against …` | Yes — so it now checks. |
+
+A packaged bundle records the source directory and file hashes it was built from. At launch
+it re-checks them and **refuses to start** if the source has changed since, naming what
+changed and how to rebuild. This is deliberate: a bundle built 2026-07-25 kept running for
+five cycles' worth of fixes, including a scheduler bug that corrupted the card store on every
+lapse. A bundle whose source tree is no longer present is *not* blocked — an installed app on
+a machine without the repo is legitimate — it just says staleness could not be checked.
+
+To run a stale bundle anyway, once: `STUDIUM_ALLOW_STALE=1 open /path/to/Studium.app`.
+To see a bundle's status without launching it: `./install_studium.sh --check --target <dir>`.
+
+> ⚠ The `Studium.app` sitting in this folder is a **2026-07-25 build** and is ignored by git.
+> It predates every fix in cycles 01–05. It is not deleted here — that is a pending human
+> decision — but `./install_studium.sh --check --here` reports it as `STALE`, and rebuilding
+> with `./install_studium.sh --here` replaces it with a current, self-verifying bundle.
+
 ## Set up on another computer
 
 Studium is self-contained — no install step, no database, no cloud account. To run
