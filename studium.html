@@ -103,7 +103,7 @@ input.inp{height:42px}
 .pomo-mini{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center}
 .pomo-time{font-family:var(--mono,ui-monospace,monospace);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .pomo-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
-.pomo-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:280px;background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:16px;animation:attnDrop .13s ease;text-align:center}
+.pomo-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:330px;max-height:calc(100vh - 76px);overflow-y:auto;background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:16px;animation:attnDrop .13s ease;text-align:center}
 .pomo-modes{display:flex;gap:4px;justify-content:center;margin-bottom:14px}
 .pomo-mode{flex:1;padding:5px 6px;border-radius:20px;border:1px solid var(--brd);background:transparent;color:var(--mut);font-family:var(--sans);font-size:11px;font-weight:700;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
 .pomo-mode:hover{background:var(--surf)}
@@ -253,18 +253,67 @@ input.inp{height:42px}
         scheduled_days: 0, reps: 0, lapses: 0, state: 0, last_review: null };
     }
     function generatorParameters() { return {}; }
+    // FSRS initial stabilities (w0..w3, in days) for Again/Hard/Good/Easy. The shim
+    // is deliberately a small subset of FSRS rather than the full weight vector, but
+    // these decide whether the four grading buttons mean four different things, so
+    // they are the real values. Previously {Hard:0.6, Good:1.0} both rounded to a
+    // 1-day first interval — the UI collected a distinction the engine discarded.
+    var W_INIT = { 1: 0.2120, 2: 1.2931, 3: 2.3065, 4: 8.2956 };
+    var DECAY = -0.5, FACTOR = 19 / 81;
+    // FSRS's maximum_interval, 100 years. Without it, growth is unbounded and `due`
+    // eventually exceeds the maximum representable Date, at which point iso() throws
+    // RangeError and an unusable card goes back to the store. Twelve consecutive
+    // Easy ratings reach that point under the W_INIT values below; thirteen reach it
+    // under the constants this replaced. Either way the cap is what makes it finite.
+    var MAX_INTERVAL = 36500;
+    // Retrievability at review time: how likely recall was, given how long the card sat.
+    function retrievability(lastReview, now, stability) {
+      if (!lastReview || !(stability > 0)) return 1;
+      var t = (now - new Date(lastReview)) / 86400000;
+      if (!isFinite(t)) return 1;                    // unparseable last_review
+      return Math.pow(1 + FACTOR * Math.max(0, t) / stability, DECAY);
+    }
     function fsrs() {
       return { next: function (card, now, rating) {
         now = now instanceof Date ? now : new Date(now || Date.now());
         var c = Object.assign(createEmptyCard(now), card || {});
         var prevState = c.state || 0;
-        var stability = +c.stability || 0;
+        // Clamp rather than trust: a card round-tripped through JSON, or one whose
+        // fields were overwritten by a model response, can arrive with a negative or
+        // unparseable stability. Math.pow(negative, 0.29605) is NaN, and a NaN
+        // stability written back to the store silently erases the card's history.
+        var stability = +c.stability;
+        stability = isFinite(stability) && stability > 0 ? stability : 0;
         var difficulty = Math.min(10, Math.max(1,
           (+c.difficulty || 5) + (({ 1: 1.2, 2: 0.4, 3: -0.2, 4: -0.8 })[rating] || 0)));
         var lapses = +c.lapses || 0, reps = (+c.reps || 0) + 1, intervalDays, due;
         if (rating === Rating.Again) {
           if (prevState === 2) lapses += 1;
-          stability = Math.max(0.4, stability * 0.4);
+          if (!stability) {
+            stability = W_INIT[1];                                // first-ever rating
+          } else {
+            // FSRS post-lapse stability. Forgetting RESETS a card; it does not
+            // discount it. The old `stability * 0.4` left a long-interval card with
+            // so much stability that one correct answer rescheduled it FURTHER out
+            // than before the lapse (measured: 858d -> fail -> 883d). Because
+            // mastery is derived from retrievability, a card the user could not
+            // answer then reported as mastered, and readiness was computed from it.
+            // FSRS raises post-lapse stability when recall was already unlikely — the
+            // e^(w14(1-R)) term — on the reasoning that forgetting something you were
+            // due to forget is uninformative. Left uncapped that term reaches x9.68 on
+            // a badly overdue card, sForget exceeds S, the Math.min below returns S,
+            // and the lapse becomes a NO-OP: exactly the F1 defect, surviving at short
+            // intervals. Capping the bonus at its on-schedule value (R = 0.90, the
+            // retention the interval was chosen for) is a deliberate departure from
+            // stock FSRS: answering late does not earn credit for having forgotten.
+            // Answering EARLY still earns a larger penalty, which is correct.
+            var r = Math.max(0.9, retrievability(c.last_review, now, stability));
+            var sForget = 1.9395
+              * Math.pow(difficulty, -0.11)
+              * (Math.pow(stability + 1, 0.29605) - 1)
+              * Math.exp(2.2698 * (1 - r));
+            stability = Math.max(W_INIT[1], Math.min(sForget, stability));
+          }
           intervalDays = 0;
           due = new Date(now.getTime() + 10 * 60000);            // ~10-min relearn step
           c.state = prevState === 2 ? 3 : 1;
@@ -272,9 +321,14 @@ input.inp{height:42px}
           var mult = ({ 2: 1.2, 3: 2.5, 4: 4.0 })[rating] || 2.5; // Hard/Good/Easy growth
           stability = stability
             ? stability * mult * (1 + (5 - difficulty) * 0.05)     // easier cards grow faster
-            : (({ 2: 0.6, 3: 1.0, 4: 2.5 })[rating] || 1.0);       // first success
-          stability = Math.max(0.4, stability);
-          intervalDays = Math.max(rating === Rating.Hard ? 0 : 1, Math.round(stability));
+            : (W_INIT[rating] || W_INIT[3]);                       // first success
+          stability = Math.min(MAX_INTERVAL, Math.max(0.4, stability));
+          // intervalDays may legitimately round to 0 during relearning (a Hard on a
+          // card whose stability has collapsed). That is the sub-day learning step,
+          // not a bug — keep the 0.007d (~10 min) floor on the DUE DATE while letting
+          // scheduled_days record the honest 0. Flooring intervalDays at 1 instead
+          // would push a card the user is actively struggling with out to a full day.
+          intervalDays = Math.min(MAX_INTERVAL, Math.round(stability));
           due = new Date(now.getTime() + Math.max(0.007, intervalDays) * 86400000);
           c.state = 2;                                            // Review
         }
@@ -333,6 +387,19 @@ const MODEL_ID_ALIASES = {
   'gemini-1.5-pro': 'gemini-2.5-pro',
 };
 
+// Sampling parameters (temperature / top_p / top_k) were REMOVED on the Opus 4.7+
+// family and on the 5 generation — sending one returns HTTP 400. Sonnet 4.6, Opus 4.6
+// and Haiku 4.5 still accept them, and grading deliberately runs at temperature 0, so
+// this is gated per model rather than dropped globally. Every /proxy/anthropic call
+// site must consult this; tests/models.test.js guards that at the source level.
+function modelAcceptsSampling(modelId) {
+  // ALLOWLIST, so this fails CLOSED. Omitting temperature always yields a valid
+  // request; sending it to a model that removed sampling is a hard 400. An id this
+  // does not recognise — a model released after this line was written — therefore
+  // loses sampling control rather than breaking outright.
+  return /^claude-(?:haiku-|sonnet-4-(?:5|6)|opus-4-(?:5|6)|3)/.test(String(modelId || ''));
+}
+
 // ════════════════════════════════════════════
 // JSON SCHEMAS (schema-constrained output — N8)
 // ════════════════════════════════════════════
@@ -341,7 +408,7 @@ var _QUIZ_ITEM_SCHEMA = {
   properties: {
     question: { type: 'string' }, hint: { type: 'string' },
     answer: { type: 'string' }, topic: { type: 'string' },
-    sourceSection: { type: 'string' },
+    sourceSection: { type: 'string' }, sourceDoc: { type: 'string' },
   },
   required: ['question', 'hint', 'answer', 'topic'],
   additionalProperties: false,
@@ -358,7 +425,7 @@ var SCHEMA_CARD = {
     properties: {
       front: { type: 'string' }, back: { type: 'string' },
       note: { type: 'string' }, topic: { type: 'string' },
-      sourceSection: { type: 'string' },
+      sourceSection: { type: 'string' }, sourceDoc: { type: 'string' },
     },
     required: ['front', 'back', 'topic'], additionalProperties: false,
   }}},
@@ -393,7 +460,7 @@ const S = {
   profile: { level: '', goal: '' },
   solveInput: '', solveResult: null, solveBusy: false,
   extractWarnings: [],
-  coverage: {}, // {sectionTitle: {quizzed:N, carded:N}}
+  coverage: {}, // {"cov2|<doc>|<sectionId>": {quizzed:N, carded:N}}; legacy title keys migrate lazily
   meta: { dailyNewCap: 10, examDate: null, suspendedCards: [], calibration: { total: 0, overconfident: 0 } },
   cfg: {
     activeModel: 'claude-sonnet-4-6',
@@ -428,6 +495,13 @@ const S = {
   pomoCfg: { focus: 25, short: 5, long: 15, longEvery: 4, sound: true }, // Pomodoro durations (min) + long-break cadence (persisted)
   pomoLog: [],             // completed focus sessions [{ts, min}] — powers focus-time analytics (persisted)
   pomoOpen: false,         // Pomodoro panel open/closed (transient)
+  workLog: [],             // durable Worklog sessions; exported one-way to System/metrics
+  workDraft: null,         // durable active/paused/closeout Pomodoro record
+  workTasks: [],           // read-only TODAY.md task bindings (transient)
+  workTasksState: 'idle',  // idle|loading|ready|error (transient)
+  workTasksError: '',      // truthful TODAY.md read/format error (transient)
+  workExport: { pending: 0, lastError: '' }, // durable export health summary
+  workAnalyticsPeriod: 'week', workAnalyticsLane: 'all', // transient Worklog view filters
   quantImport: '',         // in-progress paste in the bank importer
   quantBankFile: 'problems.json', // user-entered bank file/sub-path to retrieve from the Quant Prep folder
   quantThemesText: null,   // cached Quant_Themes.tex contents (lazy-loaded; null = not yet fetched)
@@ -439,7 +513,7 @@ const S = {
 function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } }
 var _lsWarned = 0;
 function lsSet(k, v) {
-  try { localStorage.setItem(k, JSON.stringify(v)); }
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
   catch (e) {
     // Surface storage-quota failures instead of silently losing data.
     try { console.warn('[studium] localStorage write failed for "' + k + '":', e && e.message); } catch (e3) {}
@@ -448,11 +522,58 @@ function lsSet(k, v) {
       _lsWarned = now;
       try { if (typeof toast === 'function') toast('Storage full — some data may not have saved. Export a backup (Settings) and clear old documents.'); } catch (e2) {}
     }
+    return false;
   }
 }
 
 // ── IndexedDB (docs, cards, cmap) ─────────────────────────────────────────
 var _db = null;
+var _idbWriteQueues = {};
+
+function _storageSnapshot(value) {
+  if (typeof structuredClone === 'function') return structuredClone(value);
+  return JSON.parse(JSON.stringify(value));
+}
+
+function _idbFallbackMarker(store) { return 'sd_idb_fallback_' + store; }
+function _idbFallbackActive(store) { return lsGet(_idbFallbackMarker(store)) === true; }
+function _clearIdbFallback(store, localKey) {
+  try { localStorage.removeItem(_idbFallbackMarker(store)); } catch (e) {}
+  try { localStorage.removeItem(localKey); } catch (e) {}
+}
+
+function _idbError(tx, fallback) {
+  return (tx && tx.error) || fallback || new Error('IndexedDB transaction failed');
+}
+
+function _dbWrite(store, writer) {
+  if (!_db) return Promise.reject(new Error('IndexedDB unavailable'));
+  return new Promise(function(resolve, reject) {
+    var tx;
+    try {
+      tx = _db.transaction(store, 'readwrite');
+      var requests = writer(tx.objectStore(store)) || [];
+      requests.forEach(function(req) {
+        req.onerror = function() {
+          try { tx.abort(); } catch (e) { reject(_idbError(tx, req.error || e)); }
+        };
+      });
+      tx.oncomplete = function() { resolve(); };
+      tx.onerror = function() { reject(_idbError(tx)); };
+      tx.onabort = function() { reject(_idbError(tx)); };
+    } catch (e) {
+      try { if (tx) tx.abort(); } catch (e2) {}
+      reject(e);
+    }
+  });
+}
+
+function _queueIdbWrite(store, job) {
+  var previous = _idbWriteQueues[store] || Promise.resolve();
+  var current = previous.catch(function() {}).then(job);
+  _idbWriteQueues[store] = current;
+  return current;
+}
 
 function _openDB() {
   return new Promise(function(resolve, reject) {
@@ -475,26 +596,25 @@ function _dbAll(store) {
     if (!_db) { resolve([]); return; }
     var req = _db.transaction(store, 'readonly').objectStore(store).getAll();
     req.onsuccess = function() { resolve(req.result || []); };
-    req.onerror   = function() { resolve([]); };
+    req.onerror = function() { resolve([]); };
   });
 }
 
 function _dbPutAll(store, items) {
-  if (!_db || !items.length) return Promise.resolve();
-  return new Promise(function(resolve) {
-    var tx = _db.transaction(store, 'readwrite');
-    var os = tx.objectStore(store);
-    items.forEach(function(item) { os.put(item); });
-    tx.oncomplete = resolve; tx.onerror = resolve;
+  return _dbWrite(store, function(os) {
+    return items.map(function(item) { return os.put(item); });
   });
 }
 
 function _dbClear(store) {
-  return new Promise(function(resolve) {
-    if (!_db) { resolve(); return; }
-    var tx = _db.transaction(store, 'readwrite');
-    tx.objectStore(store).clear().onsuccess = resolve;
-    tx.onerror = resolve;
+  return _dbWrite(store, function(os) { return [os.clear()]; });
+}
+
+function _dbReplaceAll(store, items) {
+  return _dbWrite(store, function(os) {
+    var requests = [os.clear()];
+    items.forEach(function(item) { requests.push(os.put(item)); });
+    return requests;
   });
 }
 
@@ -503,46 +623,52 @@ function _dbGetCmap() {
     if (!_db) { resolve(null); return; }
     var req = _db.transaction('cmap', 'readonly').objectStore('cmap').get('main');
     req.onsuccess = function() { resolve(req.result || null); };
-    req.onerror   = function() { resolve(null); };
+    req.onerror = function() { resolve(null); };
   });
 }
 
 function _dbPutCmap(cmap) {
-  return new Promise(function(resolve) {
-    if (!_db) { resolve(); return; }
-    var tx = _db.transaction('cmap', 'readwrite');
-    tx.objectStore('cmap').put(cmap, 'main');
-    tx.oncomplete = resolve; tx.onerror = resolve;
-  });
+  return _dbWrite('cmap', function(os) { return [os.put(cmap, 'main')]; });
 }
 
 function _dbAddReview(review) {
-  return new Promise(function(resolve) {
-    if (!_db) { resolve(); return; }
-    var tx = _db.transaction('reviews', 'readwrite');
-    tx.objectStore('reviews').add(review);
-    tx.oncomplete = resolve; tx.onerror = resolve;
+  var snapshot = _storageSnapshot(review);
+  return _queueIdbWrite('reviews', function() {
+    return _dbWrite('reviews', function(os) { return [os.add(snapshot)]; });
   });
 }
 
-async function _idbSaveDocs()  { await _dbClear('docs');  await _dbPutAll('docs', S.docs);   }
-async function _idbSaveCards() { await _dbClear('cards'); await _dbPutAll('cards', S.cards); }
-async function _idbSaveCmap()  { if (S.cmap) await _dbPutCmap(S.cmap); else await _dbClear('cmap'); }
-async function _idbSaveHist()  { await _dbClear('hist');  await _dbPutAll('hist', S.hist);   }
-function _idbAddHistEntry(entry) {
-  return new Promise(function(resolve) {
-    if (!_db) { resolve(); return; }
-    var tx = _db.transaction('hist', 'readwrite');
-    tx.objectStore('hist').put(entry);
-    tx.oncomplete = resolve; tx.onerror = resolve;
+function _idbSaveDocs(items) {
+  var snapshot = _storageSnapshot(items == null ? S.docs : items);
+  return _queueIdbWrite('docs', function() { return _dbReplaceAll('docs', snapshot); });
+}
+function _idbSaveCards(items) {
+  var snapshot = _storageSnapshot(items == null ? S.cards : items);
+  return _queueIdbWrite('cards', function() { return _dbReplaceAll('cards', snapshot); });
+}
+function _idbSaveCmap(value) {
+  var snapshot = _storageSnapshot(value === undefined ? S.cmap : value);
+  return _queueIdbWrite('cmap', function() {
+    return snapshot ? _dbPutCmap(snapshot) : _dbClear('cmap');
   });
 }
-function _idbUpdateHistEntry(entry) {
-  return new Promise(function(resolve) {
-    if (!_db) { resolve(); return; }
-    var tx = _db.transaction('hist', 'readwrite');
-    tx.objectStore('hist').put(entry);
-    tx.oncomplete = resolve; tx.onerror = resolve;
+function _idbSaveHist(items) {
+  var snapshot = _storageSnapshot(items == null ? S.hist : items);
+  return _queueIdbWrite('hist', function() { return _dbReplaceAll('hist', snapshot); });
+}
+
+function _saveWithFallback(store, localKey, value, idbSave) {
+  var snapshot = _storageSnapshot(value);
+  return idbSave(snapshot).then(function() {
+    _clearIdbFallback(store, localKey);
+    return { ok: true, backend: 'indexedDB' };
+  }).catch(function(error) {
+    var saved = lsSet(localKey, snapshot) && lsSet(_idbFallbackMarker(store), true);
+    try { console.warn('[studium] IndexedDB save failed for "' + store + '":', error && error.message); } catch (e) {}
+    if (typeof toast === 'function') toast(saved
+      ? 'Browser database unavailable — saved ' + store + ' to local fallback storage.'
+      : 'Could not save ' + store + '. Export a backup now.');
+    return { ok: saved, backend: saved ? 'localStorage' : 'failed', error: error };
   });
 }
 
@@ -636,20 +762,29 @@ async function loadState() {
     var idbDocs = _idbParallel[0], idbCards = _idbParallel[1], idbCmap = _idbParallel[2], idbHist = _idbParallel[3];
 
     // Migrate once from localStorage if IDB is empty
-    if (!idbDocs.length) {
+    if (_idbFallbackActive('docs')) {
+      setDocs(lsGet('sd_docs') || []);
+    } else if (!idbDocs.length) {
       setDocs(lsGet('sd_docs') || []);
       if (S.docs.length) { await _dbPutAll('docs', S.docs); try { localStorage.removeItem('sd_docs'); } catch {} }
     } else { setDocs(idbDocs); }
 
-    if (!idbCards.length) {
+    if (_idbFallbackActive('cards')) {
+      S.cards = lsGet('sd_cards') || [];
+    } else if (!idbCards.length) {
       S.cards = lsGet('sd_cards') || [];
       if (S.cards.length) { await _dbPutAll('cards', S.cards); try { localStorage.removeItem('sd_cards'); } catch {} }
     } else { S.cards = idbCards; }
 
-    S.cmap = idbCmap || lsGet('sd_cmap') || null;
-    if (!idbCmap && S.cmap) { await _dbPutCmap(S.cmap); try { localStorage.removeItem('sd_cmap'); } catch {} }
+    if (_idbFallbackActive('cmap')) S.cmap = lsGet('sd_cmap') || null;
+    else {
+      S.cmap = idbCmap || lsGet('sd_cmap') || null;
+      if (!idbCmap && S.cmap) { await _dbPutCmap(S.cmap); try { localStorage.removeItem('sd_cmap'); } catch {} }
+    }
 
-    if (!idbHist.length) {
+    if (_idbFallbackActive('hist')) {
+      S.hist = lsGet('sd_hist') || [];
+    } else if (!idbHist.length) {
       var lsHist = lsGet('sd_hist') || [];
       if (lsHist.length) {
         // Assign stable IDs to migrated entries
@@ -680,7 +815,10 @@ async function loadState() {
   S.checkpointLog   = lsGet('sd_checkpointlog')   || [];
   S.pomoLog         = lsGet('sd_pomolog')         || [];
   S.pomoCfg         = Object.assign({ focus: 25, short: 5, long: 15, longEvery: 4, sound: true }, lsGet('sd_pomocfg') || {});
-  S.pomo.remainingMs = (S.pomoCfg.focus || 25) * 60000;
+  S.workLog         = (lsGet('sd_worklog') || []).filter(function(record) { return _validateWorkRecord(record).ok; });
+  S.workDraft       = lsGet('sd_workdraft') || null;
+  S.workExport      = Object.assign({ pending: 0, lastError: '' }, lsGet('sd_workexport') || {});
+  _resumeWorkDraft();
   var savedMeta = lsGet('sd_meta');
   if (savedMeta && typeof savedMeta === 'object') Object.assign(S.meta, savedMeta);
   S.analytics = normalizeAnalytics(lsGet('sd_analytics'));
@@ -727,10 +865,10 @@ async function loadState() {
   });
 }
 
-function saveDocs()  { _idbSaveDocs().catch(function() { lsSet('sd_docs', S.docs); }); }
-function saveCards() { _idbSaveCards().catch(function() { lsSet('sd_cards', S.cards); }); }
-function saveCmap()  { _idbSaveCmap().catch(function() { lsSet('sd_cmap', S.cmap); }); }
-function saveHist()        { _idbSaveHist().catch(function() { lsSet('sd_hist', S.hist); }); }
+function saveDocs()  { return _saveWithFallback('docs',  'sd_docs',  S.docs,  _idbSaveDocs);  }
+function saveCards() { return _saveWithFallback('cards', 'sd_cards', S.cards, _idbSaveCards); }
+function saveCmap()  { return _saveWithFallback('cmap',  'sd_cmap',  S.cmap,  _idbSaveCmap);  }
+function saveHist()  { return _saveWithFallback('hist',  'sd_hist',  S.hist,  _idbSaveHist);  }
 function saveCfg()         { lsSet('sd_cfg',          getSafeCfg());     }
 function saveMeta()        { lsSet('sd_meta',         S.meta);           }
 function saveProfile()     { lsSet('sd_profile',      S.profile);        }
@@ -768,6 +906,19 @@ function setDocs(docs) {
   bumpDocsVersion();
 }
 
+function _stableHash(value) {
+  var h = 2166136261;
+  String(value || '').split('').forEach(function(ch) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  });
+  return (h >>> 0).toString(36);
+}
+
+function _stableSectionId(docName, path, occurrence) {
+  return 'sec-' + _stableHash(String(docName || '') + '\u0000' + String(path || '') + '\u0000' + String(occurrence || 0));
+}
+
 var _studySectionsCache = { version: -1, value: null };
 var _docTextCache = { version: -1, value: '' };
 var _studyContextCache = { version: -1, scope: null, subjectKey: null, value: null };
@@ -783,7 +934,14 @@ function docText() {
 function studySections() {
   if (_studySectionsCache.version === S.docsVersion) return _studySectionsCache.value;
   var out = [];
-  S.docs.forEach(function(d, di) {
+  var identityCounts = {};
+  function sectionId(docName, path) {
+    var identity = String(docName || '') + '\u0000' + String(path || '');
+    var occurrence = identityCounts[identity] || 0;
+    identityCounts[identity] = occurrence + 1;
+    return _stableSectionId(docName, path, occurrence);
+  }
+  S.docs.forEach(function(d) {
     var text = d.content || '';
     var matches = headingMatches(text);
     if (matches.length) {
@@ -795,8 +953,8 @@ function studySections() {
         var end = i + 1 < matches.length ? matches[i+1].index : text.length;
         while (stack.length && stack[stack.length-1].level >= level) stack.pop();
         var parent = stack.length ? stack[stack.length-1] : null;
-        var id = 'd' + di + 's' + i;
         var path = (parent ? parent.path + ' / ' : '') + title;
+        var id = sectionId(d.name, path);
         var sec = { id:id, doc:d.name, title:title, path:path, level:level, parentId:parent && parent.id, index:out.length, content:text.slice(start,end).trim() };
         out.push(sec);
         stack.push(sec);
@@ -805,13 +963,17 @@ function studySections() {
       var paras = text.split(/\n{2,}/), buf = '', n = 1;
       paras.forEach(function(p) {
         if ((buf + '\n\n' + p).length > 2800 && buf.trim()) {
-          out.push({ id:'d' + di + 's' + n, doc:d.name, title:'Part ' + n, path:'Part ' + n, level:1, parentId:null, index:out.length, content:buf.trim() });
+          var partPath = 'Part ' + n;
+          out.push({ id:sectionId(d.name, partPath), doc:d.name, title:partPath, path:partPath, level:1, parentId:null, index:out.length, content:buf.trim() });
           n++; buf = p;
         } else {
           buf += (buf ? '\n\n' : '') + p;
         }
       });
-      if (buf.trim()) out.push({ id:'d' + di + 's' + n, doc:d.name, title:n === 1 ? d.name : 'Part ' + n, path:n === 1 ? d.name : 'Part ' + n, level:1, parentId:null, index:out.length, content:buf.trim() });
+      if (buf.trim()) {
+        var finalTitle = n === 1 ? d.name : 'Part ' + n;
+        out.push({ id:sectionId(d.name, finalTitle), doc:d.name, title:finalTitle, path:finalTitle, level:1, parentId:null, index:out.length, content:buf.trim() });
+      }
     }
   });
   _studySectionsCache.version = S.docsVersion;
@@ -832,7 +994,26 @@ function studyContext() {
     if (subj) {
       var subjDocs = S.docs.filter(function(d) { return subj.docNames.indexOf(d.name) >= 0; });
       var text = subjDocs.map(function(d) { return '### ' + d.name + '\n' + d.content; }).join('\n---\n');
-      result = { label: subj.name, text: text, section: null, sections: secs };
+      result = { label: subj.name, text: text, section: null, sections: secs.filter(function(s) { return subj.docNames.indexOf(s.doc) >= 0; }) };
+      _studyContextCache.version = S.docsVersion;
+      _studyContextCache.scope = S.sectionScope;
+      _studyContextCache.subjectKey = subjectKey;
+      _studyContextCache.value = result;
+      return result;
+    }
+  }
+
+  if (S.sectionScope && S.sectionScope.startsWith('doc:')) {
+    var docName = '';
+    try { docName = decodeURIComponent(S.sectionScope.slice(4)); } catch (e) {}
+    var scopedDoc = S.docs.find(function(d) { return d.name === docName; });
+    if (scopedDoc) {
+      result = {
+        label: scopedDoc.name,
+        text: '### ' + scopedDoc.name + '\n' + (scopedDoc.content || ''),
+        section: null,
+        sections: secs.filter(function(s) { return s.doc === scopedDoc.name; }),
+      };
       _studyContextCache.version = S.docsVersion;
       _studyContextCache.scope = S.sectionScope;
       _studyContextCache.subjectKey = subjectKey;
@@ -862,7 +1043,7 @@ function studyContext() {
       .forEach(function(s) { if (!deps.some(function(d) { return d.id === s.id; })) deps.push(s); });
   var depText = deps.map(function(s) { return '### Dependency context: ' + s.doc + ' / ' + s.path + '\n' + s.content; }).join('\n\n');
   var primary = '### Primary selected section: ' + sel.doc + ' / ' + sel.path + '\n' + sel.content;
-  result = { label:sel.doc + ' / ' + sel.path, text:(depText ? depText + '\n\n' : '') + primary, section:sel, sections:secs };
+  result = { label:sel.doc + ' / ' + sel.path, text:(depText ? depText + '\n\n' : '') + primary, section:sel, sections:[sel] };
   _studyContextCache.version = S.docsVersion;
   _studyContextCache.scope = S.sectionScope;
   _studyContextCache.subjectKey = subjectKey;
@@ -931,6 +1112,97 @@ function activeSubjects() {
   return docKey === S.subjectDocKey ? S.subjects : [];
 }
 
+function _scopeInfo(scope) {
+  scope = scope || S.sectionScope || 'all';
+  if (scope.startsWith('doc:')) {
+    var docName = '';
+    try { docName = decodeURIComponent(scope.slice(4)); } catch (e) {}
+    return { type: 'document', scope: scope, label: docName || 'Document', docNames: docName ? [docName] : [] };
+  }
+  if (scope.startsWith('subj:')) {
+    var subject = activeSubjects().find(function(s) { return s.id === scope.slice(5); });
+    if (subject) return { type: 'subject', scope: scope, label: subject.name, docNames: subject.docNames.slice() };
+  }
+  var section = studySections().find(function(s) { return s.id === scope; });
+  if (section) return { type: 'section', scope: scope, label: section.doc + ' / ' + section.path, docNames: [section.doc], section: section };
+  return { type: 'all', scope: 'all', label: 'Full library', docNames: S.docs.map(function(d) { return d.name; }) };
+}
+
+function _sectionsForScope(scope) {
+  var info = _scopeInfo(scope);
+  var sections = studySections();
+  if (info.type === 'section') return [info.section];
+  if (info.type === 'document' || info.type === 'subject') {
+    return sections.filter(function(s) { return info.docNames.indexOf(s.doc) >= 0; });
+  }
+  return sections;
+}
+
+function _sectionForSource(raw, sourceDoc, sourceSectionId, useScopeHint) {
+  var sections = studySections();
+  if (sourceSectionId) {
+    var byId = sections.find(function(s) { return s.id === sourceSectionId; });
+    if (byId) return byId;
+  }
+  if (!raw) return null;
+  var norm = String(raw).toLowerCase().trim();
+  var candidates = sections.filter(function(s) {
+    return s.title.toLowerCase() === norm || s.path.toLowerCase() === norm;
+  });
+  if (sourceDoc) candidates = candidates.filter(function(s) { return s.doc === sourceDoc; });
+  if (candidates.length === 1) return candidates[0];
+  if (useScopeHint && candidates.length > 1) {
+    var scopedIds = {};
+    _sectionsForScope().forEach(function(s) { scopedIds[s.id] = true; });
+    var scoped = candidates.filter(function(s) { return scopedIds[s.id]; });
+    if (scoped.length === 1) return scoped[0];
+  }
+  var fuzzy = sections.filter(function(s) {
+    if (sourceDoc && s.doc !== sourceDoc) return false;
+    var title = s.title.toLowerCase();
+    var score = title.includes(norm) || norm.includes(title) ? Math.min(title.length, norm.length) / Math.max(title.length, norm.length) : 0;
+    return score > 0.7;
+  });
+  return fuzzy.length === 1 ? fuzzy[0] : null;
+}
+
+function _stampSourceIdentity(item, field) {
+  field = field || 'sourceSection';
+  var updated = Object.assign({}, item);
+  var section = _sectionForSource(updated[field], updated.sourceDoc, updated.sourceSectionId, true);
+  if (section) {
+    updated[field] = section.title;
+    updated.sourceDoc = section.doc;
+    updated.sourceSectionId = section.id;
+  }
+  return updated;
+}
+
+function _cardInScope(card, scope) {
+  var info = _scopeInfo(scope);
+  if (info.type === 'all') return true;
+  var source = _sectionForSource(card && card.sourceSection, card && card.sourceDoc, card && card.sourceSectionId, false);
+  var sourceDoc = (card && card.sourceDoc) || (source && source.doc) || '';
+  if (info.type === 'section') return !!source && source.id === info.section.id;
+  return info.docNames.indexOf(sourceDoc) >= 0;
+}
+
+function _cardsForScope(scope, includeSuspended) {
+  return S.cards.filter(function(card) {
+    return _cardInScope(card, scope) && (includeSuspended || !isCardSuspended(card));
+  });
+}
+
+function _filteredCards(filter, scope) {
+  var scoped = S.cards.filter(function(card) { return _cardInScope(card, scope); });
+  if (filter === 'suspended') return scoped.filter(isCardSuspended);
+  var eligible = scoped.filter(function(card) { return !isCardSuspended(card); });
+  if (filter === 'active') return eligible.filter(function(card) { return !fsrsIsMastered(card); });
+  if (filter === 'mastered') return eligible.filter(fsrsIsMastered);
+  if (filter === 'leeches') return eligible.filter(isLeechCard);
+  return eligible;
+}
+
 function recordStreak() {
   var today = new Date().toDateString();
   var yesterday = new Date(Date.now() - 86400000).toDateString();
@@ -940,39 +1212,51 @@ function recordStreak() {
   lsSet('sd_streak', S.streak);
 }
 
-// ── Readiness: coverage × retention per scope ─────────────────────────────
-// Returns {pct: 0-100, coveragePct: 0-100, retentionPct: 0-100, gaps: [...]}
-function computeReadiness() {
-  var secs = studySections();
-  if (!secs.length) return null;
-  var totalSecs = secs.length;
-  var quizzedSecs = secs.filter(function(s) { return (S.coverage[s.title] || {}).quizzed > 0; }).length;
-  var coveragePct = Math.round(quizzedSecs / totalSecs * 100);
-
-  var ret = fsrsAvgRetention();
-  if (ret === null) return null; // Not enough FSRS data — 0% retention would be misleading
-  var retentionPct = ret;
-
-  var pct = Math.round(coveragePct * retentionPct / 100);
-
-  var gaps = secs.filter(function(s) {
-    var cov = S.coverage[s.title] || {};
-    return !cov.quizzed;
-  }).slice(0, 5).map(function(s) { return s.title; });
-
-  // Weak sections (quizzed but low accuracy)
-  var insights = getAnalyticsInsights();
-  var weakTitles = insights.weakTopics.slice(0, 3).map(function(w) { return w.topic; });
-
-  return { pct: pct, coveragePct: coveragePct, retentionPct: ret, gaps: gaps, weakTopics: weakTitles };
-}
-
 // ── Coverage tracking ─────────────────────────────────────────────────────
 function _saveCoverage() { lsSet('sd_coverage', S.coverage); }
 
-function _bumpCoverage(sectionTitle, field) {
-  if (!sectionTitle) return;
-  var key = String(sectionTitle);
+function _coverageKey(section) {
+  return 'cov2|' + encodeURIComponent(section.doc) + '|' + section.id;
+}
+
+function _migrateCoverageIdentity() {
+  if (!S.coverage || typeof S.coverage !== 'object' || Array.isArray(S.coverage)) S.coverage = {};
+  var sections = studySections();
+  var migrated = [], ambiguous = [], changed = false;
+  Object.keys(S.coverage).forEach(function(key) {
+    if (key.startsWith('cov2|')) return;
+    var candidates = sections.filter(function(section) { return section.title === key || section.path === key; });
+    if (candidates.length === 1) {
+      var stableKey = _coverageKey(candidates[0]);
+      var legacy = S.coverage[key] || {};
+      var current = S.coverage[stableKey] || {};
+      S.coverage[stableKey] = {
+        quizzed: (Number(current.quizzed) || 0) + (Number(legacy.quizzed) || 0),
+        carded: (Number(current.carded) || 0) + (Number(legacy.carded) || 0),
+      };
+      delete S.coverage[key];
+      migrated.push(key);
+      changed = true;
+    } else {
+      // Preserve anything we cannot assign exactly. This includes duplicate
+      // headings and headings from documents that are no longer present.
+      ambiguous.push(key);
+    }
+  });
+  if (changed) _saveCoverage();
+  return { migrated: migrated, ambiguous: ambiguous, changed: changed };
+}
+
+function _coverageForSection(section) {
+  return S.coverage[_coverageKey(section)] || { quizzed: 0, carded: 0 };
+}
+
+function _bumpCoverage(source, field) {
+  if (!source) return;
+  var section = source && source.id && source.doc
+    ? source
+    : _sectionForSource(source.sourceSection || source, source.sourceDoc, source.sourceSectionId, true);
+  var key = section ? _coverageKey(section) : String(source.sourceSection || source);
   if (!S.coverage[key]) S.coverage[key] = { quizzed: 0, carded: 0 };
   S.coverage[key][field] = (S.coverage[key][field] || 0) + 1;
   _saveCoverage();
@@ -980,33 +1264,34 @@ function _bumpCoverage(sectionTitle, field) {
 
 // Returns section titles sorted by ascending quizzed count (least covered first)
 function _undercoveredSections(field, limit) {
-  var secs = studySections();
+  _migrateCoverageIdentity();
+  var secs = _sectionsForScope();
   return secs.map(function(s) {
-    return { title: s.title, count: (S.coverage[s.title] || {})[field] || 0 };
+    return { title: s.title, count: _coverageForSection(s)[field] || 0 };
   }).sort(function(a, b) { return a.count - b.count; })
     .slice(0, limit || 5).map(function(x) { return x.title; });
 }
 
 function _recordQuizAttempt(q, answer, result) {
   var topic = _canonicalSection(q.topic || q.sourceSection || '') || q.topic || 'General';
-  var sectionTitle = _canonicalSection(q.sourceSection || q.topic || '') || q.sourceSection || q.topic;
-  if (sectionTitle) _bumpCoverage(sectionTitle, 'quizzed');
+  var sectionTitle = _canonicalSection(q.sourceSection || q.topic || '', q.sourceDoc, q.sourceSectionId) || q.sourceSection || q.topic;
+  if (sectionTitle) _bumpCoverage(q, 'quizzed');
   var histEntry = {
     id: String(Date.now()) + String(Math.random()).slice(2),
     question: q.question, topic: topic,
     correct: result.correct, score: result.score,
     ts: Date.now(), userAnswer: answer,
     modelAnswer: result.modelAnswer || q.answer || '',
+    sourceDoc: q.sourceDoc || '', sourceSection: q.sourceSection || '', sourceSectionId: q.sourceSectionId || '',
   };
   S.hist.push(histEntry);
-  _idbAddHistEntry(histEntry);
   recordStreak();
   recordAnalyticsAttempt({
     question: q.question, topic: topic,
     correct: result.correct, score: result.score,
     ts: Date.now(), modelId: getActiveModel().id,
     scopeLabel: studyContext().label, answerLength: answer.length,
-    feedback: result.feedback,
+    feedback: result.feedback, sourceDoc: q.sourceDoc, sourceSection: q.sourceSection, sourceSectionId: q.sourceSectionId,
   });
   saveHist();
   return histEntry;
@@ -1018,7 +1303,6 @@ function _updateRecordedQuizScore(question, score) {
     if (!question || S.hist[i].question === question) {
       S.hist[i].score = score;
       S.hist[i].correct = correct;
-      _idbUpdateHistEntry(S.hist[i]);
       break;
     }
   }
@@ -1138,6 +1422,10 @@ function recordAnalyticsAttempt(attempt) {
     scopeLabel: attempt.scopeLabel || (studyContext().label || 'All content'),
     answerLength: attempt.answerLength || 0,
     feedback: attempt.feedback || '',
+    sectionScope: attempt.sectionScope || S.sectionScope || 'all',
+    sourceDoc: attempt.sourceDoc || '',
+    sourceSection: attempt.sourceSection || '',
+    sourceSectionId: attempt.sourceSectionId || '',
   };
   session.attempts.push(record);
   session.questionCount = session.attempts.length;
@@ -1151,11 +1439,15 @@ function recordAnalyticsAttempt(attempt) {
 function getAnalyticsAttempts() {
   var attempts = [];
   if (S.analytics.currentSession && S.analytics.currentSession.attempts) {
-    attempts = attempts.concat(S.analytics.currentSession.attempts);
+    attempts = attempts.concat(S.analytics.currentSession.attempts.map(function(a) {
+      return a && a.sectionScope ? a : Object.assign({}, a, { sectionScope: S.analytics.currentSession.sectionScope || 'all' });
+    }));
   }
   S.analytics.sessions.forEach(function(session) {
     if (session && Array.isArray(session.attempts)) {
-      attempts = attempts.concat(session.attempts);
+      attempts = attempts.concat(session.attempts.map(function(a) {
+        return a && a.sectionScope ? a : Object.assign({}, a, { sectionScope: session.sectionScope || 'all' });
+      }));
     }
   });
   // Canonicalize topics on read so stale fragmented topics merge across sessions
@@ -1179,8 +1471,8 @@ function computeAccuracyTrend() {
   return { delta: recentAcc - olderAcc, recent: recentAcc, older: olderAcc };
 }
 
-function getAnalyticsInsights() {
-  var attempts = getAnalyticsAttempts();
+function getAnalyticsInsights(attemptInput) {
+  var attempts = Array.isArray(attemptInput) ? attemptInput : getAnalyticsAttempts();
   var topicStats = {};
   var questionStats = {};
 
@@ -1219,6 +1511,84 @@ function getAnalyticsInsights() {
     recurrentQuestions: recurrentQuestions,
     trend: computeAccuracyTrend(),
   };
+}
+
+function _attemptInScope(attempt, scope) {
+  var info = _scopeInfo(scope);
+  if (info.type === 'all') return true;
+  if (!attempt) return false;
+  if (attempt.sourceDoc || attempt.sourceSection || attempt.sourceSectionId) {
+    return _cardInScope({
+      sourceDoc: attempt.sourceDoc,
+      sourceSection: attempt.sourceSection || attempt.topic,
+      sourceSectionId: attempt.sourceSectionId,
+    }, scope);
+  }
+  if (attempt.sectionScope === info.scope) return true;
+  var section = _sectionForSource(attempt.topic, '', '', false);
+  if (!section) return false;
+  return _cardInScope({ sourceDoc: section.doc, sourceSectionId: section.id, sourceSection: section.title }, scope);
+}
+
+function getScopedAnalyticsInsights(scope) {
+  return getAnalyticsInsights(getAnalyticsAttempts().filter(function(attempt) {
+    return _attemptInScope(attempt, scope);
+  }));
+}
+
+function _historyInScope(scope) {
+  return S.hist.filter(function(entry) { return _attemptInScope(entry, scope); });
+}
+
+// Readiness is derived from the current scope; it never persists a second counter.
+function computeReadiness() {
+  var sections = _sectionsForScope();
+  if (!sections.length) return null;
+  var migration = _migrateCoverageIdentity();
+  var covered = sections.filter(function(section) { return (_coverageForSection(section).quizzed || 0) > 0; });
+  var coveragePct = Math.round(covered.length / sections.length * 100);
+  var cards = _cardsForScope();
+  var retention = _retentionSummary(cards);
+  // Keep the historical five-review minimum so tiny scoped samples do not
+  // produce an authoritative-looking readiness percentage.
+  if (retention.count < 5) return null;
+  var mastered = cards.filter(fsrsIsMastered).length;
+  var pct = Math.round(coveragePct * retention.pct / 100);
+  var duplicateTitles = {};
+  sections.forEach(function(section) { duplicateTitles[section.title] = (duplicateTitles[section.title] || 0) + 1; });
+  var gaps = sections.filter(function(section) { return !(_coverageForSection(section).quizzed || 0); })
+    .slice(0, 5).map(function(section) {
+      return duplicateTitles[section.title] > 1 ? section.doc + ' / ' + section.title : section.title;
+    });
+  var insights = getScopedAnalyticsInsights();
+  return {
+    pct: pct,
+    scopeLabel: _scopeInfo().label,
+    coveragePct: coveragePct,
+    coverageDone: covered.length,
+    coverageTotal: sections.length,
+    retentionPct: retention.pct,
+    retentionCount: retention.count,
+    masteredCards: mastered,
+    eligibleCards: cards.length,
+    gaps: gaps,
+    weakTopics: insights.weakTopics.slice(0, 3).map(function(item) { return item.topic; }),
+    ambiguousCoverage: migration.ambiguous,
+    formula: 'coverage × average FSRS retention',
+  };
+}
+
+function readinessProvenanceHTML(readiness, fontSize) {
+  if (!readiness) return '';
+  var ambiguous = readiness.ambiguousCoverage.length
+    ? '<br><span style="color:var(--warn)">Unassigned legacy coverage: ' + readiness.ambiguousCoverage.map(esc).join(' · ') + '</span>'
+    : '';
+  return '<p style="font-family:var(--sans);font-size:' + (fontSize || '12px') + ';color:var(--mut);line-height:1.55">'
+    + esc(readiness.scopeLabel) + ' · Coverage ' + readiness.coverageDone + '/' + readiness.coverageTotal
+    + ' (' + readiness.coveragePct + '%) × avg FSRS retention ' + readiness.retentionPct + '% across '
+    + readiness.retentionCount + ' reviewed card' + (readiness.retentionCount === 1 ? '' : 's')
+    + ' = ' + readiness.pct + '% readiness<br>Mastery ' + readiness.masteredCards + '/' + readiness.eligibleCards
+    + ' eligible cards · ' + esc(masteryRuleText()) + ambiguous + '</p>';
 }
 
 function clearAnalyticsData() {
@@ -1322,6 +1692,7 @@ const JSON_SCHEMAS = {
             answer: { type: 'string' },
             topic: { type: 'string' },
             sourceSection: { type: 'string' },
+            sourceDoc: { type: 'string' },
           },
           required: ['question','hint','answer','topic'],
         } },
@@ -1345,6 +1716,7 @@ const JSON_SCHEMAS = {
             note: { type: 'string' },
             topic: { type: 'string' },
             sourceSection: { type: 'string' },
+            sourceDoc: { type: 'string' },
           },
           required: ['front','back','topic'],
         } },
@@ -1422,7 +1794,7 @@ async function apiAnthropic(modelId, sys, user, max, temperature, schema) {
     system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: [{ type: 'text', text: user, cache_control: { type: 'ephemeral' } }] }],
   };
-  if (typeof temperature !== 'undefined') body.temperature = temperature;
+  if (typeof temperature !== 'undefined' && modelAcceptsSampling(modelId)) body.temperature = temperature;
   if (schema) {
     var sp = _schemaPayload(schema);
     body.tools = [{ name: sp.name, description: 'Return structured data', input_schema: sp.schema }];
@@ -1678,8 +2050,7 @@ function _tryNumericGrade(q, answer) {
 // Look up the source section text for a question to ground the grader.
 function _sourceTextForQuestion(q) {
   if (!q || !q.sourceSection) return '';
-  var secs = studySections();
-  var sec = secs.find(function(s) { return s.title === q.sourceSection || s.path === q.sourceSection; });
+  var sec = _sectionForSource(q.sourceSection, q.sourceDoc, q.sourceSectionId, true);
   if (!sec) return '';
   var txt = sec.content || '';
   return txt.slice(0, 2000); // keep it short to fit in grading context
@@ -1726,11 +2097,11 @@ async function streamGrade(q, answer, onChunk) {
     if (model.prov === 'anthropic') {
       r = await fetch('/proxy/anthropic', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: model.id, max_tokens: max, temperature: 0, stream: true,
+        body: JSON.stringify(Object.assign({
+          model: model.id, max_tokens: max, stream: true,
           system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }],
           messages: [{ role: 'user', content: [{ type: 'text', text: user, cache_control: { type: 'ephemeral' } }] }],
-        }),
+        }, modelAcceptsSampling(model.id) ? { temperature: 0 } : {})),
         signal: _sig(),
       });
       if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
@@ -1770,9 +2141,10 @@ async function streamGenerate(sys, user, max, onChunk, schema) {
     if (model.prov === 'anthropic') {
       r = await fetch('/proxy/anthropic', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: model.id, max_tokens: max, temperature: 0.7, stream: true,
+        body: JSON.stringify(Object.assign({ model: model.id, max_tokens: max, stream: true,
           system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content: [{ type: 'text', text: user, cache_control: { type: 'ephemeral' } }] }] }),
+          messages: [{ role: 'user', content: [{ type: 'text', text: user, cache_control: { type: 'ephemeral' } }] }] },
+          modelAcceptsSampling(model.id) ? { temperature: 0.7 } : {})),
         signal: _sig(),
       });
       if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
@@ -1926,19 +2298,39 @@ function isModelDead(m) { return _deadModels.has(m.id); }
 async function validateModels() {
   var providers = ['anthropic', 'openai', 'google'];
   var changed = false;
+  var results = {
+    'openai-compatible': {
+      state: hasKey('openai-compatible') ? 'unverified' : 'skipped',
+      detail: hasKey('openai-compatible') ? 'custom endpoint is not queried by model validation' : 'not configured',
+    },
+  };
   await Promise.all(providers.map(async function(prov) {
-    if (!hasKey(prov)) return;
+    if (!hasKey(prov)) {
+      delete _liveModelIds[prov];
+      results[prov] = { state: 'skipped', detail: 'not configured' };
+      return;
+    }
     try {
       var res = await fetch('/models/' + prov);
-      if (!res.ok) return;
+      if (!res.ok) {
+        delete _liveModelIds[prov];
+        results[prov] = { state: 'failed', detail: 'HTTP ' + res.status };
+        return;
+      }
       var data = await res.json();
       if (Array.isArray(data.models) && data.models.length > 0) {
         _liveModelIds[prov] = new Set(data.models);
+        results[prov] = { state: 'ok', detail: data.models.length + ' live model IDs', count: data.models.length };
         changed = true;
+      } else {
+        delete _liveModelIds[prov];
+        results[prov] = { state: 'unverified', detail: 'provider returned no model IDs' };
       }
-    } catch (e) {}
+    } catch (e) {
+      delete _liveModelIds[prov];
+      results[prov] = { state: 'unverified', detail: e && e.message ? e.message : 'network request failed' };
+    }
   }));
-  if (!changed) return;
   _deadModels = new Set();
   MODELS.forEach(function(m) {
     var live = _liveModelIds[m.prov];
@@ -1953,7 +2345,8 @@ async function validateModels() {
       toast('Active model unavailable on provider — switched to ' + fallback.name);
     }
   }
-  render();
+  if (changed) render();
+  return { changed: changed, providers: results };
 }
 
 // ════════════════════════════════════════════
@@ -1973,21 +2366,44 @@ function fsrsIsDue(fsrsCard) {
   return !!fsrsCard && new Date(fsrsCard.due) <= new Date();
 }
 
-function fsrsIsMastered(card) {
-  if (!card.fsrs) return card.mastered || false;
-  var ret = fsrsRetentionPct(card.fsrs);
-  return card.fsrs.state === 2 && ret !== null && ret >= 90;
+var MASTERY_RULE = { minReviews: 4, minStabilityDays: 21, maxLapseRatio: 0.25, minRetentionPct: 90 };
+
+function masteryRuleText() {
+  return 'Review · ' + MASTERY_RULE.minReviews + '+ reviews · ' + MASTERY_RULE.minStabilityDays
+    + 'd stability · ≤' + Math.round(MASTERY_RULE.maxLapseRatio * 100) + '% lapses · ≥'
+    + MASTERY_RULE.minRetentionPct + '% retention · not due';
 }
 
-function fsrsAvgRetention() {
+function fsrsIsMastered(card) {
+  if (!card || !card.fsrs || isCardSuspended(card) || isLeechCard(card)) return false;
+  var reps = Number(card.fsrs.reps) || 0;
+  var lapses = fsrsLapses(card);
+  var ret = fsrsRetentionPct(card.fsrs);
+  var dueAt = new Date(card.fsrs.due).getTime();
+  return card.fsrs.state === 2
+    && isFinite(dueAt)
+    && !fsrsIsDue(card.fsrs)
+    && reps >= MASTERY_RULE.minReviews
+    && Number(card.fsrs.stability) >= MASTERY_RULE.minStabilityDays
+    && lapses / reps <= MASTERY_RULE.maxLapseRatio
+    && ret !== null && ret >= MASTERY_RULE.minRetentionPct;
+}
+
+function _retentionSummary(cards) {
   var total = 0, n = 0;
-  S.cards.forEach(function(c) {
+  (cards || S.cards).forEach(function(c) {
     if (c.fsrs && c.fsrs.stability && c.fsrs.last_review) {
       var r = fsrsRetentionPct(c.fsrs);
       if (r !== null) { total += r; n++; }
     }
   });
-  return n >= 5 ? Math.round(total / n) : null; // hide until sample ≥5
+  return { pct: n ? Math.round(total / n) : null, count: n, total: total };
+}
+
+function fsrsAvgRetention(cards, minSample) {
+  var summary = _retentionSummary(cards || _cardsForScope());
+  var required = minSample == null ? 5 : minSample;
+  return summary.count >= required ? summary.pct : null;
 }
 
 function fsrsNextDueLabel(fsrsCard) {
@@ -2023,11 +2439,12 @@ function _interleaveByTopic(list, keyFn) {
 
 function fsrsComputeTodayQueue() {
   var plan = examSchedulePlan();
-  var due = S.cards.filter(function(c) { return !isCardSuspended(c) && c.fsrs && fsrsIsDue(c.fsrs); });
+  var scopedCards = _cardsForScope();
+  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); });
   due.sort(function(a, b) { return new Date(a.fsrs.due) - new Date(b.fsrs.due); });
   // Interleave the due set by topic (research-backed); new/leech tail stays appended.
   due = _interleaveByTopic(due, function(c) { return (c.topic || '').toLowerCase(); });
-  var neverReviewed = S.cards.filter(function(c) { return !isCardSuspended(c) && (!c.fsrs || !c.fsrs.reps); });
+  var neverReviewed = scopedCards.filter(function(c) { return !c.fsrs || !c.fsrs.reps; });
   // Deprioritize new cards that are flagged as leeches (they should be handled explicitly)
   var normalNew = neverReviewed.filter(function(c) { return !c.leech; });
   var leechNew = neverReviewed.filter(function(c) { return !!c.leech; });
@@ -2055,9 +2472,13 @@ async function rateCard(cardId, ratingNum) {
       cardId: cardId, rating: ratingNum,
       ts: new Date().toISOString(), state: out.card.state,
     };
-    await _dbAddReview(review);
+    await Promise.all([
+      saveCards(),
+      _dbAddReview(review).catch(function(error) {
+        console.warn('[studium] review event was not saved:', error && error.message);
+      }),
+    ]);
     recordStreak();
-    saveCards();
     if (S.todayActive && S.todayStats) {
       S.todayStats.cards++;
       var curItem = S.todayQ[S.todayIdx];
@@ -2068,8 +2489,10 @@ async function rateCard(cardId, ratingNum) {
     }
     if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; _todayMaybeConsolidate(); }
     render();
+    return true;
   } catch(e) {
     toast('Rating error: ' + e.message);
+    return false;
   }
 }
 
@@ -2079,7 +2502,7 @@ async function rephraseLeechCard(cardId) {
   if (!hasKey(getActiveModel().prov)) { toast('Add an API key in Settings to rephrase.'); return; }
   showSpin('Rephrasing card…');
   try {
-    var srcText = card.sourceSection ? _sourceTextForQuestion({ sourceSection: card.sourceSection }) : '';
+    var srcText = card.sourceSection ? _sourceTextForQuestion(card) : '';
     var srcBlock = srcText ? '\n\nSource notes:\n"""\n' + srcText + '\n"""' : '';
     var sys = 'You are a study-card editor. The student struggles with this flashcard (it is a "leech"). Rephrase both the front (question) and back (answer) to be clearer, more memorable, and more specific. Keep the same knowledge being tested. Reply ONLY with valid JSON:\n{"front":"rephrased question","back":"rephrased answer","note":"brief mnemonic or insight"}' + srcBlock;
     var user = 'Current front: ' + card.front + '\nCurrent back: ' + card.back + '\n' + (card.note ? 'Current note: ' + card.note : '');
@@ -2147,7 +2570,7 @@ function _todayBuildMixedQueue(cardItems, quizItems) {
 }
 
 async function _generateWeakTopicQs(N) {
-  var insights = getAnalyticsInsights();
+  var insights = getScopedAnalyticsInsights();
   var ctx = studyContext();
   var topics = insights.weakTopics.slice(0, N);
   if (!topics.length) return [];
@@ -2158,10 +2581,10 @@ async function _generateWeakTopicQs(N) {
     : '';
   var count = N + 1;
   var items = _validateAndFixSections(await genStructured({
-    sys: 'Generate exactly ' + count + ' quiz questions specifically targeting these weak topics: ' + topicStr + '. Reply ONLY with a valid JSON array:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"one of the given topics","sourceSection":"exact section heading"}]' + topicConstraint,
+    sys: 'Generate exactly ' + count + ' quiz questions specifically targeting these weak topics: ' + topicStr + '. Reply ONLY with a valid JSON array:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"one of the given topics","sourceSection":"exact section heading","sourceDoc":"exact document name"}]' + topicConstraint,
     user: 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text),
     max: Math.min(16000, Math.max(2000, count * 640)), temp: 0.7, schema: JSON_SCHEMAS.quizList, task: 'generation', stream: false,
-    parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection']); },
+    parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc']); },
   })).slice(0, N);
   return items.map(function(q, i) {
     return { type: 'quiz', q: Object.assign({ id: Date.now() + i }, q) };
@@ -2183,7 +2606,7 @@ async function startTodaySession(size) {
   var qBudget = Math.max(1, Math.min(4, Math.round(cap / 5)));
   var cardItems = fsrsComputeTodayQueue().slice(0, cap).map(function(id) { return { type: 'card', id: id }; });
   var quizItems = [];
-  var insights = getAnalyticsInsights();
+  var insights = getScopedAnalyticsInsights();
   if (S.docs.length && hasKey(getActiveModel().prov)) {
     var N = insights.weakTopics.length ? Math.min(qBudget, insights.weakTopics.length) : 0;
     if (N) { try { quizItems = await _generateWeakTopicQs(N); } catch(e) {} }
@@ -2248,11 +2671,11 @@ function renderSessionSummary() {
   Object.keys(st.byTopic).forEach(function(t) { (st.byTopic[t].last >= 2 ? improved : stillWeak).push(t); });
 
   // Recommendation: what to do next.
-  var dueSoon = S.cards.filter(function(c) {
-    if (isCardSuspended(c) || !c.fsrs || !c.fsrs.due) return false;
+  var dueSoon = _cardsForScope().filter(function(c) {
+    if (!c.fsrs || !c.fsrs.due) return false;
     return (new Date(c.fsrs.due) - Date.now()) < 36 * 3600 * 1000;
   }).length;
-  var insights = getAnalyticsInsights();
+  var insights = getScopedAnalyticsInsights();
   var hasExam = !!(S.meta.examDate) || (S.subjects || []).some(function(s) { return s.examDate; });
   var recs = [];
   if (stillWeak.length) recs.push('Revisit soon: <strong>' + stillWeak.slice(0, 3).map(esc).join(', ') + '</strong>');
@@ -2467,22 +2890,36 @@ function sectionPicker() {
       opts += '<optgroup label="' + esc(subj.name) + '">';
       opts += '<option value="subj:' + esc(subj.id) + '"' + (sel === 'subj:' + subj.id ? ' selected' : '') + '>All of ' + esc(subj.name) + '</option>';
       subj.docNames.forEach(function(dn) {
+        var docScope = 'doc:' + encodeURIComponent(dn);
+        opts += '<option value="' + esc(docScope) + '"' + (sel === docScope ? ' selected' : '') + '>&nbsp;&nbsp;All of ' + esc(dn) + '</option>';
         (bySec[dn] || []).forEach(function(s) {
-          opts += '<option value="' + esc(s.id) + '"' + (sel === s.id ? ' selected' : '') + '>&nbsp;&nbsp;' + esc(s.doc + ' / ' + s.path) + '</option>';
+          opts += '<option value="' + esc(s.id) + '"' + (sel === s.id ? ' selected' : '') + '>&nbsp;&nbsp;&nbsp;&nbsp;' + esc(s.doc + ' / ' + s.path) + '</option>';
         });
       });
       opts += '</optgroup>';
     });
     if (ungroupedSecs.length > 0) {
       opts += '<optgroup label="Other">';
-      ungroupedSecs.forEach(function(s) {
-        opts += '<option value="' + esc(s.id) + '"' + (sel === s.id ? ' selected' : '') + '>' + esc(s.doc + ' / ' + s.path) + '</option>';
+      var ungroupedDocs = [];
+      ungroupedSecs.forEach(function(s) { if (ungroupedDocs.indexOf(s.doc) < 0) ungroupedDocs.push(s.doc); });
+      ungroupedDocs.forEach(function(dn) {
+        var docScope = 'doc:' + encodeURIComponent(dn);
+        opts += '<option value="' + esc(docScope) + '"' + (sel === docScope ? ' selected' : '') + '>All of ' + esc(dn) + '</option>';
+        ungroupedSecs.filter(function(s) { return s.doc === dn; }).forEach(function(s) {
+          opts += '<option value="' + esc(s.id) + '"' + (sel === s.id ? ' selected' : '') + '>&nbsp;&nbsp;' + esc(s.doc + ' / ' + s.path) + '</option>';
+        });
       });
       opts += '</optgroup>';
     }
   } else {
-    secs.forEach(function(s) {
-      opts += '<option value="' + esc(s.id) + '"' + (sel === s.id ? ' selected' : '') + '>' + esc(s.doc + ' / ' + s.path) + '</option>';
+    Object.keys(bySec).forEach(function(dn) {
+      var docScope = 'doc:' + encodeURIComponent(dn);
+      opts += '<optgroup label="' + esc(dn) + '">';
+      opts += '<option value="' + esc(docScope) + '"' + (sel === docScope ? ' selected' : '') + '>All of ' + esc(dn) + '</option>';
+      bySec[dn].forEach(function(s) {
+        opts += '<option value="' + esc(s.id) + '"' + (sel === s.id ? ' selected' : '') + '>&nbsp;&nbsp;' + esc(s.path) + '</option>';
+      });
+      opts += '</optgroup>';
     });
   }
 
@@ -2779,7 +3216,7 @@ function renderQuiz() {
     + '<div><p class="ph" style="margin:0">Quiz</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
     + '<div class="row">'
     + (S.queue.length ? '<span style="font-family:var(--sans);font-size:14px;color:var(--mut)">' + (S.qi+1) + ' / ' + S.queue.length + '</span>' : '')
-    + (S.hist.filter(function(h){return (h.score||0)<2;}).length >= 2 ? '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="redoMistakes()">Redo mistakes</button>' : '')
+    + (_historyInScope().filter(function(h){return (h.score||0)<2;}).length >= 2 ? '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="redoMistakes()">Redo mistakes</button>' : '')
     + '<button class="btn bg btn-sm" onclick="genCloze()" title="Generate fill-in-the-blank questions graded instantly">' + (isClozeMode ? 'New Cloze' : 'Cloze') + '</button>'
     + '<button class="btn bg" onclick="genQuiz()">' + (S.queue.length && !isClozeMode ? 'New Set' : 'Free Recall') + '</button>'
     + '</div></div>'
@@ -2804,7 +3241,7 @@ function renderQuiz() {
   var levelBadge = q.level && q.level !== 'recall' ? ' <span class="bdg bdg-neutral">' + esc(q.level) + '</span>' : '';
   var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
     + '<div class="rowsb" style="margin-bottom:' + (q.topic || q.sourceSection ? '10px' : '0') + '">'
-    + '<div>' + (q.topic ? badge(q.topic, '#6b8ef5') : '') + (q.sourceSection ? _srcCiteLink(q.sourceSection) : '') + levelBadge + '</div>'
+    + '<div>' + (q.topic ? badge(q.topic, '#6b8ef5') : '') + (q.sourceSection ? _srcCiteLink(q.sourceSection, q.sourceDoc, q.sourceSectionId) : '') + levelBadge + '</div>'
     + (!S.result && !_gradingStream ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--dim)" title="Remove this question" onclick="deleteQ()">Remove</button>' : '')
     + '</div>'
     + questionDisplay
@@ -2891,8 +3328,9 @@ function renderQuiz() {
   }
 
   var recent = '';
-  if (S.hist.length) {
-    var rows = S.hist.slice().reverse().slice(0,5).map(function(h, i) {
+  var scopedHistory = _historyInScope();
+  if (scopedHistory.length) {
+    var rows = scopedHistory.slice().reverse().slice(0,5).map(function(h, i) {
       var col = scoreColor(h.score);
       return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:' + (i<4?'1px solid var(--brd)':'none') + ';font-family:var(--sans);font-size:13px">'
            + '<div style="width:4px;height:28px;border-radius:2px;background:' + col + ';flex-shrink:0"></div>'
@@ -2915,16 +3353,13 @@ function renderCards() {
   var warn = !hasKey(getActiveModel().prov) ? noKeyWarn() : '';
   var picker = sectionPicker();
 
-  var filtered = S.fcFilt === 'active'   ? S.cards.filter(function(c) { return !fsrsIsMastered(c) && !isCardSuspended(c); })
-               : S.fcFilt === 'mastered' ? S.cards.filter(function(c) { return  fsrsIsMastered(c); })
-               : S.fcFilt === 'leeches'  ? S.cards.filter(function(c) { return isLeechCard(c); })
-               : S.fcFilt === 'suspended'? S.cards.filter(function(c) { return isCardSuspended(c); })
-               : S.cards;
-
-  var mastered = S.cards.filter(function(c) { return fsrsIsMastered(c); }).length;
-  var leeches = S.cards.filter(function(c) { return isLeechCard(c); }).length;
-  var suspended = S.cards.filter(function(c) { return isCardSuspended(c); }).length;
-  var pct = S.cards.length ? Math.round(mastered/S.cards.length*100) : 0;
+  var filtered = _filteredCards(S.fcFilt);
+  var scopedAll = S.cards.filter(function(card) { return _cardInScope(card); });
+  var eligible = _cardsForScope();
+  var mastered = eligible.filter(fsrsIsMastered).length;
+  var leeches = eligible.filter(isLeechCard).length;
+  var suspended = scopedAll.filter(isCardSuspended).length;
+  var pct = eligible.length ? Math.round(mastered / eligible.length * 100) : 0;
 
   function fBtn(f, lbl, n) {
     var active = S.fcFilt === f;
@@ -2936,16 +3371,19 @@ function renderCards() {
     + '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate Cards') + '</button>'
     + '</div>';
 
-  var filters = S.cards.length ? '<div class="row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px">'
-    + fBtn('all', 'All', S.cards.length)
-    + fBtn('active', 'Active', Math.max(0, S.cards.length - mastered - suspended))
+  var filters = scopedAll.length ? '<div class="row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px">'
+    + fBtn('all', 'All', eligible.length)
+    + fBtn('active', 'Active', Math.max(0, eligible.length - mastered))
     + fBtn('mastered', 'Mastered', mastered)
     + (leeches ? fBtn('leeches', 'Leeches', leeches) : '')
     + (suspended ? fBtn('suspended', 'Suspended', suspended) : '')
     + '<div style="flex:1"></div>'
     + '<div class="row" style="gap:8px"><div class="prog" style="width:80px"><div class="pf" style="width:' + pct + '%;background:var(--ok)"></div></div>'
     + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + pct + '%</span></div>'
-    + '</div>' : '';
+    + '</div>'
+    + '<p style="flex-basis:100%;font-family:var(--sans);font-size:11.5px;color:var(--mut);margin-top:2px">'
+    + mastered + ' / ' + eligible.length + ' mastered in ' + esc(_scopeInfo().label) + ' · ' + esc(masteryRuleText())
+    + '</p></div>' : '';
 
   var fc = filtered[S.fcIdx];
   if (!fc) {
@@ -2981,18 +3419,20 @@ function renderCards() {
       + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
       + '</div>'
       + '<div class="fc-back">'
-      + (fc.sourceSection ? '<div style="margin-bottom:8px">' + _srcCiteLink(fc.sourceSection) + '</div>' : '')
+      + (fc.sourceSection ? '<div style="margin-bottom:8px">' + _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) + '</div>' : '')
       + '<p class="math-rich" style="font-family:var(--sans);font-size:17px;text-align:center;line-height:1.7;max-width:480px">' + _mathNormalize(fc.back) + '</p>'
       + (fc.note ? '<p class="math-rich" style="margin-top:14px;font-size:13px;color:var(--mut);font-style:italic;line-height:1.6;text-align:center;max-width:440px;border-top:1px solid var(--brd);padding-top:12px">' + _mathNormalize(fc.note) + '</p>' : '')
       + '</div>'
       + '</div></div></div>';
   }
 
-  var dis = S.fcFlipped ? '' : ' disabled';
+  var dis = S.fcFlipped && !isCardSuspended(fc) ? '' : ' disabled';
   var controls = (!S.editingCardId ? '<div class="row" style="justify-content:center;gap:10px;margin-bottom:8px">'
     + '<button class="btn bg" style="padding:8px 14px" title="Previous (←)" onclick="fcGo(-1)">&larr;</button>'
-    + '<button class="btn bno"' + dis + ' title="Still learning (N)" onclick="markCard(false)">Still learning</button>'
-    + '<button class="btn bok"' + dis + ' title="Got it (Y)" onclick="markCard(true)">Got it</button>'
+    + '<button class="rating-btn rb-again"' + dis + ' title="Again (1)" onclick="rateLibraryCard(1)"><span class="rb-label">Again</span></button>'
+    + '<button class="rating-btn rb-hard"' + dis + ' title="Hard (2)" onclick="rateLibraryCard(2)"><span class="rb-label">Hard</span></button>'
+    + '<button class="rating-btn rb-good"' + dis + ' title="Good (3)" onclick="rateLibraryCard(3)"><span class="rb-label">Good</span></button>'
+    + '<button class="rating-btn rb-easy"' + dis + ' title="Easy (4)" onclick="rateLibraryCard(4)"><span class="rb-label">Easy</span></button>'
     + '<button class="btn bg" style="padding:8px 14px" title="Next (→)" onclick="fcGo(1)">&rarr;</button>'
     + '<button class="btn bg btn-sm" style="font-size:11px;color:var(--dim)" title="Edit this card" onclick="editCardStart(' + fc.id + ')">Edit</button>'
     + (isCardSuspended(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="unsuspendCard(' + fc.id + ')">Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button><button class="btn bg btn-sm" style="font-size:11px;color:var(--warn)" onclick="suspendCard(' + fc.id + ')">Suspend</button>' : ''))
@@ -3002,9 +3442,7 @@ function renderCards() {
     + '<span style="color:var(--brd2)">·</span>'
     + '<span class="key">&#x2190;&nbsp;&#x2192;</span><span class="kh-sep">navigate</span>'
     + '<span style="color:var(--brd2)">·</span>'
-    + '<span class="key">Y</span><span class="kh-sep">got it</span>'
-    + '<span style="color:var(--brd2)">·</span>'
-    + '<span class="key">N</span><span class="kh-sep">still learning</span>'
+    + '<span class="key">1–4</span><span class="kh-sep">Again → Easy</span>'
     + '</div>' : '');
 
   return warn + header + picker + filters + card + controls;
@@ -3473,14 +3911,15 @@ function lmOnTouchEnd(){ lmOnUp(); }
 // ════════════════════════════════════════════
 function renderToday() {
   var plan = examSchedulePlan();
-  var due = S.cards.filter(function(c) { return !isCardSuspended(c) && c.fsrs && fsrsIsDue(c.fsrs); });
-  var neverReviewed = S.cards.filter(function(c) { return !isCardSuspended(c) && (!c.fsrs || !c.fsrs.reps); });
+  var scopedCards = _cardsForScope();
+  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); });
+  var neverReviewed = scopedCards.filter(function(c) { return !c.fsrs || !c.fsrs.reps; });
   var cap = plan.cram && due.length ? 0 : plan.cap;
   var dueCount = due.length;
   var newCount = Math.min(neverReviewed.length, cap);
   var total = dueCount + newCount;
-  var retention = fsrsAvgRetention();
-  var insights = getAnalyticsInsights();
+  var retention = fsrsAvgRetention(scopedCards);
+  var insights = getScopedAnalyticsInsights();
 
   var header = '<div class="rowsb" style="margin-bottom:20px">'
     + '<div><p class="ph" style="margin:0">Today</p><div style="width:24px;height:2px;background:var(--acc);margin-top:7px;border-radius:1px"></div></div>'
@@ -3514,9 +3953,7 @@ function renderToday() {
             + '<div class="rowsb" style="margin-bottom:8px"><p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Exam Readiness</p>'
             + '<span style="font-family:var(--sans);font-size:22px;font-weight:700;color:' + col + '">' + readiness.pct + '%</span></div>'
             + '<div class="prog" style="margin-bottom:6px"><div class="pf" style="width:' + readiness.pct + '%;background:' + col + '"></div></div>'
-            + '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut)">'
-            + 'Coverage ' + readiness.coveragePct + '% × Retention ' + readiness.retentionPct + '%'
-            + '</p>'
+            + readinessProvenanceHTML(readiness, '11.5px')
             + gapText + weakText
             + '</div>';
         })()
@@ -3611,7 +4048,7 @@ function renderToday() {
     var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
       + '<div style="margin-bottom:10px">'
       + (tq.topic ? badge(tq.topic, '#6b8ef5') : '')
-      + (tq.sourceSection ? _srcCiteLink(tq.sourceSection) : '')
+      + (tq.sourceSection ? _srcCiteLink(tq.sourceSection, tq.sourceDoc, tq.sourceSectionId) : '')
       + '<span style="float:right;font-family:var(--sans);font-size:10.5px;color:var(--mut);background:var(--warn-t);padding:2px 8px;border-radius:10px;border:1px solid rgba(180,83,9,.2)">Targeted Q</span>'
       + '</div>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7">' + _mathNormalize(tq.question) + '</p>'
@@ -3715,7 +4152,7 @@ function renderToday() {
     cardHTML = '<div style="background:var(--card2);border:1px solid var(--acc-b);border-radius:var(--radius-lg);padding:24px 28px;margin-bottom:14px;box-shadow:var(--shadow-sm)">'
       + '<div style="margin-bottom:12px">'
       + (fc.topic ? badge(fc.topic, '#4c79f2') : '')
-      + (fc.sourceSection ? _srcCiteLink(fc.sourceSection) : '')
+      + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '')
       + '</div>'
       + '<p class="math-rich" style="font-family:var(--sans);font-size:15px;font-weight:600;color:var(--mut);margin-bottom:4px">' + _mathNormalize(fc.front) + '</p>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:18px;line-height:1.7">' + _mathNormalize(fc.back) + '</p>'
@@ -3737,7 +4174,7 @@ function renderToday() {
   } else if (fc.typed) {
     // Typed-answer card: text input instead of flip
     cardHTML = '<div class="card" style="margin-bottom:14px">'
-      + (fc.topic ? '<div style="margin-bottom:10px">' + badge(fc.topic, '#4c79f2') + (fc.sourceSection ? _srcCiteLink(fc.sourceSection) : '') + '</div>' : '')
+      + (fc.topic ? '<div style="margin-bottom:10px">' + badge(fc.topic, '#4c79f2') + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '') + '</div>' : '')
       + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7;margin-bottom:14px">' + _mathNormalize(fc.front) + '</p>'
       + '<input class="inp" id="typed-card-ans" placeholder="Type your answer…" style="margin-bottom:10px" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitTypedCard(' + fc.id + ')">'
       + '<button class="btn bp" onclick="submitTypedCard(' + fc.id + ')">Check</button>'
@@ -3759,9 +4196,10 @@ function renderToday() {
 }
 
 function renderStats() {
-  var insights = getAnalyticsInsights();
-  var attempts = getAnalyticsAttempts();
-  var mastered = S.cards.filter(function(c) { return fsrsIsMastered(c); }).length;
+  var insights = getScopedAnalyticsInsights();
+  var attempts = getAnalyticsAttempts().filter(function(attempt) { return _attemptInScope(attempt); });
+  var eligibleCards = _cardsForScope();
+  var mastered = eligibleCards.filter(fsrsIsMastered).length;
   var header = '<div class="rowsb" style="margin-bottom:20px">'
     + '<div><p class="ph" style="margin:0">Analytics</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
     + '<div class="row" style="gap:8px">'
@@ -3789,18 +4227,21 @@ function renderStats() {
     + scard(insights.attempts, 'Attempts', '#4c79f2')
     + accCard
     + scard(insights.avgScore.toFixed(1) + '/3', 'Avg Score', '#c49a3a')
-    + scard(S.cards.length ? mastered + '/' + S.cards.length : '—', 'Cards Mastered', '#8e6ef0')
+    + scard(eligibleCards.length ? mastered + '/' + eligibleCards.length : '—', 'Cards Mastered', '#8e6ef0')
     + scard(streakDisplay, 'Streak', '#f4a24a')
     + '</div>';
+  var masteryProvenance = '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:-8px 0 16px">'
+    + esc(_scopeInfo().label) + ' · ' + mastered + '/' + eligibleCards.length + ' eligible cards · '
+    + esc(masteryRuleText()) + '</p>';
 
-  var mistakeCount = S.hist.filter(function(h) { return (h.score||0) < 2; }).length;
+  var mistakeCount = _historyInScope().filter(function(h) { return (h.score||0) < 2; }).length;
   var redoBtn = mistakeCount >= 2 ? '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--warn)">'
     + '<div class="rowsb"><div>'
     + '<p style="font-family:var(--sans);font-weight:600;font-size:14px;color:var(--warn)">Mistakes to review</p>'
     + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:2px">' + mistakeCount + ' low-score answers in history</p>'
     + '</div><button class="btn bno btn-sm" onclick="redoMistakes()">Redo mistakes</button></div></div>' : '';
 
-  if (!insights.attempts) return header + grid + redoBtn + empty(SVG_ICONS.chart, 'No data yet', 'Complete some quiz questions to start tracking progress and weaknesses');
+  if (!insights.attempts) return header + grid + masteryProvenance + redoBtn + empty(SVG_ICONS.chart, 'No data yet', 'Complete some quiz questions to start tracking progress and weaknesses');
 
   var tl = attempts.slice(-20);
   var tlHTML = '<div class="tl">' + tl.map(function(h) {
@@ -3886,7 +4327,7 @@ function renderStats() {
     }).join('')
     + '</div>' : '';
 
-  return header + grid + redoBtn
+  return header + grid + masteryProvenance + redoBtn
     + '<div class="card" style="margin-bottom:16px"><p class="sh">Score timeline &middot; last 20</p>' + tlHTML + '</div>'
     + topicHTML
     + studyPlanHTML
@@ -4143,7 +4584,7 @@ function renderSettings() {
     + '<div class="card" style="margin-bottom:16px">'
     + '<div class="rowsb" style="margin-bottom:8px"><p class="sh" style="margin:0">Diagnostics</p>'
     + '<button class="btn bg btn-sm" onclick="runDiagnostics()"' + (S.diag && S.diag.running ? ' disabled' : '') + '>' + (S.diag && S.diag.running ? 'Running…' : 'Run health check') + '</button></div>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:' + (S.diag ? '12px' : '0') + '">Checks the local helper, API keys, model IDs, storage headroom, your data, and the offline graders — no API calls, nothing leaves your machine.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:' + (S.diag ? '12px' : '0') + '">Local storage, data, and grader checks stay on this machine. Live model validation contacts the model-list API for each configured provider; no study content is sent.</p>'
     + _renderDiagResults()
     + '</div>';
 }
@@ -4168,7 +4609,7 @@ function _renderDiagResults() {
   var nWarn = (d.checks || []).filter(function (c) { return c.state === 'warn'; }).length;
   var summaryCol = nBad ? '#d05555' : nWarn ? '#c49a3a' : '#49c47e';
   var summary = '<p style="font-family:var(--sans);font-size:12px;color:' + summaryCol + ';font-weight:700;margin-top:10px">'
-    + (nBad ? nBad + ' problem' + (nBad === 1 ? '' : 's') + ' found' : nWarn ? 'All systems go (' + nWarn + ' note' + (nWarn === 1 ? '' : 's') + ')' : 'All systems green') + '</p>';
+    + (nBad ? nBad + ' problem' + (nBad === 1 ? '' : 's') + ' found' : nWarn ? 'Checks completed with ' + nWarn + ' note' + (nWarn === 1 ? '' : 's') : 'All systems green') + '</p>';
   return '<div>' + rows + '</div>' + summary;
 }
 
@@ -4191,13 +4632,21 @@ async function runDiagnostics() {
 
   // 3) Model IDs validated against the live provider lists
   try {
-    await validateModels();
+    var validation = await validateModels();
     var active = getActiveModel();
     var dead = isModelDead(active);
-    add('Active model', dead ? 'warn' : 'ok', (active ? active.name : '—') + (dead ? ' — not in live list' : ''));
-  } catch (e) { add('Active model', 'warn', 'could not validate (offline?)'); }
+    var providerCheck = active && validation && validation.providers ? validation.providers[active.prov] : null;
+    if (providerCheck && providerCheck.state === 'ok') {
+      add('Active model', dead ? 'warn' : 'ok', active.name + (dead ? ' — not in live provider list' : ' — validated live'));
+    } else if (providerCheck && providerCheck.state === 'failed') {
+      add('Active model', 'bad', active.name + ' — live validation failed: ' + providerCheck.detail);
+    } else {
+      add('Active model', 'warn', (active ? active.name : '—') + ' — unverified: ' + (providerCheck ? providerCheck.detail : 'no provider result'));
+    }
+  } catch (e) { add('Active model', 'warn', 'unverified: ' + (e && e.message ? e.message : 'validation failed')); }
 
   // 4) Storage headroom
+  var graderError = null;
   try {
     if (navigator.storage && navigator.storage.estimate) {
       var est = await navigator.storage.estimate();
@@ -4240,8 +4689,9 @@ async function runDiagnostics() {
     // speed-gate targets ramp correctly; Figgie has no fixed target
     gtest(_speedTarget('zetamac', 4) === 40 && _speedTarget('optiver', 6) === 56 && _speedTarget('figgie', 1) === null);
     gtest(typeof _speedPerf() === 'object');
-  } catch (e) { /* counted as failures below */ }
-  add('Offline graders self-test', gp === gt ? 'ok' : 'bad', gp + '/' + gt + ' passing');
+  } catch (e) { graderError = e; }
+  add('Offline graders self-test', !graderError && gt > 0 && gp === gt ? 'ok' : 'bad',
+      gp + '/' + gt + ' passing' + (graderError ? ' — threw: ' + (graderError.message || String(graderError)) : ''));
 
   S.diag = { running: false, ts: Date.now(), checks: checks };
   render();
@@ -4288,13 +4738,14 @@ function _intentOnclick(id) {
 function recommendSession() {
   if (!S.docs.length) return null;
   var plan = examSchedulePlan();
-  var due = S.cards.filter(function(c) { return !isCardSuspended(c) && c.fsrs && fsrsIsDue(c.fsrs); }).length;
-  var insights = getAnalyticsInsights();
+  var scopedCards = _cardsForScope();
+  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); }).length;
+  var insights = getScopedAnalyticsInsights();
   var weak = insights.weakTopics || [];
   var readiness = (plan.days !== null) ? computeReadiness() : null;
-  var secs = []; try { secs = studySections(); } catch (e) {}
-  var cov = S.coverage || {};
-  var untested = secs.filter(function(s) { var c = cov[s.title]; return !c || ((c.quizzed || 0) === 0 && (c.carded || 0) === 0); }).length;
+  var secs = []; try { secs = _sectionsForScope(); } catch (e) {}
+  _migrateCoverageIdentity();
+  var untested = secs.filter(function(s) { var c = _coverageForSection(s); return (c.quizzed || 0) === 0 && (c.carded || 0) === 0; }).length;
   var dayWord = function(n) { return n + ' day' + (n === 1 ? '' : 's'); };
 
   // 1 — Exam imminent: test under real conditions, but clear a big spaced backlog first.
@@ -4320,18 +4771,19 @@ function recommendSession() {
   }
   // 6 — Caught up: extend coverage, else keep retrieval sharp.
   if (untested >= 1) return { id: 'learn', reason: 'You’re caught up on review. Extend your coverage by working through new material while it’s fresh.', cta: 'Learn something new' };
-  if (S.cards.length) return { id: 'exam', reason: 'You’re caught up. A quick timed test keeps retrieval sharp and proves you can perform under pressure, not just recognize the material.', cta: 'Test yourself' };
+  if (scopedCards.length) return { id: 'exam', reason: 'You’re caught up. A quick timed test keeps retrieval sharp and proves you can perform under pressure, not just recognize the material.', cta: 'Test yourself' };
   return { id: 'review', reason: 'Generate a few flashcards in Library, then come back — daily spaced review is what makes it stick.', cta: 'Start review' };
 }
 
 function renderStudyHome() {
   var plan = examSchedulePlan();
-  var due = S.cards.filter(function(c) { return !isCardSuspended(c) && c.fsrs && fsrsIsDue(c.fsrs); });
-  var neverReviewed = S.cards.filter(function(c) { return !isCardSuspended(c) && (!c.fsrs || !c.fsrs.reps); });
+  var scopedCards = _cardsForScope();
+  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); });
+  var neverReviewed = scopedCards.filter(function(c) { return !c.fsrs || !c.fsrs.reps; });
   var cap = plan.cram && due.length ? 0 : plan.cap;
   var total = due.length + Math.min(neverReviewed.length, cap);
-  var retention = fsrsAvgRetention();
-  var insights = getAnalyticsInsights();
+  var retention = fsrsAvgRetention(scopedCards);
+  var insights = getScopedAnalyticsInsights();
   var hasDocs = S.docs.length > 0;
 
   var rec = recommendSession();
@@ -5204,11 +5656,16 @@ function _speedPerf() {
   });
   return by;
 }
-// Open the 26X accountability tracker (xlsx) via the local server.
+// Open canonical System metrics; the frozen xlsx remains an explicit historical fallback.
 function openTracker() {
   fetch('/open-tracker').then(function (r) { return r.json(); }).then(function (j) {
-    toast(j && j.ok ? 'Opened your 26X Tracker — log this week’s Zetamac, mocks, apps & energy.' : 'Open 26X_Tracker.xlsx manually (Projects/26X-Planning).');
-  }).catch(function () { toast('Open 26X_Tracker.xlsx manually in Projects/26X-Planning.'); });
+    toast(j && j.ok ? 'Opened canonical System metrics.' : 'Canonical metrics are unavailable — run the weekly review renderer.');
+  }).catch(function () { toast('Canonical metrics are unavailable — run the weekly review renderer.'); });
+}
+function openHistoricalTracker() {
+  fetch('/open-historical-tracker').then(function (r) { return r.json(); }).then(function (j) {
+    toast(j && j.ok ? 'Opened frozen Weeks 1–5 workbook history.' : 'Historical workbook is unavailable.');
+  }).catch(function () { toast('Historical workbook is unavailable.'); });
 }
 // Aggregate drill performance per topic from S.quantLog (the assistant's analytics).
 function _prepPerf() {
@@ -5501,7 +5958,7 @@ function _prepAssess() {
     var fg = sp['figgie'];
     if (!fg || (Date.now() - fg.lastTs) / 864e5 >= 3) recs.push('Play a Figgie round (live market-making reps) and log the net.');
     if (new Date().getDay() === 6) recs.unshift('Checkpoint day — run a cold mixed drill (no notes) to test the week.');
-    if (new Date().getDay() === 1) pivots.unshift('Monday review — log last week in your 26X Tracker (Zetamac · mocks · apps · energy) and check the dashboard.');
+    if (new Date().getDay() === 1) pivots.unshift('Monday review — render canonical System metrics from the Worklog and review the measured gaps.');
   }
   return { recs: recs, pivots: pivots, perf: perf };
 }
@@ -5585,7 +6042,8 @@ function renderPrepToday() {
       + '<select class="inp" id="speed-kind" style="width:auto;height:30px;padding:2px 8px;font-size:12px">' + opts + '</select>'
       + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:12px">'
       + '<button class="btn bg btn-sm" style="padding:4px 11px" onclick="logSpeedScore(document.getElementById(\'speed-kind\').value, document.getElementById(\'speed-val\').value)">Log</button>'
-      + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Log in 26X Tracker ↗</button>'
+      + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Open weekly metrics ↗</button>'
+      + '<button class="btn bg btn-sm" style="padding:4px 9px;font-size:10.5px" onclick="openHistoricalTracker()" title="Frozen Weeks 1–5 workbook">Historical xlsx</button>'
       + '</div></div>';
   };
   var checkpointPanel = function () {
@@ -5847,8 +6305,10 @@ function logQuantSession(sess) {
   });
   var flt = (S.quantFilters || {})[sess.bankId] || {};
   S.quantLog = S.quantLog || [];
+  var loggedAt = Date.now();
   S.quantLog.push({
-    ts: Date.now(),
+    id: 'qd_' + loggedAt + '_' + Math.floor(Math.random() * 1000000),
+    ts: loggedAt,
     bank: sess.bankName || '',
     scope: { topic: flt.topic || '', difficulty: flt.difficulty || '', firm: flt.firm || '' },
     answered: sess.answered, correct: sess.correct, skipped: sess.skipped || 0,
@@ -6529,6 +6989,139 @@ function renderLibrary() {
 // ════════════════════════════════════════════
 // RENDER — PROGRESS (stats + readiness + planner)
 // ════════════════════════════════════════════
+function _worklogRollup(records, options) {
+  options = options || {};
+  var start = options.start == null ? -Infinity : new Date(options.start).getTime();
+  var end = options.end == null ? Infinity : new Date(options.end).getTime();
+  var laneFilter = options.lane && options.lane !== 'all' ? options.lane : null;
+  var fields = ['problems', 'correct', 'proofs', 'pages', 'cards_reviewed'];
+  var completed = [], abandoned = [], pending = [];
+  (records || []).forEach(function(record) {
+    if (!record || typeof record !== 'object') return;
+    var at = new Date(record.ts_start || '').getTime();
+    if (!isFinite(at) || at < start || at >= end || (laneFilter && record.lane !== laneFilter)) return;
+    if (options.exportedOnly && record.export_state !== 'exported') { pending.push(record); return; }
+    if (record.status === 'completed') completed.push(record);
+    else if (record.status === 'abandoned') abandoned.push(record);
+  });
+  function freshOutput() {
+    var out = {}; fields.forEach(function(field) { out[field] = 0; }); return out;
+  }
+  function addOutput(target, source) {
+    fields.forEach(function(field) { target[field] += Math.max(0, Number((source || {})[field]) || 0); });
+  }
+  function rounded(value) { return Math.round(value * 100) / 100; }
+  var lanes = {}, output = freshOutput(), focusByHour = {}, calibrationErrors = [], completedPauses = 0;
+  completed.forEach(function(record) {
+    var lane = record.lane || 'unknown';
+    var row = lanes[lane] || (lanes[lane] = { minutes: 0, hours: 0, output: freshOutput(), rates: {} });
+    var minutes = Math.max(0, Number(record.actual_min) || 0);
+    row.minutes += minutes; addOutput(row.output, record.output); addOutput(output, record.output);
+    completedPauses += Math.max(0, Number(record.pauses) || 0);
+    var est = Number(record.est_min);
+    if (isFinite(est) && est > 0) calibrationErrors.push(Math.abs(est - minutes) / est * 100);
+    var hourMatch = String(record.ts_start || '').match(/^\d{4}-\d{2}-\d{2}T(\d{2}):/);
+    if (hourMatch) {
+      var focus = Math.max(1, Math.min(5, Number(record.focus) || 0));
+      var bin = focusByHour[hourMatch[1]] || (focusByHour[hourMatch[1]] = { total: 0, count: 0, mean: 0, ids: [] });
+      bin.total += focus; bin.count++; bin.ids.push(record.id); bin.mean = rounded(bin.total / bin.count);
+    }
+  });
+  Object.keys(lanes).forEach(function(lane) {
+    var row = lanes[lane]; row.hours = rounded(row.minutes / 60);
+    fields.forEach(function(field) { row.rates[field] = row.hours ? rounded(row.output[field] / row.hours) : null; });
+  });
+  var totalMinutes = completed.reduce(function(sum, record) { return sum + Math.max(0, Number(record.actual_min) || 0); }, 0);
+  var totalHours = rounded(totalMinutes / 60), rates = {};
+  fields.forEach(function(field) { rates[field] = totalHours ? rounded(output[field] / totalHours) : null; });
+  return {
+    completed: completed.length, abandoned: abandoned.length, excluded_pending: pending.length,
+    total_minutes: totalMinutes, total_hours: totalHours, lanes: lanes, output: output, rates: rates,
+    calibration: {
+      count: calibrationErrors.length,
+      mean_abs_pct: calibrationErrors.length ? rounded(calibrationErrors.reduce(function(a, b) { return a + b; }, 0) / calibrationErrors.length) : null,
+    },
+    interruptions: {
+      pauses: completedPauses, abandons: abandoned.length,
+      per_completed: completed.length ? rounded((completedPauses + abandoned.length) / completed.length) : null,
+    },
+    focus_by_hour: focusByHour,
+    contributing_ids: completed.map(function(record) { return record.id; }),
+    interruption_ids: completed.concat(abandoned).map(function(record) { return record.id; }),
+    formulas: {
+      hours_by_lane: 'Σ actual_min for completed exported sessions ÷ 60',
+      output_per_hour: 'Σ native output units ÷ completed focused hours',
+      calibration: 'mean(|est_min − actual_min| ÷ est_min) × 100',
+      interruptions: '(completed-session pauses + abandoned sessions) ÷ completed sessions',
+      focus_by_hour: 'mean focus rating grouped by local hour in ts_start',
+    },
+  };
+}
+function _worklogAnalyticsRange(period, nowMs) {
+  var now = new Date(nowMs || Date.now()), end = new Date(now.getTime() + 1);
+  if (period === 'all') return { start: null, end: null, label: 'All exported time' };
+  if (period === '30d') return { start: new Date(now.getTime() - 30 * 86400000), end: end, label: 'Last 30 days' };
+  var start = new Date(now); start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  return { start: start, end: end, label: 'This ISO week' };
+}
+function setWorklogAnalyticsPeriod(value) { S.workAnalyticsPeriod = ['week', '30d', 'all'].indexOf(value) >= 0 ? value : 'week'; render(); }
+function setWorklogAnalyticsLane(value) { S.workAnalyticsLane = value === 'all' || WORK_LANES.indexOf(value) >= 0 ? value : 'all'; render(); }
+function renderWorklogAnalytics() {
+  var range = _worklogAnalyticsRange(S.workAnalyticsPeriod || 'week', Date.now());
+  var rollup = _worklogRollup(S.workLog, { start: range.start, end: range.end, lane: S.workAnalyticsLane, exportedOnly: true });
+  var periodOpts = [['week', 'This ISO week'], ['30d', 'Last 30 days'], ['all', 'All time']].map(function(item) {
+    return '<option value="' + item[0] + '"' + ((S.workAnalyticsPeriod || 'week') === item[0] ? ' selected' : '') + '>' + item[1] + '</option>';
+  }).join('');
+  var laneOpts = ['all'].concat(WORK_LANES).map(function(lane) {
+    return '<option value="' + lane + '"' + ((S.workAnalyticsLane || 'all') === lane ? ' selected' : '') + '>' + (lane === 'all' ? 'All lanes' : lane) + '</option>';
+  }).join('');
+  var controls = '<div class="row" style="gap:7px;flex-wrap:wrap"><select class="inp" style="width:auto" onchange="setWorklogAnalyticsPeriod(this.value)">' + periodOpts + '</select>'
+    + '<select class="inp" style="width:auto" onchange="setWorklogAnalyticsLane(this.value)">' + laneOpts + '</select></div>';
+  if (!rollup.completed) return '<div class="card" style="margin-bottom:14px"><div class="rowsb"><div><p class="sh" style="margin:0">Work efficiency</p><p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only</p></div>' + controls + '</div>'
+    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:12px">No exported completed sessions in this view.' + (rollup.excluded_pending ? ' ' + rollup.excluded_pending + ' pending row(s) excluded.' : '') + '</p></div>';
+  var outputLabels = { problems: 'problems', correct: 'correct', proofs: 'proofs', pages: 'pages', cards_reviewed: 'cards' };
+  var outputRates = Object.keys(outputLabels).filter(function(field) { return rollup.output[field] > 0; }).map(function(field) {
+    return '<div style="padding:10px;border:1px solid var(--brd);border-radius:8px"><p style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--acc)">' + rollup.rates[field] + '/h</p><p style="font-family:var(--sans);font-size:11px;color:var(--mut)">' + outputLabels[field] + ' · ' + rollup.output[field] + ' total</p></div>';
+  }).join('') || '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">No counted output in completed sessions.</p>';
+  var laneRows = Object.keys(rollup.lanes).sort().map(function(lane) {
+    var row = rollup.lanes[lane];
+    return '<div class="rowsb" style="padding:7px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12px"><span style="color:var(--tx);font-weight:600">' + esc(lane) + '</span><span style="color:var(--mut)">' + row.hours.toFixed(2) + ' h · ' + row.minutes + ' min</span></div>';
+  }).join('');
+  var focusRows = Object.keys(rollup.focus_by_hour).sort().map(function(hour) {
+    var row = rollup.focus_by_hour[hour]; return hour + ':00 ' + row.mean + '/5 (' + row.count + ')';
+  }).join(' · ') || 'not measured';
+  return '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--ok)"><div class="rowsb"><div><p class="sh" style="margin:0">Work efficiency</p>'
+    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only · hours are denominators</p></div>' + controls + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0">' + outputRates + '</div>'
+    + laneRows
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:12px;font-family:var(--sans);font-size:12px">'
+    + '<div><b style="color:var(--tx)">Calibration</b><br><span style="color:var(--mut)">' + (rollup.calibration.mean_abs_pct == null ? 'not measured' : rollup.calibration.mean_abs_pct + '% mean absolute gap · n=' + rollup.calibration.count) + '</span></div>'
+    + '<div><b style="color:var(--tx)">Interruptions</b><br><span style="color:var(--mut)">' + (rollup.interruptions.per_completed == null ? 'not measured' : rollup.interruptions.per_completed + ' per completed · ' + rollup.interruptions.pauses + ' pauses + ' + rollup.interruptions.abandons + ' abandons') + '</span></div></div>'
+    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:10px"><b style="color:var(--tx)">Focus by local start hour:</b> ' + esc(focusRows) + '</p>'
+    + '<p style="font-family:var(--mono,ui-monospace,monospace);font-size:9.5px;color:var(--dim);margin-top:10px;word-break:break-all">Rows: ' + esc(rollup.contributing_ids.join(', ')) + '</p>'
+    + '<details style="margin-top:8px"><summary style="font-family:var(--sans);font-size:11px;color:var(--mut);cursor:pointer">Formulas and exclusions</summary><p style="font-family:var(--sans);font-size:10.5px;color:var(--dim);line-height:1.55;margin-top:6px">' + esc(Object.keys(rollup.formulas).map(function(key) { return key + ': ' + rollup.formulas[key]; }).join(' · ')) + (rollup.excluded_pending ? ' · pending rows excluded: ' + rollup.excluded_pending : '') + '</p></details></div>';
+}
+function renderWorklogOps() {
+  var log = S.workLog || [];
+  if (!log.length && !S.workDraft) return '';
+  var pending = log.filter(function(record) { return record.export_state !== 'exported'; });
+  var rows = log.slice().reverse().slice(0, 8).map(function(record) {
+    var state = record.export_state === 'exported' ? '<span style="color:var(--ok)">exported</span>'
+      : '<span style="color:var(--warn)">' + esc(record.export_state || 'pending') + '</span>';
+    var when = new Date(record.ts_end || record.ts_start).toLocaleString();
+    return '<div style="padding:9px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:12px">'
+      + '<div class="rowsb" style="gap:12px"><span style="color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(record.task) + '</span>' + state + '</div>'
+      + '<p style="color:var(--mut);margin-top:3px">' + esc(when) + ' · ' + esc(record.lane + ' / ' + record.project) + ' · ' + record.actual_min + ' min · focus ' + record.focus + '/5</p>'
+      + '<p style="color:var(--dim);font-family:var(--mono,ui-monospace,monospace);font-size:10px;margin-top:2px">' + esc(record.id) + '</p></div>';
+  }).join('');
+  var draft = S.workDraft ? '<p style="font-family:var(--sans);font-size:12px;color:var(--warn);margin-bottom:8px">Active draft: ' + esc(S.workDraft.task || 'unlabeled') + ' · ' + esc(S.workDraft.status || 'unknown') + '</p>' : '';
+  return '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--acc)">'
+    + '<div class="rowsb" style="margin-bottom:8px"><div><p class="sh" style="margin:0">Worklog export</p>'
+    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:4px">One-way → System/metrics/worklog.jsonl</p></div>'
+    + (pending.length ? '<button class="btn bg btn-sm" onclick="retryPendingWork()">Retry ' + pending.length + '</button>' : '<span style="font-family:var(--sans);font-size:11px;color:var(--ok)">All durable</span>') + '</div>'
+    + draft + rows + '</div>';
+}
 function renderProgress() {
   var plan = examSchedulePlan();
   var readiness = (plan.days !== null) ? computeReadiness() : null;
@@ -6545,7 +7138,7 @@ function renderProgress() {
       + '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Exam Readiness</p>'
       + '<span style="font-family:var(--sans);font-size:22px;font-weight:700;color:' + col + '">' + readiness.pct + '%</span></div>'
       + '<div class="prog" style="margin-bottom:6px"><div class="pf" style="width:' + readiness.pct + '%;background:' + col + '"></div></div>'
-      + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">Coverage ' + readiness.coveragePct + '% × Retention ' + readiness.retentionPct + '%</p>'
+      + readinessProvenanceHTML(readiness, '12px')
       + gapText + weakText + '</div>';
   }
 
@@ -6596,7 +7189,7 @@ function renderProgress() {
       + _tile(_ps.totalMin >= 60 ? (_ps.totalMin / 60).toFixed(1) + '<span style="font-size:13px;color:var(--mut)"> h</span>' : _ps.totalMin + '<span style="font-size:13px;color:var(--mut)"> min</span>', 'All-time focus')
       + '</div></div>';
   }
-  return readinessSection + focusCard + calibCard + plannerSection + renderStats();
+  return readinessSection + focusCard + renderWorklogAnalytics() + renderWorklogOps() + calibCard + plannerSection + renderStats();
 }
 
 // ════════════════════════════════════════════
@@ -6679,10 +7272,10 @@ async function startMockExam() {
   try {
     var bloomInstr = '\n\nInclude a mix of question levels: ~40% recall, ~35% apply (use the concept in context), ~25% analyze (multi-step or compare). Tag each with "level":"recall|apply|analyze".';
     var items = await genStructured({
-      sys: 'You are a rigorous exam writer. Generate exactly ' + size + ' exam questions drawn from the material. Vary difficulty — include multi-step problems with full worked solutions in the answer. No hints. Reply ONLY with a valid JSON array:\n[{"question":"...","answer":"full model answer with steps","topic":"subject area","sourceSection":"section heading","level":"recall|apply|analyze"}]' + bloomInstr,
+      sys: 'You are a rigorous exam writer. Generate exactly ' + size + ' exam questions drawn from the material. Vary difficulty — include multi-step problems with full worked solutions in the answer. No hints. Reply ONLY with a valid JSON array:\n[{"question":"...","answer":"full model answer with steps","topic":"subject area","sourceSection":"section heading","sourceDoc":"exact document name","level":"recall|apply|analyze"}]' + bloomInstr,
       user: 'Study scope: ' + scopeLabel + '\n\nStudy material:\n' + contextText(scopeText),
       max: Math.min(16000, Math.max(3000, size * 640)), temp: 0.7, schema: JSON_SCHEMAS.quizList, task: 'generation',
-      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['topic','sourceSection','level']); },
+      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['topic','sourceSection','sourceDoc','level']); },
     });
     S.mockExam = {
       active: true, finished: false,
@@ -6976,7 +7569,7 @@ function renderExamReport() {
               + (item.q.sourceSection ? ' · ' + esc(item.q.sourceSection) : '') + '</summary>'
               + '<div style="margin-top:8px;padding:10px 14px;background:var(--bg);border-radius:6px;border:1px solid var(--brd)">'
               + '<p class="math-rich" style="font-family:var(--serif);font-size:12px;color:var(--mut);line-height:1.7;white-space:pre-wrap">' + _mathNormalize(excerpt) + '</p>'
-              + (item.q.sourceSection ? '<div style="margin-top:8px">' + _srcCiteLink(item.q.sourceSection) + '</div>' : '')
+              + (item.q.sourceSection ? '<div style="margin-top:8px">' + _srcCiteLink(item.q.sourceSection, item.q.sourceDoc, item.q.sourceSectionId) + '</div>' : '')
               + '</div></details>';
           }
 
@@ -7174,7 +7767,7 @@ async function analyzeExplanation() {
     });
     // Auto-add gap cards to review deck
     gaps.slice(0, 4).forEach(function(gap, i) {
-      var card = { id: Date.now() + i, front: 'Explain: ' + gap, back: gap, note: 'Gap identified during explain-back', topic: topic, sourceSection: topic, fsrs: null };
+      var card = _stampSourceIdentity({ id: Date.now() + i, front: 'Explain: ' + gap, back: gap, note: 'Gap identified during explain-back', topic: topic, sourceSection: topic, fsrs: null });
       _upsertReviewCard(card);
     });
     S.explainBack = { topic: topic, userText: userText, loading: false, result: raw.trim(), gaps: gaps };
@@ -7238,13 +7831,13 @@ function _confidenceRow() {
 async function genStudyPlan() {
   var plan = examSchedulePlan();
   if (plan.days === null) { toast('Set an exam date first.'); return; }
-  var secs = studySections();
+  var secs = _sectionsForScope();
   if (!secs.length) { toast('Upload study material first.'); return; }
   S.studyPlan = { loading: true };
   render();
   try {
     var topics = secs.slice(0, 20).map(function(s) { return s.title; }).join(', ');
-    var insights = getAnalyticsInsights();
+    var insights = getScopedAnalyticsInsights();
     var weak = insights.weakTopics.slice(0, 5).map(function(w) { return w.topic + ' (' + w.accuracy + '%)'; }).join(', ');
     var raw = await callAI(
       'Create a realistic day-by-day study plan. Each line: "Day N: [topic/task]". Be specific. Front-load weak topics. Leave the last 1-2 days for full review. Reply ONLY with lines in that format, no preamble.',
@@ -7325,6 +7918,196 @@ function attnAct(key) {
 // ── System-wide Pomodoro timer (pomotroid-inspired) + focus analytics ────────
 var _pomoTimer = null;
 var POMO_MODES = { focus: 'Focus', short: 'Short break', long: 'Long break' };
+var WORK_LANES = ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand'];
+function _normalizeWorkOutput(output) {
+  output = output && typeof output === 'object' ? output : {};
+  function count(field) { return Math.max(0, Math.floor(Number(output[field]) || 0)); }
+  return {
+    problems: count('problems'), correct: count('correct'), proofs: count('proofs'),
+    pages: count('pages'), cards_reviewed: count('cards_reviewed'),
+    note: String(output.note || '').slice(0, 2000),
+    drill_topic: String(output.drill_topic || '').trim().slice(0, 200),
+    quant_session_ids: Array.isArray(output.quant_session_ids)
+      ? output.quant_session_ids.filter(function(id) { return typeof id === 'string' && /^qd_[A-Za-z0-9_-]{1,120}$/.test(id); }).slice(0, 100)
+      : [],
+  };
+}
+function _normalizeWorkRecord(raw) {
+  raw = raw && typeof raw === 'object' ? raw : {};
+  function bounded(value, min, max, fallback) {
+    var number = Number(value);
+    return isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+  }
+  return {
+    id: String(raw.id || ''), kind: raw.kind === 'manual' ? 'manual' : 'pomodoro',
+    status: String(raw.status || ''), ts_start: String(raw.ts_start || ''), ts_end: String(raw.ts_end || ''),
+    planned_min: bounded(raw.planned_min, 1, 1440, 25), actual_min: bounded(raw.actual_min, 0, 1440, 0),
+    pauses: Math.floor(bounded(raw.pauses, 0, 10000, 0)), task_id: String(raw.task_id || ''),
+    task: String(raw.task || '').trim().slice(0, 500), lane: String(raw.lane || ''),
+    project: String(raw.project || '').trim().slice(0, 500), src: String(raw.src || 'adhoc'),
+    focus: Math.floor(bounded(raw.focus, 1, 5, 0)),
+    est_min: raw.est_min === '' || raw.est_min == null ? null : bounded(raw.est_min, 1, 1440, null),
+    output: _normalizeWorkOutput(raw.output),
+  };
+}
+function _validateWorkRecord(raw) {
+  var record = _normalizeWorkRecord(raw), errors = [];
+  function rawRange(field, min, max) {
+    var value = Number(raw && raw[field]);
+    return isFinite(value) && value >= min && value <= max;
+  }
+  if (!/^wl_[A-Za-z0-9_-]{1,100}$/.test(record.id)) errors.push('id');
+  if (!raw || (raw.kind !== 'pomodoro' && raw.kind !== 'manual')) errors.push('kind');
+  if (['completed', 'abandoned'].indexOf(record.status) < 0) errors.push('status');
+  if (!record.task) errors.push('task');
+  if (WORK_LANES.indexOf(record.lane) < 0) errors.push('lane');
+  if (!record.project) errors.push('project');
+  if (!record.ts_start || isNaN(new Date(record.ts_start).getTime())) errors.push('ts_start');
+  if (!record.ts_end || isNaN(new Date(record.ts_end).getTime())) errors.push('ts_end');
+  if (record.ts_start && !/(?:Z|[+-]\d{2}:\d{2})$/.test(record.ts_start)) errors.push('ts_start_timezone');
+  if (record.ts_end && !/(?:Z|[+-]\d{2}:\d{2})$/.test(record.ts_end)) errors.push('ts_end_timezone');
+  if (!errors.includes('ts_start') && !errors.includes('ts_end') && new Date(record.ts_end) < new Date(record.ts_start)) errors.push('timestamp_order');
+  if (!rawRange('planned_min', 1, 1440)) errors.push('planned_min');
+  if (!rawRange('actual_min', 0, 1440)) errors.push('actual_min');
+  if (!rawRange('pauses', 0, 10000) || !Number.isInteger(Number(raw.pauses))) errors.push('pauses');
+  if (!rawRange('focus', 1, 5) || !Number.isInteger(Number(raw.focus))) errors.push('focus');
+  if (raw && raw.est_min !== null && raw.est_min !== '' && raw.est_min !== undefined && !rawRange('est_min', 1, 1440)) errors.push('est_min');
+  var rawOutput = raw && raw.output;
+  if (!rawOutput || typeof rawOutput !== 'object' || ['problems', 'correct', 'proofs', 'pages', 'cards_reviewed'].some(function(field) {
+    var value = rawOutput[field] == null ? 0 : Number(rawOutput[field]);
+    return !isFinite(value) || !Number.isInteger(value) || value < 0 || value > 1000000;
+  })) errors.push('output');
+  if (rawOutput && rawOutput.drill_topic != null && (typeof rawOutput.drill_topic !== 'string' || rawOutput.drill_topic.length > 200)) errors.push('drill_topic');
+  if (rawOutput && rawOutput.quant_session_ids != null && (!Array.isArray(rawOutput.quant_session_ids)
+    || rawOutput.quant_session_ids.length > 100 || rawOutput.quant_session_ids.some(function(id) {
+      return typeof id !== 'string' || !/^qd_[A-Za-z0-9_-]{1,120}$/.test(id);
+    }))) errors.push('quant_session_ids');
+  if (typeof raw.task_id !== 'string' || (record.task_id && !/^T-\d{4}$/.test(record.task_id))) errors.push('task_id');
+  return { ok: errors.length === 0, errors: errors, record: record };
+}
+function _validateWorkDraft(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  return /^wl_[A-Za-z0-9_-]{1,100}$/.test(String(raw.id || ''))
+    && ['running', 'paused', 'closeout'].indexOf(raw.status) >= 0
+    && !!raw.ts_start && !isNaN(new Date(raw.ts_start).getTime())
+    && Number(raw.planned_min) >= 1 && Number(raw.planned_min) <= 1440
+    && !!String(raw.task || '').trim() && WORK_LANES.indexOf(raw.lane) >= 0
+    && !!String(raw.project || '').trim();
+}
+function _restoreWorkDraft(draft, nowMs) {
+  if (!_validateWorkDraft(draft)) return null;
+  var restored = Object.assign({}, draft), now = Number(nowMs) || Date.now();
+  var plannedMs = Math.max(1, Number(restored.planned_min) || 25) * 60000;
+  var elapsed = Math.max(0, Number(restored.elapsed_before_ms) || 0);
+  if (restored.status === 'running') elapsed += Math.max(0, now - (Number(restored.run_started_ms) || now));
+  restored.elapsed_before_ms = Math.min(plannedMs, elapsed);
+  restored.remainingMs = Math.max(0, plannedMs - elapsed);
+  if (restored.remainingMs <= 0 && restored.status === 'running') {
+    restored.status = 'closeout'; restored.closeout_status = 'completed'; restored.run_started_ms = 0;
+  }
+  return restored;
+}
+function _reconcileWorkDraft(draft, log) {
+  if (!draft) return null;
+  return (log || []).some(function(record) { return record.id === draft.id; }) ? null : draft;
+}
+function _quantLogId(session) {
+  if (session && typeof session.id === 'string' && /^qd_[A-Za-z0-9_-]{1,120}$/.test(session.id)) return session.id;
+  session = session && typeof session === 'object' ? session : {};
+  var source = JSON.stringify({
+    ts: Number(session.ts) || 0, bank: String(session.bank || ''), answered: Number(session.answered) || 0,
+    correct: Number(session.correct) || 0, skipped: Number(session.skipped) || 0, scope: session.scope || {},
+  });
+  var hash = 2166136261;
+  for (var i = 0; i < source.length; i++) { hash ^= source.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+  return 'qd_legacy_' + (hash >>> 0).toString(36);
+}
+function _quantOutputDelta(log, seenIds) {
+  var seen = new Set(Array.isArray(seenIds) ? seenIds : []), sessions = [], topics = {};
+  (log || []).forEach(function(session) {
+    var id = _quantLogId(session);
+    if (seen.has(id)) return;
+    sessions.push({ id: id, session: session || {} });
+    var topic = ((session || {}).scope || {}).topic;
+    if (topic) topics[String(topic)] = true;
+    Object.keys((session || {}).byTopic || {}).forEach(function(name) { if (name !== '(untagged)') topics[name] = true; });
+  });
+  return {
+    problems: sessions.reduce(function(sum, item) { return sum + Math.max(0, Number(item.session.answered) || 0); }, 0),
+    correct: sessions.reduce(function(sum, item) { return sum + Math.max(0, Number(item.session.correct) || 0); }, 0),
+    drill_topic: Object.keys(topics).sort().join(', ').slice(0, 200),
+    quant_session_ids: sessions.map(function(item) { return item.id; }).slice(0, 100),
+  };
+}
+function _captureQuantOutput(draft, quantLog) {
+  if (draft && draft.status === 'closeout' && !draft.quant_output) {
+    draft.quant_output = _quantOutputDelta(quantLog, draft.quant_seen_ids);
+  }
+  return draft;
+}
+function _saveWorkState() {
+  var logSaved = lsSet('sd_worklog', S.workLog || []);
+  var draftSaved = lsSet('sd_workdraft', S.workDraft || null);
+  S.workExport = S.workExport || { pending: 0, lastError: '' };
+  S.workExport.pending = (S.workLog || []).filter(function(record) { return record.export_state !== 'exported'; }).length;
+  var exportSaved = lsSet('sd_workexport', S.workExport);
+  return logSaved && draftSaved && exportSaved;
+}
+function _resumeWorkDraft() {
+  S.pomo.running = false;
+  S.pomo.mode = 'focus';
+  var restored = _restoreWorkDraft(_reconcileWorkDraft(S.workDraft, S.workLog), Date.now());
+  S.workDraft = restored;
+  if (!restored) {
+    S.pomo.remainingMs = (S.pomoCfg.focus || 25) * 60000;
+    return;
+  }
+  _captureQuantOutput(restored, S.quantLog);
+  S.pomo.remainingMs = restored.remainingMs;
+  if (restored.status === 'running' && restored.remainingMs > 0) {
+    S.pomo.running = true; S.pomo.endTs = Date.now() + restored.remainingMs;
+    _pomoClear(); _pomoTimer = setInterval(_pomoTick, 250);
+  }
+  _saveWorkState();
+}
+function _finalizeWorkRecord(raw) {
+  var validation = _validateWorkRecord(raw);
+  if (!validation.ok) return false;
+  if ((S.workLog || []).some(function(record) { return record.id === validation.record.id; })) return false;
+  var previous = S.workLog || [];
+  S.workLog = previous.concat([Object.assign({}, validation.record, { export_state: 'pending', export_error: '' })]);
+  if (!_saveWorkState()) { S.workLog = previous; _saveWorkState(); return false; }
+  return true;
+}
+function _workExportPayload(record) {
+  var validation = _validateWorkRecord(record);
+  return validation.ok ? validation.record : null;
+}
+async function exportWorkRecord(id) {
+  var record = (S.workLog || []).find(function(item) { return item.id === id; });
+  var payload = _workExportPayload(record);
+  if (!payload) return false;
+  try {
+    var response = await fetch('/worklog/export', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    var result = await response.json().catch(function() { return {}; });
+    if (!response.ok) throw new Error(result.error || ('HTTP ' + response.status));
+    record.export_state = 'exported'; record.export_error = ''; record.exported_at = new Date().toISOString();
+    S.workExport.lastError = '';
+    _saveWorkState(); renderPomo();
+    return true;
+  } catch (error) {
+    record.export_state = 'error'; record.export_error = error.message || 'Export failed';
+    S.workExport.lastError = record.export_error;
+    _saveWorkState(); renderPomo();
+    return false;
+  }
+}
+async function retryPendingWork() {
+  var ids = (S.workLog || []).filter(function(record) { return record.export_state !== 'exported'; }).map(function(record) { return record.id; });
+  for (var i = 0; i < ids.length; i++) await exportWorkRecord(ids[i]);
+}
 // ---- pure helpers (unit-tested) ----
 function _pomoDuration(mode, cfg) { cfg = cfg || S.pomoCfg; return (cfg[mode] || 25) * 60000; }
 function _pomoFormat(ms) {
@@ -7354,29 +8137,149 @@ function _pomoTick() {
   var rem = Math.max(0, S.pomo.endTs - Date.now());
   S.pomo.remainingMs = rem;
   if (rem <= 0) { _pomoComplete(); return; }
+  if (S.workDraft && S.workDraft.status === 'running') {
+    var minute = Math.floor(rem / 60000);
+    if (S.workDraft._persistMinute !== minute) { S.workDraft._persistMinute = minute; _saveWorkState(); }
+  }
   renderPomo();
+}
+async function loadWorkTasks(force) {
+  if (!force && (S.workTasksState === 'loading' || S.workTasksState === 'ready')) return;
+  S.workTasksState = 'loading'; S.workTasksError = ''; renderPomo();
+  try {
+    var response = await fetch('/tasks/today', { headers: { 'Accept': 'application/json' } });
+    var payload = await response.json().catch(function() { return {}; });
+    if (!response.ok) throw new Error(payload.error || ('HTTP ' + response.status));
+    S.workTasks = Array.isArray(payload.tasks) ? payload.tasks : [];
+    S.workTasksState = 'ready';
+  } catch (error) {
+    S.workTasks = []; S.workTasksState = 'error'; S.workTasksError = error.message || 'Could not read TODAY.md';
+  }
+  renderPomo();
+}
+function workSelectTask() {
+  var select = document.getElementById('work-task-select');
+  var adhoc = !select || select.value === 'adhoc';
+  var task = adhoc ? null : S.workTasks.find(function(item) { return item.id === select.value; });
+  var taskEl = document.getElementById('work-task');
+  var laneEl = document.getElementById('work-lane');
+  var projectEl = document.getElementById('work-project');
+  if (task) {
+    if (taskEl) taskEl.value = task.task;
+    if (laneEl) laneEl.value = task.lane;
+    if (projectEl) projectEl.value = task.project;
+  }
+  [taskEl, laneEl, projectEl].forEach(function(el) { if (el) el.disabled = !!task; });
+}
+function workStartBound() {
+  if (S.workDraft) return;
+  var select = document.getElementById('work-task-select');
+  var taskId = select && select.value !== 'adhoc' ? select.value : '';
+  var chosen = taskId ? S.workTasks.find(function(item) { return item.id === taskId; }) : null;
+  var task = chosen ? chosen.task : ((document.getElementById('work-task') || {}).value || '').trim();
+  var lane = chosen ? chosen.lane : ((document.getElementById('work-lane') || {}).value || '');
+  var project = chosen ? chosen.project : ((document.getElementById('work-project') || {}).value || '').trim();
+  var estRaw = ((document.getElementById('work-est') || {}).value || '').trim();
+  if (!task || WORK_LANES.indexOf(lane) < 0 || !project) { toast('Choose a task, lane, and project before starting.'); return; }
+  var est = estRaw ? Number(estRaw) : null;
+  if (est !== null && (!isFinite(est) || est < 1 || est > 1440)) { toast('Estimate must be 1–1440 minutes.'); return; }
+  var now = Date.now();
+  S.workDraft = {
+    id: 'wl_' + now + '_' + Math.floor(Math.random() * 1000000), kind: 'pomodoro', status: 'paused',
+    ts_start: new Date(now).toISOString(), planned_min: S.pomoCfg.focus || 25,
+    elapsed_before_ms: 0, run_started_ms: 0, pauses: 0,
+    task_id: taskId, task: task, lane: lane, project: project,
+    src: chosen ? 'TODAY.md' : 'adhoc', est_min: est,
+    quant_seen_ids: (S.quantLog || []).map(_quantLogId),
+  };
+  S.pomo.mode = 'focus'; S.pomo.remainingMs = S.workDraft.planned_min * 60000;
+  _saveWorkState(); pomoStart();
+}
+function _workPauseAt(nowMs) {
+  if (!S.workDraft || S.workDraft.status !== 'running') return;
+  var now = Number(nowMs) || Date.now();
+  S.workDraft.elapsed_before_ms = Math.min(S.workDraft.planned_min * 60000,
+    (Number(S.workDraft.elapsed_before_ms) || 0) + Math.max(0, now - (Number(S.workDraft.run_started_ms) || now)));
+  S.workDraft.run_started_ms = 0; S.workDraft.status = 'paused';
+}
+function workOpenCloseout(status) {
+  if (!S.workDraft) return;
+  _workPauseAt(Date.now());
+  S.pomo.running = false; _pomoClear();
+  S.workDraft.status = 'closeout';
+  S.workDraft.closeout_status = status === 'completed' ? 'completed' : 'abandoned';
+  _captureQuantOutput(S.workDraft, S.quantLog);
+  S.pomo.remainingMs = Math.max(0, S.workDraft.planned_min * 60000 - (S.workDraft.elapsed_before_ms || 0));
+  _saveWorkState(); renderPomo();
+}
+function _workNumber(id) {
+  var raw = ((document.getElementById(id) || {}).value || '').trim();
+  return raw ? Math.max(0, Math.floor(Number(raw) || 0)) : 0;
+}
+function workFinishCloseout() {
+  var draft = S.workDraft;
+  if (!draft || draft.status !== 'closeout') return;
+  var focus = _workNumber('work-focus');
+  if (focus < 1 || focus > 5) { toast('Choose a focus rating from 1 to 5.'); return; }
+  var now = Date.now();
+  var record = {
+    id: draft.id, kind: 'pomodoro', status: draft.closeout_status || 'completed',
+    ts_start: draft.ts_start, ts_end: new Date(now).toISOString(),
+    planned_min: draft.planned_min,
+    actual_min: Math.round(Math.max(0, Number(draft.elapsed_before_ms) || 0) / 60000),
+    pauses: draft.pauses || 0, task_id: draft.task_id || '', task: draft.task,
+    lane: draft.lane, project: draft.project, src: draft.src, focus: focus, est_min: draft.est_min,
+    output: {
+      problems: _workNumber('work-problems'), correct: _workNumber('work-correct'),
+      proofs: _workNumber('work-proofs'), pages: _workNumber('work-pages'),
+      cards_reviewed: _workNumber('work-cards'),
+      note: ((document.getElementById('work-note') || {}).value || '').trim(),
+      drill_topic: ((draft.quant_output || {}).drill_topic || ''),
+      quant_session_ids: ((draft.quant_output || {}).quant_session_ids || []).slice(),
+    },
+  };
+  if (!_finalizeWorkRecord(record)) { toast('Close-out is incomplete or this session was already logged.'); return; }
+  if (record.status === 'completed') {
+    S.pomoLog = S.pomoLog || [];
+    S.pomoLog.push({ ts: now, min: record.actual_min, workId: record.id });
+    if (S.pomoLog.length > 2000) S.pomoLog = S.pomoLog.slice(-2000);
+    savePomo();
+  }
+  var id = record.id, nx = _pomoNext('focus', S.pomo.round, S.pomoCfg);
+  S.workDraft = null; S.pomo.mode = nx.mode; S.pomo.round = nx.round;
+  S.pomo.remainingMs = _pomoDuration(nx.mode); _saveWorkState();
+  toast(record.status === 'completed' ? 'Focus logged. Exporting to System metrics…' : 'Partial work logged honestly. Exporting…');
+  render(); exportWorkRecord(id);
 }
 function pomoStart() {
   if (S.pomo.running) return;
+  if (S.pomo.mode === 'focus' && !S.workDraft) { toast('Bind this focus session to a task first.'); loadWorkTasks(); renderPomo(); return false; }
   if (S.pomo.remainingMs <= 0) S.pomo.remainingMs = _pomoDuration(S.pomo.mode);
   S.pomo.running = true;
   S.pomo.endTs = Date.now() + S.pomo.remainingMs;
+  if (S.pomo.mode === 'focus' && S.workDraft) {
+    S.workDraft.status = 'running'; S.workDraft.run_started_ms = Date.now(); _saveWorkState();
+  }
   _pomoClear(); _pomoTimer = setInterval(_pomoTick, 250);
   renderPomo();
+  return true;
 }
 function pomoPause() {
   if (!S.pomo.running) return;
   S.pomo.remainingMs = Math.max(0, S.pomo.endTs - Date.now());
+  if (S.pomo.mode === 'focus' && S.workDraft) { _workPauseAt(Date.now()); S.workDraft.pauses = (S.workDraft.pauses || 0) + 1; _saveWorkState(); }
   S.pomo.running = false; _pomoClear(); renderPomo();
 }
 function pomoToggle() { if (S.pomo.running) pomoPause(); else pomoStart(); }
-function pomoReset() { S.pomo.running = false; _pomoClear(); S.pomo.remainingMs = _pomoDuration(S.pomo.mode); renderPomo(); }
+function pomoReset() { if (S.workDraft && S.pomo.mode === 'focus') { workOpenCloseout('abandoned'); return; } S.pomo.running = false; _pomoClear(); S.pomo.remainingMs = _pomoDuration(S.pomo.mode); renderPomo(); }
 function pomoSetMode(mode) {
   if (!POMO_MODES[mode]) return;
+  if (S.workDraft && mode !== 'focus') { toast('Close out or abandon the active work session first.'); return; }
   S.pomo.running = false; _pomoClear();
   S.pomo.mode = mode; S.pomo.remainingMs = _pomoDuration(mode); renderPomo();
 }
 function pomoSkip() {
+  if (S.workDraft && S.pomo.mode === 'focus') { workOpenCloseout('abandoned'); return; }
   var nx = _pomoNext(S.pomo.mode, S.pomo.round, S.pomoCfg);
   S.pomo.running = false; _pomoClear();
   S.pomo.mode = nx.mode; S.pomo.round = nx.round; S.pomo.remainingMs = _pomoDuration(nx.mode); renderPomo();
@@ -7384,12 +8287,7 @@ function pomoSkip() {
 function _pomoComplete() {
   _pomoClear(); S.pomo.running = false;
   var doneMode = S.pomo.mode;
-  if (doneMode === 'focus') {
-    S.pomoLog = S.pomoLog || [];
-    S.pomoLog.push({ ts: Date.now(), min: S.pomoCfg.focus });
-    if (S.pomoLog.length > 2000) S.pomoLog = S.pomoLog.slice(-2000);
-    savePomo();
-  }
+  if (doneMode === 'focus' && S.workDraft) { S.workDraft.elapsed_before_ms = S.workDraft.planned_min * 60000; workOpenCloseout('completed'); if (S.pomoCfg.sound) _pomoBeep(true); toast('Focus complete — add a quick close-out.'); return; }
   var nx = _pomoNext(doneMode, S.pomo.round, S.pomoCfg);
   S.pomo.mode = nx.mode; S.pomo.round = nx.round; S.pomo.remainingMs = _pomoDuration(nx.mode);
   if (S.pomoCfg.sound) _pomoBeep(doneMode === 'focus');
@@ -7411,7 +8309,11 @@ function _pomoBeep(isFocusEnd) {
     setTimeout(function () { try { ctx.close(); } catch (e) {} }, 700);
   } catch (e) {}
 }
-function pomoTogglePanel() { S.pomoOpen = !S.pomoOpen; if (S.pomoOpen && S.attnOpen) { S.attnOpen = false; rebuildTopbar(); } else { renderPomo(); } }
+function pomoTogglePanel() {
+  S.pomoOpen = !S.pomoOpen;
+  if (S.pomoOpen && S.attnOpen) { S.attnOpen = false; rebuildTopbar(); } else { renderPomo(); }
+  if (S.pomoOpen && S.pomo.mode === 'focus' && !S.workDraft && S.workTasksState === 'idle') loadWorkTasks();
+}
 function pomoClosePanel() { if (S.pomoOpen) { S.pomoOpen = false; renderPomo(); } }
 function pomoToggleSound() { S.pomoCfg.sound = !S.pomoCfg.sound; savePomo(); renderPomo(); }
 // ---- render ----
@@ -7424,6 +8326,9 @@ function _pomoRing(size, stroke, mode, frac) {
 }
 function renderPomo() {
   var el = document.getElementById('topbar-pomo'); if (!el) return;
+  var preserveIds = ['work-task-select', 'work-task', 'work-lane', 'work-project', 'work-est', 'work-focus', 'work-problems', 'work-correct', 'work-proofs', 'work-pages', 'work-cards', 'work-note'];
+  var preserved = {};
+  preserveIds.forEach(function(id) { var field = document.getElementById(id); if (field) preserved[id] = field.value; });
   // frac = fraction of time REMAINING → ring is full at start and depletes (pomotroid style)
   var rem = _pomoRemaining(), total = _pomoDuration(S.pomo.mode), frac = total ? rem / total : 0, col = _pomoColor(S.pomo.mode);
   var mini = '<button class="pomo-chip" onclick="pomoTogglePanel()" aria-haspopup="dialog" aria-expanded="' + (S.pomoOpen ? 'true' : 'false') + '" title="Pomodoro — ' + POMO_MODES[S.pomo.mode] + (S.pomo.running ? ' (running)' : '') + '" aria-label="Pomodoro ' + POMO_MODES[S.pomo.mode] + ' ' + _pomoFormat(rem) + '">'
@@ -7434,6 +8339,58 @@ function renderPomo() {
     var st = _pomoStats(S.pomoLog, Date.now()), every = S.pomoCfg.longEvery || 4, pos = (S.pomo.round - 1) % every, dots = '';
     for (var i = 0; i < every; i++) dots += '<span class="pomo-dot" style="background:' + (i < pos ? col : 'var(--brd)') + '"></span>';
     var modeBtns = ['focus', 'short', 'long'].map(function (m) { return '<button class="pomo-mode' + (S.pomo.mode === m ? ' act' : '') + '" onclick="pomoSetMode(\'' + m + '\')">' + POMO_MODES[m] + '</button>'; }).join('');
+    var workBlock = '', closeout = S.workDraft && S.workDraft.status === 'closeout';
+    if (S.pomo.mode === 'focus' && closeout) {
+      var quantOutput = S.workDraft.quant_output || { problems: 0, correct: 0, drill_topic: '', quant_session_ids: [] };
+      var quantJoin = quantOutput.quant_session_ids.length
+        ? '<p style="font-family:var(--sans);font-size:10.5px;color:var(--ok);margin-bottom:7px">Auto-joined ' + quantOutput.quant_session_ids.length + ' Quant session' + (quantOutput.quant_session_ids.length === 1 ? '' : 's') + (quantOutput.drill_topic ? ' · ' + esc(quantOutput.drill_topic) : '') + '. Counts remain editable.</p>'
+        : '';
+      workBlock = '<div style="border-top:1px solid var(--brd);padding-top:12px;margin-top:8px;text-align:left">'
+        + '<p class="sh" style="margin-bottom:5px">' + (S.workDraft.closeout_status === 'abandoned' ? 'Log partial work' : 'Close out focus') + '</p>'
+        + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:10px">' + esc(S.workDraft.task) + ' · ' + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + '</p>'
+        + quantJoin
+        + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px">'
+        + '<input class="inp" id="work-focus" type="number" min="1" max="5" placeholder="Focus 1–5" aria-label="Focus rating 1 to 5">'
+        + '<input class="inp" id="work-problems" type="number" min="0" value="' + quantOutput.problems + '" placeholder="Problems" aria-label="Problems completed">'
+        + '<input class="inp" id="work-correct" type="number" min="0" value="' + quantOutput.correct + '" placeholder="Correct" aria-label="Problems correct">'
+        + '<input class="inp" id="work-proofs" type="number" min="0" placeholder="Proofs" aria-label="Proofs completed">'
+        + '<input class="inp" id="work-pages" type="number" min="0" placeholder="Pages" aria-label="Pages completed">'
+        + '<input class="inp" id="work-cards" type="number" min="0" placeholder="Cards" aria-label="Cards reviewed"></div>'
+        + '<input class="inp" id="work-note" maxlength="2000" placeholder="Optional output note" aria-label="Output note" style="margin-bottom:8px">'
+        + '<button class="btn bp" style="width:100%" onclick="workFinishCloseout()">Save &amp; export</button></div>';
+    } else if (S.pomo.mode === 'focus' && S.workDraft) {
+      workBlock = '<div style="border-top:1px solid var(--brd);padding-top:10px;margin-top:8px;text-align:left">'
+        + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">Bound to <b style="color:var(--tx)">' + esc(S.workDraft.task) + '</b><br>'
+        + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + ' · ' + (S.workDraft.pauses || 0) + ' pause' + ((S.workDraft.pauses || 0) === 1 ? '' : 's') + '</p>'
+        + '<button class="btn bg btn-sm" style="margin-top:8px;color:var(--warn)" onclick="workOpenCloseout(\'abandoned\')">Abandon &amp; log partial</button></div>';
+    } else if (S.pomo.mode === 'focus') {
+      var taskOpts = '<option value="adhoc">Ad-hoc task</option>' + (S.workTasks || []).map(function(task) {
+        return '<option value="' + esc(task.id) + '">' + esc(task.id + ' · ' + task.task) + '</option>';
+      }).join('');
+      var taskHealth = S.workTasksState === 'loading' ? 'Loading TODAY.md…'
+        : S.workTasksState === 'error' ? '<span style="color:var(--warn)">' + esc(S.workTasksError) + '</span> <button class="btn bg btn-sm" onclick="loadWorkTasks(true)">Retry</button>'
+        : (S.workTasks.length ? S.workTasks.length + ' dispatched task' + (S.workTasks.length === 1 ? '' : 's') + ' available' : 'Use an ad-hoc binding');
+      workBlock = '<div style="border-top:1px solid var(--brd);padding-top:12px;margin-top:8px;text-align:left">'
+        + '<p class="sh" style="margin-bottom:8px">Bind focus to work</p>'
+        + '<select class="inp" id="work-task-select" onchange="workSelectTask()" style="margin-bottom:6px">' + taskOpts + '</select>'
+        + '<input class="inp" id="work-task" maxlength="500" placeholder="Task" style="margin-bottom:6px">'
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px"><select class="inp" id="work-lane">'
+        + '<option value="">Lane…</option>' + WORK_LANES.map(function(lane) { return '<option value="' + lane + '">' + lane + '</option>'; }).join('') + '</select>'
+        + '<input class="inp" id="work-project" maxlength="500" placeholder="Project"></div>'
+        + '<input class="inp" id="work-est" type="number" min="1" max="1440" placeholder="Estimate in minutes (optional)" style="margin-bottom:8px">'
+        + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--dim);margin-bottom:8px">' + taskHealth + '</p>'
+        + '<button class="btn bp" style="width:100%" onclick="workStartBound()">Start bound focus</button></div>';
+    }
+    var pending = (S.workLog || []).filter(function(record) { return record.export_state !== 'exported'; }).length;
+    var exportHealth = pending
+      ? '<div style="font-family:var(--sans);font-size:10.5px;color:var(--warn);margin-top:8px">' + pending + ' export' + (pending === 1 ? '' : 's') + ' pending'
+        + (S.workExport.lastError ? ' · ' + esc(S.workExport.lastError) : '') + ' <button class="btn bg btn-sm" onclick="retryPendingWork()">Retry</button></div>'
+      : ((S.workLog || []).length ? '<div style="font-family:var(--sans);font-size:10.5px;color:var(--ok);margin-top:8px">All Worklog sessions exported</div>' : '');
+    var timerControls = closeout || (S.pomo.mode === 'focus' && !S.workDraft) ? '' : '<div class="pomo-ctrls">'
+      + '<button class="btn bp" style="min-width:104px" onclick="pomoToggle()">' + (S.pomo.running ? '❚❚ Pause' : '▶ Start') + '</button>'
+      + '<button class="btn bg btn-sm" onclick="pomoReset()" title="Reset" aria-label="Reset">↺</button>'
+      + '<button class="btn bg btn-sm" onclick="pomoSkip()" title="Skip to next" aria-label="Skip">⇥</button>'
+      + '<button class="btn bg btn-sm" onclick="pomoToggleSound()" title="Toggle sound" aria-label="Toggle sound">' + (S.pomoCfg.sound ? '🔔' : '🔕') + '</button></div>';
     panel = '<div class="pomo-backdrop" onclick="pomoClosePanel()"></div>'
       + '<div class="pomo-panel" role="dialog" aria-label="Pomodoro timer">'
       + '<div class="pomo-modes">' + modeBtns + '</div>'
@@ -7441,14 +8398,15 @@ function renderPomo() {
       + '<div class="pomo-dial-c"><div class="pomo-dial-time" style="color:' + col + '">' + _pomoFormat(rem) + '</div>'
       + '<div class="pomo-dial-lbl">' + POMO_MODES[S.pomo.mode] + ' · round ' + S.pomo.round + '</div></div></div>'
       + '<div class="pomo-dots">' + dots + '</div>'
-      + '<div class="pomo-ctrls">'
-      + '<button class="btn bp" style="min-width:104px" onclick="pomoToggle()">' + (S.pomo.running ? '❚❚ Pause' : '▶ Start') + '</button>'
-      + '<button class="btn bg btn-sm" onclick="pomoReset()" title="Reset" aria-label="Reset">↺</button>'
-      + '<button class="btn bg btn-sm" onclick="pomoSkip()" title="Skip to next" aria-label="Skip">⇥</button>'
-      + '<button class="btn bg btn-sm" onclick="pomoToggleSound()" title="Toggle sound" aria-label="Toggle sound">' + (S.pomoCfg.sound ? '🔔' : '🔕') + '</button></div>'
+      + timerControls + workBlock + exportHealth
       + '<div class="pomo-stats">Today <b style="color:var(--tx)">' + st.todayMin + ' min</b> · ' + st.todaySessions + ' session' + (st.todaySessions === 1 ? '' : 's') + ' &nbsp;·&nbsp; All-time ' + st.totalSessions + ' · ' + (st.totalMin >= 60 ? (st.totalMin / 60).toFixed(1) + ' h' : st.totalMin + ' min') + '</div></div>';
   }
   el.innerHTML = mini + panel;
+  preserveIds.forEach(function(id) {
+    var field = document.getElementById(id);
+    if (field && Object.prototype.hasOwnProperty.call(preserved, id)) field.value = preserved[id];
+  });
+  if (preserved['work-task-select'] && preserved['work-task-select'] !== 'adhoc') workSelectTask();
 }
 
 function buildSidebar() {
@@ -7641,9 +8599,22 @@ function setSectionScope(id) {
 function removeDoc(name) {
   // Identify cards linked to this document before removing it from S.docs
   var secTitlesForDoc = {};
-  studySections().filter(function(s) { return s.doc === name; }).forEach(function(s) { secTitlesForDoc[s.title] = true; });
+  var allSectionsBeforeRemoval = studySections();
+  var docSections = allSectionsBeforeRemoval.filter(function(s) { return s.doc === name; });
+  docSections.forEach(function(s) { secTitlesForDoc[s.title] = true; });
   var linkedCards = S.cards.filter(function(c) {
-    return c.sourceDoc === name || (!c.sourceDoc && c.sourceSection && secTitlesForDoc[c.sourceSection]);
+    if (c.sourceDoc) return c.sourceDoc === name;
+    if (c.sourceSectionId) {
+      var identified = allSectionsBeforeRemoval.find(function(section) { return section.id === c.sourceSectionId; });
+      return !!identified && identified.doc === name;
+    }
+    if (!c.sourceSection) return false;
+    var candidates = allSectionsBeforeRemoval.filter(function(section) {
+      return section.title === c.sourceSection || section.path === c.sourceSection;
+    });
+    // An old title-only card is linked only when the title names exactly one
+    // section. Ambiguous cards survive document deletion for manual review.
+    return candidates.length === 1 && candidates[0].doc === name;
   });
 
   setDocs(S.docs.filter(function(d) { return d.name !== name; }));
@@ -7657,7 +8628,11 @@ function removeDoc(name) {
       linkedCards.forEach(function(c) { removeIds[c.id] = true; });
       S.cards = S.cards.filter(function(c) { return !removeIds[c.id]; });
       saveCards();
-      Object.keys(secTitlesForDoc).forEach(function(t) { delete S.coverage[t]; });
+      docSections.forEach(function(section) { delete S.coverage[_coverageKey(section)]; });
+      Object.keys(secTitlesForDoc).forEach(function(title) {
+        var belongsOnlyToRemovedDoc = allSectionsBeforeRemoval.filter(function(section) { return section.title === title; }).every(function(section) { return section.doc === name; });
+        if (belongsOnlyToRemovedDoc) delete S.coverage[title];
+      });
       _saveCoverage();
       toast('Removed "' + name + '" and ' + n + ' card' + (n > 1 ? 's' : '') + '.');
     } else {
@@ -7790,13 +8765,13 @@ async function _visionOcrPages(file, badPageNums) {
       if (visionProv === 'anthropic') {
         var resp = await fetch('/proxy/anthropic', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: model.id, max_tokens: 2000, temperature: 0,
+          body: JSON.stringify(Object.assign(modelAcceptsSampling(model.id) ? { temperature: 0 } : {}, {
+            model: model.id, max_tokens: 2000,
             messages: [{ role: 'user', content: [
               { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
               { type: 'text', text: 'Transcribe all text from this page. Preserve structure: headings on their own lines, equations in LaTeX \\(...\\) or $$...$$, paragraph breaks as blank lines. Output ONLY the transcribed text, no commentary.' },
             ]}],
-          }),
+          })),
           signal: _sig(),
         });
         if (resp.ok) {
@@ -7909,7 +8884,7 @@ async function genQuiz() {
   var ctx = studyContext();
   var count = quizQuestionCount(ctx.text);
   startAnalyticsSession();
-  var insights = getAnalyticsInsights();
+  var insights = getScopedAnalyticsInsights();
   var weakHint = insights.weakTopics.length
     ? '\n\nPrioritize questions on these weak topics (student struggles here): ' + insights.weakTopics.slice(0, 3).map(function(w) { return w.topic + ' (' + w.accuracy + '% accuracy)'; }).join(', ') + '.'
     : '';
@@ -7924,7 +8899,7 @@ async function genQuiz() {
   var qMax = Math.min(16000, Math.max(2400, count * 640));
   // G2: Bloom-tiered question mix: ~50% recall, ~30% apply, ~20% analyze
   var bloomInstr = '\n\nTag each question with a "level" field: "recall" for definitions/facts, "apply" for using concepts in a new context or calculation, "analyze" for multi-step reasoning or comparing ideas. Aim for a mix: at least 1-2 "apply" or "analyze" questions per set. Multi-step problems should include intermediate steps in the answer.';
-  var quizSys = _personaSys() + 'You are a rigorous academic tutor. Generate exactly ' + count + ' questions that test deep understanding. If a selected section is provided, focus questions on that primary section. Use dependency context only when a question needs earlier definitions, prerequisites, notation, or assumptions; do not ignore dependencies that are required to answer correctly. Use LaTeX delimiters for math when helpful, such as \\(...\\) for inline math and $$...$$ for display math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"subject area","sourceSection":"exact section heading","level":"recall|apply|analyze"}]' + weakHint + coverageHint + topicConstraint + bloomInstr;
+  var quizSys = _personaSys() + 'You are a rigorous academic tutor. Generate exactly ' + count + ' questions that test deep understanding. If a selected section is provided, focus questions on that primary section. Use dependency context only when a question needs earlier definitions, prerequisites, notation, or assumptions; do not ignore dependencies that are required to answer correctly. Use LaTeX delimiters for math when helpful, such as \\(...\\) for inline math and $$...$$ for display math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"subject area","sourceSection":"exact section heading","sourceDoc":"exact document name","level":"recall|apply|analyze"}]' + weakHint + coverageHint + topicConstraint + bloomInstr;
   var quizUser = 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text);
   showSpin('Generating ' + count + ' questions\u2026');
   var _qTokens = 0;
@@ -7939,7 +8914,7 @@ async function genQuiz() {
           if (el) el.textContent = 'Generating\u2026 (' + partial.length + ' chars)';
         }
       },
-      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection']); },
+      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc']); },
     });
     S.queue = _validateAndFixSections(qItems).map(function(q, i) { return Object.assign({ id: Date.now()+i }, q); });
     S.qi = 0; S.ans = ''; S.result = null; S.missedQOffer = null; _hintShown = false;
@@ -8054,10 +9029,10 @@ async function focusFollowUp() {
   showSpin('Building a focused follow-up…');
   try {
     var items = await genStructured({
-      sys: _personaSys() + 'You are a rigorous tutor running deliberate practice. The student just struggled with a question. Generate exactly ONE NEW question that tests the SAME underlying concept from a different angle — not a reworded copy — to rebuild understanding and intuition. Prefer an "apply" or "analyze" level question that forces them to use the idea, and give a model answer that shows the reasoning. Use LaTeX delimiters for math when helpful. Reply ONLY with a valid JSON array:\n[{"question":"...","hint":"short nudge","answer":"model answer with reasoning","topic":"' + jsEsc(q.topic || '') + '","sourceSection":"' + jsEsc(q.sourceSection || '') + '","level":"apply"}]',
+      sys: _personaSys() + 'You are a rigorous tutor running deliberate practice. The student just struggled with a question (source document: "' + jsEsc(q.sourceDoc || '') + '"). Generate exactly ONE NEW question that tests the SAME underlying concept from a different angle — not a reworded copy — to rebuild understanding and intuition. Prefer an "apply" or "analyze" level question that forces them to use the idea, and give a model answer that shows the reasoning. Use LaTeX delimiters for math when helpful. Reply ONLY with a valid JSON array:\n[{"question":"...","hint":"short nudge","answer":"model answer with reasoning","topic":"' + jsEsc(q.topic || '') + '","sourceSection":"' + jsEsc(q.sourceSection || '') + '","sourceDoc":"' + jsEsc(q.sourceDoc || '') + '","level":"apply"}]',
       user: 'Concept under practice (from this question): ' + q.question + '\nThe correct idea: ' + (q.answer || '') + '\nWhere the student went wrong: ' + gap + '\n\nStudy material:\n' + (src ? src.slice(0, 4000) : contextText(ctx.text)),
       max: 1200, temp: 0.6, schema: JSON_SCHEMAS.quizList, task: 'generation',
-      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','level']); },
+      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc','level']); },
     });
     var fixed = _validateAndFixSections(items);
     if (!fixed.length) { toast('Could not generate a follow-up — try again.'); return; }
@@ -8079,10 +9054,10 @@ async function practiceWeakTopic(topic) {
   showSpin('Generating focused questions…');
   try {
     var pwItems = await genStructured({
-      sys: 'You are a rigorous academic tutor. Generate exactly ' + count + ' questions that specifically test deep understanding of the topic: "' + topic + '". Focus questions tightly on that topic. Use dependency context only when a question needs earlier definitions, prerequisites, notation, or assumptions. Use LaTeX delimiters for math when helpful, such as \\(...\\) for inline math and $$...$$ for display math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"' + topic + '"}]',
+      sys: 'You are a rigorous academic tutor. Generate exactly ' + count + ' questions that specifically test deep understanding of the topic: "' + topic + '". Focus questions tightly on that topic. Use dependency context only when a question needs earlier definitions, prerequisites, notation, or assumptions. Use LaTeX delimiters for math when helpful, such as \\(...\\) for inline math and $$...$$ for display math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"' + topic + '","sourceSection":"exact section heading","sourceDoc":"exact document name"}]',
       user: 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text),
       max: Math.min(16000, Math.max(2000, count * 640)), temp: 0.7, schema: JSON_SCHEMAS.quizList, task: 'generation', stream: false,
-      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection']); },
+      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc']); },
     });
     S.queue = _validateAndFixSections(pwItems).map(function(q, i) { return Object.assign({ id: Date.now()+i }, q); });
     S.qi = 0; S.ans = ''; S.result = null; _gradingStream = null;
@@ -8117,13 +9092,13 @@ async function genCloze() {
   var topicConstraint = sectionTitles.length
     ? '\n\nFor the "topic" field, use ONLY one of: ' + sectionTitles.slice(0, 20).map(function(t) { return '"' + t + '"'; }).join(', ') + '.'
     : '';
-  var schema = { type: 'array', items: { type: 'object', properties: { sentence: { type: 'string' }, blank: { type: 'string' }, hint: { type: 'string' }, topic: { type: 'string' }, sourceSection: { type: 'string' } }, required: ['sentence', 'blank'] } };
+  var schema = { type: 'array', items: { type: 'object', properties: { sentence: { type: 'string' }, blank: { type: 'string' }, hint: { type: 'string' }, topic: { type: 'string' }, sourceSection: { type: 'string' }, sourceDoc: { type: 'string' } }, required: ['sentence', 'blank'] } };
   try {
     var items = await genStructured({
-      sys: 'You are a study-card generator. Extract ' + count + ' cloze-deletion items from the notes. Each item must be a real sentence from the notes with ONE key term blanked out. Use "___" as the blank placeholder. Reply ONLY with a valid JSON array:\n[{"sentence":"The _____ is defined as...","blank":"exact term replaced","hint":"one-word nudge","topic":"topic","sourceSection":"section heading"}]' + topicConstraint,
+      sys: 'You are a study-card generator. Extract ' + count + ' cloze-deletion items from the notes. Each item must be a real sentence from the notes with ONE key term blanked out. Use "___" as the blank placeholder. Reply ONLY with a valid JSON array:\n[{"sentence":"The _____ is defined as...","blank":"exact term replaced","hint":"one-word nudge","topic":"topic","sourceSection":"section heading","sourceDoc":"exact document name"}]' + topicConstraint,
       user: 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text),
       max: Math.min(6000, Math.max(2000, count * 400)), temp: 0.5, schema: schema, task: 'generation',
-      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['sentence', 'blank'], ['hint', 'topic', 'sourceSection']); },
+      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['sentence', 'blank'], ['hint', 'topic', 'sourceSection', 'sourceDoc']); },
     });
     S.queue = _validateAndFixSections(items).map(function(q, i) {
       return Object.assign({ id: Date.now() + i, type: 'cloze', question: q.sentence }, q);
@@ -8145,7 +9120,7 @@ async function genCards() {
   showSpin('Creating flashcards\u2026');
   var ctx = studyContext();
   var plan = examSchedulePlan();
-  var insights = getAnalyticsInsights();
+  var insights = getScopedAnalyticsInsights();
   var sectionTitles = ctx.sections ? ctx.sections.map(function(s) { return s.title; }).filter(function(t, i, a) { return a.indexOf(t) === i; }) : [];
   var topicConstraint = sectionTitles.length
     ? '\nFor the "topic" field, use ONLY one of these section headings (exact text): ' + sectionTitles.slice(0, 20).map(function(t) { return '"' + t + '"'; }).join(', ') + '.'
@@ -8154,7 +9129,7 @@ async function genCards() {
     ? '\n\nPrioritize cards on these weak topics: ' + insights.weakTopics.slice(0, 3).map(function(w) { return w.topic + ' (' + w.accuracy + '% accuracy)'; }).join(', ') + '.'
     : '';
   var genTarget = Math.max(5, Math.min(12, plan.cap + 2));
-  var cardSys = _personaSys() + 'Create ' + genTarget + ' study flashcards. If a selected section is provided, focus on that section. Include a "typed" field set to true for cards whose answer is a single short term or number (4 words or fewer). Use LaTeX delimiters for math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"front":"term or question","back":"concise answer","note":"1-2 sentence deeper insight, worked example, or mnemonic (use LaTeX for math)","topic":"subject area","sourceSection":"exact section heading the card came from","typed":false}]' + weakHint + topicConstraint;
+  var cardSys = _personaSys() + 'Create ' + genTarget + ' study flashcards. If a selected section is provided, focus on that section. Include a "typed" field set to true for cards whose answer is a single short term or number (4 words or fewer). Use LaTeX delimiters for math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"front":"term or question","back":"concise answer","note":"1-2 sentence deeper insight, worked example, or mnemonic (use LaTeX for math)","topic":"subject area","sourceSection":"exact section heading the card came from","sourceDoc":"exact document name","typed":false}]' + weakHint + topicConstraint;
   var cardUser = 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text);
   var _cTokens = 0;
   try {
@@ -8168,24 +9143,20 @@ async function genCards() {
           if (el) el.textContent = 'Creating flashcards\u2026 (' + partial.length + ' chars)';
         }
       },
-      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['front','back'], ['note','topic','sourceSection']); },
+      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['front','back'], ['note','topic','sourceSection','sourceDoc']); },
     });
     var lib = fsrsLib();
     var rawCards = _validateAndFixSections(cardItems);
     var existing = S.cards;
     var frontMap = {};
     existing.forEach(function(c) { frontMap[_normalizeFront(c.front)] = true; });
-    // Build a section→doc lookup so each new card gets a sourceDoc stamp
-    var secDocMap = {};
-    studySections().forEach(function(s) { if (!secDocMap[s.title]) secDocMap[s.title] = s.doc; });
     var newCards = rawCards.filter(function(c) { return !frontMap[_normalizeFront(c.front)]; })
       .map(function(c, i) {
         var typed = c.typed === true || String(c.back || '').trim().split(/\s+/).length <= 4;
-        var sourceDoc = secDocMap[c.sourceSection] || null;
-        return Object.assign({ id: Date.now()+i, mastered:false, typed: typed, fsrs: lib ? lib.createEmptyCard() : null, sourceDoc: sourceDoc }, c);
+        return Object.assign({ id: Date.now()+i, typed: typed, fsrs: lib ? lib.createEmptyCard() : null }, c);
       });
     S.cards = existing.concat(newCards);
-    newCards.forEach(function(c) { if (c.sourceSection) _bumpCoverage(c.sourceSection, 'carded'); });
+    newCards.forEach(function(c) { if (c.sourceSection) _bumpCoverage(c, 'carded'); });
     S.fcIdx = 0; S.fcFlipped = false;
     saveCards();
     if (newCards.length) toast(newCards.length + ' new card' + (newCards.length > 1 ? 's' : '') + ' added.');
@@ -8200,21 +9171,28 @@ function flipCard() { S.fcFlipped = !S.fcFlipped; render(); }
 
 function fcGo(dir) {
   S.fcFlipped = false;
-  var filtered = S.fcFilt === 'active'   ? S.cards.filter(function(c) { return !fsrsIsMastered(c); })
-               : S.fcFilt === 'mastered' ? S.cards.filter(function(c) { return  fsrsIsMastered(c); })
-               : S.cards;
+  var filtered = _filteredCards(S.fcFilt);
   S.fcIdx = (S.fcIdx + dir + filtered.length) % Math.max(filtered.length, 1);
   render();
 }
 
-function markCard(val) {
-  var filtered = S.fcFilt === 'active'   ? S.cards.filter(function(c) { return !fsrsIsMastered(c); })
-               : S.fcFilt === 'mastered' ? S.cards.filter(function(c) { return  fsrsIsMastered(c); })
-               : S.cards;
+async function rateLibraryCard(ratingNum) {
+  if ([1, 2, 3, 4].indexOf(ratingNum) < 0) return false;
+  var filtered = _filteredCards(S.fcFilt);
   var fc = filtered[S.fcIdx];
-  if (!fc) return;
-  S.cards = S.cards.map(function(x) { return x.id === fc.id ? Object.assign({}, x, { mastered: val }) : x; });
-  saveCards(); fcGo(1);
+  if (!fc || isCardSuspended(fc)) return false;
+  var saved = await rateCard(fc.id, ratingNum);
+  if (!saved) return false;
+  var remaining = _filteredCards(S.fcFilt);
+  S.fcIdx = Math.max(0, Math.min(S.fcIdx, remaining.length - 1));
+  S.fcFlipped = false;
+  render();
+  return true;
+}
+
+// Legacy keyboard/API aliases retain their meaning without writing the obsolete flag.
+function markCard(val) {
+  return rateLibraryCard(val ? 3 : 1);
 }
 
 // ════════════════════════════════════════════
@@ -8307,13 +9285,189 @@ function selectNode(id) {
 // ════════════════════════════════════════════
 // ACTIONS — BACKUP / EXPORT / IMPORT
 // ════════════════════════════════════════════
+var BACKUP_VERSION = 6;
+var BACKUP_ARRAY_FIELDS = [
+  'docs', 'cards', 'hist', 'subjects', 'extractWarnings', 'quantBanks', 'quantLog',
+  'quantThemeAcks', 'speedLog', 'checkpointLog', 'pomoLog', 'workLog',
+];
+var BACKUP_OBJECT_FIELDS = ['coverage', 'quantItemStats', 'pomoCfg', 'streak', 'meta', 'profile', 'cfg', 'analytics', 'workExport'];
+
+function _isPlainObject(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+function _requireObjectItems(data, field, identityField) {
+  data[field].forEach(function(item) {
+    if (!_isPlainObject(item)) throw new Error('Backup field "' + field + '" must contain objects');
+    if (identityField && (item[identityField] === undefined || item[identityField] === null || String(item[identityField]).trim() === '')) {
+      throw new Error('Backup field "' + field + '" contains an item without ' + identityField);
+    }
+  });
+}
+
+function _makeBackupData() {
+  return {
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    docs: S.docs, cards: S.cards, cmap: S.cmap, hist: S.hist,
+    subjects: S.subjects, subjectDocKey: S.subjectDocKey,
+    extractWarnings: S.extractWarnings, coverage: S.coverage,
+    quantBanks: S.quantBanks, quantBankFile: S.quantBankFile,
+    quantLog: S.quantLog, quantItemStats: S.quantItemStats,
+    quantThemeAcks: S.quantThemeAcks, nextInterview: S.nextInterview,
+    speedLog: S.speedLog, checkpointLog: S.checkpointLog,
+    pomoLog: S.pomoLog, pomoCfg: S.pomoCfg,
+    workLog: S.workLog, workDraft: S.workDraft, workExport: S.workExport,
+    streak: S.streak, meta: S.meta, profile: S.profile,
+    cfg: getSafeCfg(), analytics: S.analytics,
+  };
+}
+
+function _normalizeBackupData(data) {
+  if (!_isPlainObject(data) || [3, 4, 5, BACKUP_VERSION].indexOf(data.version) < 0) {
+    throw new Error('Unsupported or invalid Studium backup version');
+  }
+  var legacy = data.version === 3;
+  if (!Array.isArray(data.docs) || !Array.isArray(data.cards) || !Array.isArray(data.hist)) {
+    throw new Error('Backup must contain documents, cards, and history arrays');
+  }
+  _requireObjectItems(data, 'docs', 'name');
+  _requireObjectItems(data, 'cards', 'id');
+  _requireObjectItems(data, 'hist');
+  if (data.cmap != null && !_isPlainObject(data.cmap)) {
+    throw new Error('Backup field "cmap" must be an object or null');
+  }
+  if (!legacy) {
+    BACKUP_ARRAY_FIELDS.filter(function(field) { return data.version >= 5 || field !== 'workLog'; }).forEach(function(field) {
+      if (!Array.isArray(data[field])) throw new Error('Backup field "' + field + '" must be an array');
+    });
+    BACKUP_OBJECT_FIELDS.filter(function(field) { return data.version >= 5 || field !== 'workExport'; }).forEach(function(field) {
+      if (!_isPlainObject(data[field])) throw new Error('Backup field "' + field + '" must be an object');
+    });
+    if (data.nextInterview !== null && !_isPlainObject(data.nextInterview)) throw new Error('Backup field "nextInterview" must be an object or null');
+    if (typeof data.subjectDocKey !== 'string' || typeof data.quantBankFile !== 'string') {
+      throw new Error('Backup identity fields must be strings');
+    }
+    _requireObjectItems(data, 'subjects');
+    _requireObjectItems(data, 'extractWarnings');
+    _requireObjectItems(data, 'quantBanks');
+    _requireObjectItems(data, 'quantLog');
+    _requireObjectItems(data, 'speedLog');
+    _requireObjectItems(data, 'checkpointLog');
+    _requireObjectItems(data, 'pomoLog');
+    if (!legacy && data.version >= 5) {
+      _requireObjectItems(data, 'workLog', 'id');
+      data.workLog.forEach(function(record) {
+        var validation = _validateWorkRecord(record);
+        if (!validation.ok) throw new Error('Backup contains an invalid Worklog record: ' + validation.errors.join(', '));
+      });
+      if (data.workDraft !== null && (!_isPlainObject(data.workDraft) || !_validateWorkDraft(data.workDraft))) throw new Error('Backup field "workDraft" must be a valid draft or null');
+    }
+    if (!data.quantThemeAcks.every(function(item) { return typeof item === 'string'; })) {
+      throw new Error('Backup field "quantThemeAcks" must contain strings');
+    }
+  }
+  var hist = data.hist.map(function(h, i) {
+    if (!_isPlainObject(h)) throw new Error('History entries must be objects');
+    return h.id ? h : Object.assign({ id: String(h.ts || Date.now()) + '_' + i }, h);
+  });
+  return {
+    version: BACKUP_VERSION,
+    docs: data.docs, cards: data.cards, cmap: data.cmap || null, hist: hist,
+    subjects: Array.isArray(data.subjects) ? data.subjects : [],
+    subjectDocKey: typeof data.subjectDocKey === 'string' ? data.subjectDocKey : '',
+    extractWarnings: Array.isArray(data.extractWarnings) ? data.extractWarnings : [],
+    coverage: _isPlainObject(data.coverage) ? data.coverage : {},
+    quantBanks: Array.isArray(data.quantBanks) ? data.quantBanks : [],
+    quantBankFile: typeof data.quantBankFile === 'string' ? data.quantBankFile : 'problems.json',
+    quantLog: Array.isArray(data.quantLog) ? data.quantLog : [],
+    quantItemStats: _isPlainObject(data.quantItemStats) ? data.quantItemStats : {},
+    quantThemeAcks: Array.isArray(data.quantThemeAcks) ? data.quantThemeAcks : [],
+    nextInterview: _isPlainObject(data.nextInterview) ? data.nextInterview : null,
+    speedLog: Array.isArray(data.speedLog) ? data.speedLog : [],
+    checkpointLog: Array.isArray(data.checkpointLog) ? data.checkpointLog : [],
+    pomoLog: Array.isArray(data.pomoLog) ? data.pomoLog : [],
+    pomoCfg: _isPlainObject(data.pomoCfg) ? data.pomoCfg : { focus: 25, short: 5, long: 15, longEvery: 4, sound: true },
+    workLog: Array.isArray(data.workLog) ? data.workLog : [],
+    workDraft: _isPlainObject(data.workDraft) ? data.workDraft : null,
+    workExport: _isPlainObject(data.workExport) ? data.workExport : { pending: 0, lastError: '' },
+    streak: _isPlainObject(data.streak) ? data.streak : { count: 0, lastDate: null },
+    meta: _isPlainObject(data.meta) ? data.meta : {},
+    profile: _isPlainObject(data.profile) ? data.profile : { level: '', goal: '' },
+    cfg: _isPlainObject(data.cfg) ? data.cfg : {},
+    analytics: _isPlainObject(data.analytics) ? data.analytics : defaultAnalytics(),
+  };
+}
+
+function _writeLocalBatch(entries) {
+  var previous = {};
+  entries.forEach(function(entry) { previous[entry[0]] = localStorage.getItem(entry[0]); });
+  try {
+    entries.forEach(function(entry) { localStorage.setItem(entry[0], JSON.stringify(entry[1])); });
+  } catch (error) {
+    entries.forEach(function(entry) {
+      try {
+        if (previous[entry[0]] === null) localStorage.removeItem(entry[0]);
+        else localStorage.setItem(entry[0], previous[entry[0]]);
+      } catch (rollbackError) {}
+    });
+    throw error;
+  }
+}
+
+async function _applyBackupData(rawData) {
+  // Validation is deliberately complete before the first durable or in-memory mutation.
+  var data = _normalizeBackupData(rawData);
+  var idbResults = await Promise.all([
+    _saveWithFallback('docs', 'sd_docs', data.docs, _idbSaveDocs),
+    _saveWithFallback('cards', 'sd_cards', data.cards, _idbSaveCards),
+    _saveWithFallback('cmap', 'sd_cmap', data.cmap, _idbSaveCmap),
+    _saveWithFallback('hist', 'sd_hist', data.hist, _idbSaveHist),
+  ]);
+  if (idbResults.some(function(result) { return !result.ok; })) {
+    throw new Error('Could not persist the complete backup');
+  }
+  var safeCfg = {
+    activeModel: data.cfg.activeModel ? migrateModelId(data.cfg.activeModel) : S.cfg.activeModel,
+    autoFallback: data.cfg.autoFallback != null ? data.cfg.autoFallback : S.cfg.autoFallback,
+    visionOcr: data.cfg.visionOcr != null ? data.cfg.visionOcr : S.cfg.visionOcr,
+    routingMode: data.cfg.routingMode || S.cfg.routingMode,
+    persona: data.cfg.persona || S.cfg.persona,
+    openaiCompatibleBaseUrl: data.cfg.openaiCompatibleBaseUrl || '',
+    usage: _isPlainObject(data.cfg.usage) ? data.cfg.usage : {},
+  };
+  _writeLocalBatch([
+    ['sd_subjects', data.subjects], ['sd_subjectDocKey', data.subjectDocKey],
+    ['sd_extractWarnings', data.extractWarnings], ['sd_coverage', data.coverage],
+    ['sd_quantbanks', data.quantBanks], ['sd_quantbankfile', data.quantBankFile],
+    ['sd_quantlog', data.quantLog], ['sd_quantitemstats', data.quantItemStats],
+    ['sd_quantthemeacks', data.quantThemeAcks], ['sd_nextinterview', data.nextInterview],
+    ['sd_speedlog', data.speedLog], ['sd_checkpointlog', data.checkpointLog],
+    ['sd_pomolog', data.pomoLog], ['sd_pomocfg', data.pomoCfg],
+    ['sd_worklog', data.workLog], ['sd_workdraft', data.workDraft], ['sd_workexport', data.workExport],
+    ['sd_streak', data.streak], ['sd_meta', data.meta], ['sd_profile', data.profile],
+    ['sd_cfg', safeCfg], ['sd_analytics', data.analytics],
+  ]);
+
+  setDocs(data.docs);
+  S.cards = data.cards; S.cmap = data.cmap; S.hist = data.hist;
+  S.subjects = data.subjects; S.subjectDocKey = data.subjectDocKey; bumpSubjectsVersion();
+  S.extractWarnings = data.extractWarnings; S.coverage = data.coverage;
+  S.quantBanks = data.quantBanks; S.quantBankFile = data.quantBankFile;
+  S.quantLog = data.quantLog; S.quantItemStats = data.quantItemStats;
+  S.quantThemeAcks = data.quantThemeAcks; S.nextInterview = data.nextInterview;
+  S.speedLog = data.speedLog; S.checkpointLog = data.checkpointLog;
+  S.pomoLog = data.pomoLog;
+  S.pomoCfg = Object.assign({ focus: 25, short: 5, long: 15, longEvery: 4, sound: true }, data.pomoCfg);
+  S.workLog = data.workLog; S.workDraft = data.workDraft; S.workExport = data.workExport;
+  _resumeWorkDraft();
+  S.streak = data.streak;
+  S.meta = Object.assign({}, S.meta, data.meta);
+  S.profile = { level: data.profile.level || '', goal: data.profile.goal || '' };
+  Object.assign(S.cfg, safeCfg);
+  S.analytics = normalizeAnalytics(data.analytics);
+  return data;
+}
+
 function exportBackup() {
-  var data = JSON.stringify({
-    version: 3, exportedAt: new Date().toISOString(),
-    docs: S.docs, cards: S.cards, cmap: S.cmap,
-    hist: S.hist, subjects: S.subjects, streak: S.streak,
-    meta: S.meta, cfg: getSafeCfg(), analytics: S.analytics,
-  }, null, 2);
+  var data = JSON.stringify(_makeBackupData(), null, 2);
   var blob = new Blob([data], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -8326,24 +9480,7 @@ async function importBackup(file) {
   try {
     var text = await file.text();
     var data = JSON.parse(text);
-    if (!data.version) throw new Error('Not a valid Studium backup');
-    if (Array.isArray(data.docs))  { setDocs(data.docs);  saveDocs(); }
-    if (Array.isArray(data.cards)) { S.cards = data.cards; saveCards(); }
-    if (data.cmap)                 { S.cmap  = data.cmap;  saveCmap(); }
-    if (Array.isArray(data.hist))  {
-      S.hist = data.hist.map(function(h, i) { return h.id ? h : Object.assign({ id: String(h.ts || Date.now()) + '_' + i }, h); });
-      saveHist();
-    }
-    if (Array.isArray(data.subjects)) { S.subjects = data.subjects; saveSubjects(); }
-    if (data.streak)    { S.streak = data.streak; lsSet('sd_streak', S.streak); }
-    if (data.meta && typeof data.meta === 'object') { Object.assign(S.meta, data.meta); saveMeta(); }
-    if (data.analytics) { S.analytics = normalizeAnalytics(data.analytics); saveAnalytics(); }
-    if (data.cfg) {
-      if (data.cfg.activeModel) S.cfg.activeModel = migrateModelId(data.cfg.activeModel);
-      if (data.cfg.autoFallback != null) S.cfg.autoFallback = data.cfg.autoFallback;
-      if (data.cfg.openaiCompatibleBaseUrl) S.cfg.openaiCompatibleBaseUrl = data.cfg.openaiCompatibleBaseUrl;
-      saveCfg();
-    }
+    await _applyBackupData(data);
     toast('Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries');
     render();
   } catch(e) { toast('Import failed: ' + e.message); }
@@ -8353,7 +9490,7 @@ async function importBackup(file) {
 // ACTIONS — MISTAKE REDO
 // ════════════════════════════════════════════
 async function redoMistakes() {
-  var mistakes = S.hist.filter(function(h) { return (h.score || 0) < 2; }).slice(-30);
+  var mistakes = _historyInScope().filter(function(h) { return (h.score || 0) < 2; }).slice(-30);
   if (!mistakes.length) { toast('No low-score answers to redo yet.'); return; }
   if (!hasKey(getActiveModel().prov)) { toast('Add an API key in Settings first.'); setTab('settings'); return; }
   S.queue = mistakes.map(function(h, i) {
@@ -8363,6 +9500,9 @@ async function redoMistakes() {
       hint: '',
       answer: h.modelAnswer || h.answer || '(see original)',
       topic: h.topic || 'Review',
+      sourceDoc: h.sourceDoc || '',
+      sourceSection: h.sourceSection || '',
+      sourceSectionId: h.sourceSectionId || '',
     };
   });
   S.qi = 0; S.ans = ''; S.result = null; _hintShown = false;
@@ -8375,8 +9515,7 @@ async function redoMistakes() {
 // ════════════════════════════════════════════
 function deleteCard(id) {
   S.cards = S.cards.filter(function(c) { return c.id !== id; });
-  var filtered = S.fcFilt === 'active'   ? S.cards.filter(function(c) { return !fsrsIsMastered(c); })
-               : S.fcFilt === 'mastered' ? S.cards.filter(function(c) { return  fsrsIsMastered(c); }) : S.cards;
+  var filtered = _filteredCards(S.fcFilt);
   if (S.fcIdx >= filtered.length) S.fcIdx = Math.max(0, filtered.length - 1);
   S.editingCardId = null;
   saveCards(); render();
@@ -8452,20 +9591,10 @@ function _normalizeFront(text) {
   return String(text || '').toLowerCase().replace(/[^\w\s]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-function _canonicalSection(raw) {
+function _canonicalSection(raw, sourceDoc, sourceSectionId) {
   if (!raw) return '';
-  var secs = studySections();
-  var norm = String(raw).toLowerCase().trim();
-  var exact = secs.find(function(s) { return s.title.toLowerCase() === norm; });
-  if (exact) return exact.title;
-  // fuzzy: find best partial match
-  var best = null, bestScore = 0;
-  secs.forEach(function(s) {
-    var st = s.title.toLowerCase();
-    var score = st.includes(norm) || norm.includes(st) ? Math.min(st.length, norm.length) / Math.max(st.length, norm.length) : 0;
-    if (score > 0.7 && score > bestScore) { bestScore = score; best = s.title; }
-  });
-  return best || raw; // return original if no match (don't drop it, just keep as-is)
+  var section = _sectionForSource(raw, sourceDoc, sourceSectionId, true);
+  return section ? section.title : raw;
 }
 
 function _validateAndFixSections(items, field) {
@@ -8473,8 +9602,8 @@ function _validateAndFixSections(items, field) {
   var secs = studySections();
   if (!secs.length) return items;
   return items.map(function(item) {
-    var updated = Object.assign({}, item);
-    if (updated[field]) updated[field] = _canonicalSection(updated[field]);
+    var updated = _stampSourceIdentity(item, field);
+    if (updated[field]) updated[field] = _canonicalSection(updated[field], updated.sourceDoc, updated.sourceSectionId);
     // Also canonicalize the topic field so analytics don't fragment across sessions
     if (field === 'sourceSection' && updated.topic) {
       var ct = _canonicalSection(updated.topic);
@@ -8484,10 +9613,9 @@ function _validateAndFixSections(items, field) {
   });
 }
 
-function _srcCiteLink(sectionTitle) {
+function _srcCiteLink(sectionTitle, sourceDoc, sourceSectionId) {
   if (!sectionTitle) return '';
-  var secs = studySections();
-  var sec = secs.find(function(s) { return s.title === sectionTitle || s.title.toLowerCase() === sectionTitle.toLowerCase(); });
+  var sec = _sectionForSource(sectionTitle, sourceDoc, sourceSectionId, true);
   var onclick = sec ? 'jumpToSection(\'' + jsEsc(sec.id) + '\')' : '';
   return '<span class="src-cite"' + (onclick ? ' onclick="' + onclick + '" style="cursor:pointer;text-decoration:underline dotted"' : '') + ' title="' + esc(sectionTitle) + '">'
     + esc(sectionTitle.length > 40 ? sectionTitle.slice(0, 38) + '…' : sectionTitle) + '</span>';
@@ -8509,10 +9637,13 @@ function _buildMissedCardData(q, result) {
     note: (result && result.feedback) || '',
     topic: q.topic || '',
     sourceSection: q.sourceSection || '',
+    sourceDoc: q.sourceDoc || '',
+    sourceSectionId: q.sourceSectionId || '',
   };
 }
 
 function _upsertReviewCard(data) {
+  data = _stampSourceIdentity(data || {});
   var lib = fsrsLib();
   var norm = _normalizeFront(data.front);
   var existing = S.cards.find(function(c) { return _normalizeFront(c.front) === norm; });
@@ -8526,7 +9657,7 @@ function _upsertReviewCard(data) {
     });
     toast('Card already in deck — scheduled for review');
   } else {
-    var newCard = Object.assign({ id: Date.now(), mastered: false, fsrs: lib ? lib.createEmptyCard() : null }, data);
+    var newCard = Object.assign({ id: Date.now(), fsrs: lib ? lib.createEmptyCard() : null }, data);
     S.cards = S.cards.concat([newCard]);
     toast('Added to review deck');
   }
@@ -8562,6 +9693,7 @@ document.addEventListener('DOMContentLoaded', async function() {
   if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   await loadState();
   render();
+  if ((S.workLog || []).some(function(record) { return record.export_state !== 'exported'; })) retryPendingWork();
   var _resizeTimer;
   window.addEventListener('resize', function() {
     clearTimeout(_resizeTimer);
@@ -8602,8 +9734,7 @@ document.addEventListener('DOMContentLoaded', async function() {
       if (e.key === ' ') { e.preventDefault(); flipCard(); }
       else if (e.key === 'ArrowLeft')  fcGo(-1);
       else if (e.key === 'ArrowRight') fcGo(1);
-      else if ((e.key === 'y' || e.key === 'Y') && S.fcFlipped) markCard(true);
-      else if ((e.key === 'n' || e.key === 'N') && S.fcFlipped) markCard(false);
+      else if (/^[1-4]$/.test(e.key) && S.fcFlipped) rateLibraryCard(Number(e.key));
     }
   });
 });

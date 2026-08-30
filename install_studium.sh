@@ -1,44 +1,126 @@
 #!/usr/bin/env bash
-# ╔══════════════════════════════════════════════════════╗
-# ║         Studium — macOS App Installer                ║
-# ║  Creates Studium.app and adds it to ~/Applications  ║
-# ╚══════════════════════════════════════════════════════╝
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_NAME="Studium"
-# Default install target is ~/Applications. Pass --here to build the bundle into
-# this project folder instead (handy for a self-contained, double-click artifact
-# you can keep next to the source).
 INSTALL_DIR="$HOME/Applications"
-if [ "${1:-}" = "--here" ]; then INSTALL_DIR="$SCRIPT_DIR"; fi
+MODE="install"
+OPEN_AFTER=1
+BUILD_ROOT=""
+PREVIOUS_APP=""
+SWAP_PENDING=0
+SMOKE_PID=""
+
+usage() {
+  printf '%s\n' \
+    'Usage: ./install_studium.sh [--here | --target DIR] [--check] [--no-open]' \
+    '  --here        install/check Studium.app in the source directory' \
+    '  --target DIR  install/check Studium.app in an explicit directory' \
+    '  --check       verify the existing bundle without changing it' \
+    '  --no-open     do not open Finder after installation'
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --here) INSTALL_DIR="$SCRIPT_DIR"; shift ;;
+    --target)
+      [ "$#" -ge 2 ] || { usage >&2; exit 2; }
+      INSTALL_DIR="$2"; shift 2 ;;
+    --check) MODE="check"; shift ;;
+    --no-open) OPEN_AFTER=0; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
 APP_PATH="$INSTALL_DIR/$APP_NAME.app"
-PORT=58743
+HTML_SOURCE="$SCRIPT_DIR/studium.html"
+SERVER_SOURCE="$SCRIPT_DIR/studium_server.py"
+LAUNCHER_SOURCE="$SCRIPT_DIR/studium_launcher.sh"
 
-echo ""
-echo "  Studium Installer"
-echo "  ─────────────────────────────────"
+for required in "$HTML_SOURCE" "$SERVER_SOURCE" "$LAUNCHER_SOURCE"; do
+  if [ ! -f "$required" ]; then
+    printf 'ERROR: required source missing: %s\n' "$required" >&2
+    exit 1
+  fi
+done
 
-# ── 1. Check for required files ──────────────────────
-if [ ! -f "$SCRIPT_DIR/studium.html" ]; then
-  echo "ERROR: studium.html not found in $SCRIPT_DIR"
-  echo "    Place install_studium.sh and studium.html in the same folder."
-  exit 1
+sha256_file() { shasum -a 256 "$1" | awk '{print $1}'; }
+metadata_value() { awk -F= -v key="$2" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$1"; }
+
+check_bundle() {
+  local bundle="$1"
+  local resources="$bundle/Contents/Resources"
+  local info="$resources/build-info.txt"
+  local failed=0
+  for required in \
+    "$bundle/Contents/Info.plist" "$bundle/Contents/MacOS/studium" \
+    "$resources/index.html" "$resources/studium_server.py" \
+    "$resources/studium_launcher.sh" "$info"; do
+    if [ ! -f "$required" ]; then printf 'DRIFT: missing %s\n' "$required" >&2; failed=1; fi
+  done
+  [ "$failed" -eq 0 ] || return 1
+
+  local expected_html expected_server expected_launcher
+  expected_html="$(sha256_file "$HTML_SOURCE")"
+  expected_server="$(sha256_file "$SERVER_SOURCE")"
+  expected_launcher="$(sha256_file "$LAUNCHER_SOURCE")"
+  [ "$(metadata_value "$info" html_sha256)" = "$expected_html" ] || { printf 'DRIFT: HTML source hash differs\n' >&2; failed=1; }
+  [ "$(metadata_value "$info" server_sha256)" = "$expected_server" ] || { printf 'DRIFT: server source hash differs\n' >&2; failed=1; }
+  [ "$(metadata_value "$info" launcher_sha256)" = "$expected_launcher" ] || { printf 'DRIFT: launcher source hash differs\n' >&2; failed=1; }
+  [ "$(metadata_value "$info" schema)" = "1" ] || { printf 'DRIFT: build metadata schema differs\n' >&2; failed=1; }
+  [ -n "$(metadata_value "$info" built_at)" ] || { printf 'DRIFT: build timestamp missing\n' >&2; failed=1; }
+  [ "$(sha256_file "$resources/index.html")" = "$expected_html" ] || { printf 'DRIFT: bundled HTML differs\n' >&2; failed=1; }
+  [ "$(sha256_file "$resources/studium_server.py")" = "$expected_server" ] || { printf 'DRIFT: bundled server differs\n' >&2; failed=1; }
+  [ "$(sha256_file "$resources/studium_launcher.sh")" = "$expected_launcher" ] || { printf 'DRIFT: bundled launcher differs\n' >&2; failed=1; }
+  bash -n "$bundle/Contents/MacOS/studium" "$resources/studium_launcher.sh" || failed=1
+  plutil -lint "$bundle/Contents/Info.plist" >/dev/null || failed=1
+  [ "$failed" -eq 0 ] || return 1
+  printf 'Studium bundle matches source (%s)\n' "${expected_html:0:12}"
+}
+
+if [ "$MODE" = "check" ]; then
+  if [ ! -d "$APP_PATH" ]; then
+    printf 'DRIFT: bundle not found: %s\n' "$APP_PATH" >&2
+    exit 1
+  fi
+  check_bundle "$APP_PATH"
+  exit $?
 fi
 
-# ── 2. Create app bundle structure ──────────────────
-echo "  → Creating app bundle…"
+cleanup() {
+  if [ -n "$SMOKE_PID" ]; then
+    kill "$SMOKE_PID" 2>/dev/null || true
+    wait "$SMOKE_PID" 2>/dev/null || true
+  fi
+  if [ "$SWAP_PENDING" -eq 1 ] && [ ! -e "$APP_PATH" ] && [ -n "$PREVIOUS_APP" ] && [ -e "$PREVIOUS_APP" ]; then
+    mv "$PREVIOUS_APP" "$APP_PATH" || true
+  fi
+  if [ -n "$BUILD_ROOT" ] && [ -d "$BUILD_ROOT" ]; then rm -rf "$BUILD_ROOT"; fi
+}
+trap cleanup EXIT INT TERM HUP
+
 mkdir -p "$INSTALL_DIR"
-rm -rf "$APP_PATH"
-mkdir -p "$APP_PATH/Contents/MacOS"
-mkdir -p "$APP_PATH/Contents/Resources"
+BUILD_ROOT="$(mktemp -d "$INSTALL_DIR/.Studium.build.XXXXXX")"
+STAGED_APP="$BUILD_ROOT/$APP_NAME.app"
+STAGED_RESOURCES="$STAGED_APP/Contents/Resources"
+mkdir -p "$STAGED_APP/Contents/MacOS" "$STAGED_RESOURCES"
 
-# ── 3. Copy HTML and server helper ───────────────────
-cp "$SCRIPT_DIR/studium.html" "$APP_PATH/Contents/Resources/index.html"
-cp "$SCRIPT_DIR/studium_server.py" "$APP_PATH/Contents/Resources/studium_server.py"
+cp "$HTML_SOURCE" "$STAGED_RESOURCES/index.html"
+cp "$SERVER_SOURCE" "$STAGED_RESOURCES/studium_server.py"
+cp "$LAUNCHER_SOURCE" "$STAGED_RESOURCES/studium_launcher.sh"
 
-# ── 4. Info.plist ─────────────────────────────────────
-cat > "$APP_PATH/Contents/Info.plist" << PLIST
+BUILD_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+BUILD_NUMBER="$(date -u +'%Y%m%d%H%M%S')"
+cat > "$STAGED_RESOURCES/build-info.txt" << INFO
+schema=1
+built_at=$BUILD_AT
+html_sha256=$(sha256_file "$HTML_SOURCE")
+server_sha256=$(sha256_file "$SERVER_SOURCE")
+launcher_sha256=$(sha256_file "$LAUNCHER_SOURCE")
+INFO
+
+cat > "$STAGED_APP/Contents/Info.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -47,8 +129,8 @@ cat > "$APP_PATH/Contents/Info.plist" << PLIST
   <key>CFBundleName</key>             <string>Studium</string>
   <key>CFBundleDisplayName</key>      <string>Studium</string>
   <key>CFBundleIdentifier</key>       <string>com.user.studium</string>
-  <key>CFBundleVersion</key>          <string>1.0</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key>          <string>$BUILD_NUMBER</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
   <key>CFBundleExecutable</key>       <string>studium</string>
   <key>LSMinimumSystemVersion</key>   <string>10.15</string>
   <key>NSHighResolutionCapable</key>  <true/>
@@ -58,90 +140,49 @@ cat > "$APP_PATH/Contents/Info.plist" << PLIST
 </plist>
 PLIST
 
-# ── 5. Launcher script ────────────────────────────────
-cat > "$APP_PATH/Contents/MacOS/studium" << 'LAUNCHER'
+cat > "$STAGED_APP/Contents/MacOS/studium" << 'LAUNCHER'
 #!/usr/bin/env bash
+set -euo pipefail
 RESOURCES="$(cd "$(dirname "$0")/../Resources" && pwd)"
-PORT=58743
-
-# ── Find python3 ─────────────────────────────────────
-# A GUI-launched .app inherits a minimal PATH (often just /usr/bin:/bin), so a
-# bare `python3` can miss a Homebrew-only install. Probe the usual locations
-# before giving up, and surface a clear message instead of failing silently.
-PY=""
-for cand in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do
-  if command -v "$cand" >/dev/null 2>&1; then PY="$cand"; break; fi
-done
-if [ -z "$PY" ]; then
-  osascript -e 'display alert "Studium" message "Python 3 is required but was not found. Install it from python.org or run: brew install python"'
-  exit 1
-fi
-
-# ── Kill any stale server on this port ──────────────
-lsof -ti:"$PORT" 2>/dev/null | xargs kill -9 2>/dev/null || true
-sleep 0.2
-
-# ── Start the local HTTP server ──────────────────────
-# Binds 127.0.0.1 only (see studium_server.py) — nothing on the network can
-# reach it; the app stays local-only.
-cd "$RESOURCES"
-"$PY" "$RESOURCES/studium_server.py" >/dev/null 2>&1 &
-SERVER_PID=$!
-
-# ── Poll until the server is actually ready ──────────
-# (fixes "localhost refused to connect" — don't open the browser
-#  until the socket is listening)
-READY=0
-for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-  if curl -sf --max-time 0.4 "http://127.0.0.1:${PORT}/" >/dev/null 2>&1; then
-    READY=1; break
-  fi
-  sleep 0.25
-done
-
-if [ "$READY" -eq 0 ]; then
-  osascript -e 'display alert "Studium" message "Could not start the local server. Make sure Python 3 is installed (python3 --version)."'
-  kill "$SERVER_PID" 2>/dev/null || true
-  exit 1
-fi
-
-URL="http://localhost:${PORT}/index.html"
-
-# ── Open browser using 'open -a' ─────────────────────
-# IMPORTANT: do NOT run the browser binary directly with &
-# Chromium-based browsers fork immediately — the tracked PID exits
-# in <1s, which would kill the server before the page loads.
-# 'open -a' sidesteps this: it returns immediately, and we keep
-# the server alive by waiting on SERVER_PID instead.
-
-if [ -d "/Applications/Microsoft Edge.app" ]; then
-  open -a "Microsoft Edge" --args --app="$URL" \
-    --window-size=1300,860 --no-first-run 2>/dev/null
-elif [ -d "/Applications/Google Chrome.app" ]; then
-  open -a "Google Chrome" --args --app="$URL" \
-    --window-size=1300,860 --no-first-run 2>/dev/null
-elif [ -d "/Applications/Chromium.app" ]; then
-  open -a "Chromium" --args --app="$URL" \
-    --window-size=1300,860 2>/dev/null
-else
-  open "$URL"
-fi
-
-# ── Keep the server alive until this .app process is quit ──
-wait "$SERVER_PID"
+exec "$RESOURCES/studium_launcher.sh" index.html
 LAUNCHER
+chmod +x "$STAGED_APP/Contents/MacOS/studium" "$STAGED_RESOURCES/studium_launcher.sh"
 
-chmod +x "$APP_PATH/Contents/MacOS/studium"
+check_bundle "$STAGED_APP" >/dev/null
 
-# ── 6. Done ──────────────────────────────────────────
-echo "Installed to $APP_PATH"
-echo ""
-echo "Add to Dock:"
-echo "    1. Open Finder window (opening now...)"
-echo "    2. Drag Studium.app to your Dock"
-echo ""
-echo "First launch: enter your API keys once"
-echo "    (they are saved in macOS Keychain for future launches)"
-echo ""
+# Prove the staged server accepts the canonical mutation before touching an existing app.
+PY="$(command -v python3 || true)"
+if [ -z "$PY" ]; then printf 'ERROR: Python 3 is required to validate the app bundle\n' >&2; exit 1; fi
+SMOKE_PORT="$($PY -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+STUDIUM_PORT="$SMOKE_PORT" "$PY" "$STAGED_RESOURCES/studium_server.py" >/dev/null 2>&1 &
+SMOKE_PID=$!
+SMOKE_OK=0
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  if curl -sf --max-time 0.4 -X POST \
+      -H "Host: 127.0.0.1:$SMOKE_PORT" \
+      -H "Origin: http://127.0.0.1:$SMOKE_PORT" \
+      "http://127.0.0.1:$SMOKE_PORT/health" >/dev/null 2>&1; then
+    SMOKE_OK=1
+    break
+  fi
+  kill -0 "$SMOKE_PID" 2>/dev/null || break
+  sleep 0.1
+done
+kill "$SMOKE_PID" 2>/dev/null || true
+wait "$SMOKE_PID" 2>/dev/null || true
+SMOKE_PID=""
+[ "$SMOKE_OK" -eq 1 ] || { printf 'ERROR: staged bundle failed canonical health smoke\n' >&2; exit 1; }
 
-open "$INSTALL_DIR"
+PREVIOUS_APP="$BUILD_ROOT/previous.app"
+if [ -e "$APP_PATH" ]; then SWAP_PENDING=1; mv "$APP_PATH" "$PREVIOUS_APP"; fi
+if ! mv "$STAGED_APP" "$APP_PATH"; then
+  if [ -e "$PREVIOUS_APP" ]; then mv "$PREVIOUS_APP" "$APP_PATH"; fi
+  SWAP_PENDING=0
+  printf 'ERROR: could not install the validated Studium bundle; previous bundle restored\n' >&2
+  exit 1
+fi
+SWAP_PENDING=0
+
+printf 'Installed to %s\n' "$APP_PATH"
+printf 'Source fingerprint: %s\n' "$(metadata_value "$APP_PATH/Contents/Resources/build-info.txt" html_sha256)"
+if [ "$OPEN_AFTER" -eq 1 ]; then open "$INSTALL_DIR"; fi

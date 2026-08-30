@@ -2,6 +2,10 @@
 
 Local study app: upload notes, generate quizzes, flashcards, and concept maps with AI.
 
+The top-bar Pomodoro can also be bound to a dispatched or ad-hoc task. Completed and abandoned
+focus sessions are kept locally, remain visible in Progress, and are exported idempotently to the
+canonical System metrics JSONL file. Studium reads task identity but never edits the task store.
+
 ## Run locally
 
 Studium must be served over HTTP (not opened as `file://`) so PDF.js and API calls work correctly.
@@ -27,6 +31,10 @@ Then open [http://127.0.0.1:58743/studium.html](http://127.0.0.1:58743/studium.h
 ```
 
 This copies the app to `~/Applications/Studium.app`.
+
+The installer builds and health-checks a temporary bundle before replacing an existing app. Use
+`./install_studium.sh --check` to verify that an installed bundle still matches its stamped source
+hashes, or `./install_studium.sh --target /path/to/folder` to choose a destination.
 
 **Option D — build a self-contained app right here (double-click)**
 
@@ -81,18 +89,40 @@ it on a different Mac:
 
 API keys are saved in **macOS Keychain** and reused automatically. The OpenAI-compatible base URL is stored locally in this browser.
 
-The `Studium.command` launcher and the macOS app installer automatically start the local keychain helper for you.
+The folder launcher and bundled app share the same owned-process launcher. It uses the canonical
+`127.0.0.1` origin, stops only a helper whose PID and working directory it can verify, and removes
+that helper when the launched browser window closes.
+
+## Worklog paths
+
+By default the local helper reads `~/Academics/System/tasks/TODAY.md` plus its sibling `TASKS.md`
+and writes `~/Academics/System/metrics/worklog.jsonl`. The paths are fixed server-side and bounded
+by their configured roots; browser requests cannot provide a filesystem path. Portable overrides:
+
+```bash
+STUDIUM_TASKS_ROOT=/path/to/System/tasks \
+STUDIUM_TODAY=/path/to/System/tasks/TODAY.md \
+STUDIUM_TASK_STORE=/path/to/System/tasks/TASKS.md \
+STUDIUM_METRICS_ROOT=/path/to/System/metrics \
+STUDIUM_WORKLOG=/path/to/System/metrics/worklog.jsonl \
+python3 studium_server.py
+```
+
+If `TODAY.md` is stale or does not match the frozen stable-ID format, Studium reports the format
+error and leaves ad-hoc binding available. Failed exports stay pending with a Retry control; they
+are never reported as exported before the JSONL append is flushed.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
 | `studium.html` | Standalone app (used by installer & `Studium.command`) |
-| `studium_server.py` | Local HTTP server, macOS Keychain helper, and AI proxy |
-| `install_studium.sh` | Builds `Studium.app` (`--here` builds into this folder) |
+| `studium_server.py` | Local HTTP server, task reader, Worklog exporter, macOS Keychain helper, and AI proxy |
+| `studium_launcher.sh` | Shared launcher with owned helper-process cleanup |
+| `install_studium.sh` | Atomically builds and fingerprints `Studium.app`; `--here`, `--target`, and `--check` are supported |
 | `Build Studium App.command` | Double-click → self-contained `Studium.app` in this folder |
 | `Studium.command` | Quick launcher from this folder |
-| `HANDOFF.md` | Quant Drill audit, staged improvements & containerization notes |
-| `tests/` | `node tests/*.test.js` (parseJSON, cache, quant) + `python3 tests/test_server_security.py` (SSRF/body-cap) |
+| `HANDOFF.md` | Current cycle state, active risks, and handoff facts |
+| `tests/` | JS logic, Worklog, persistence, backup, diagnostics, and launcher/package tests; lint; Python security/export tests |
 | `TASK.md` | Current product direction (guided-session redesign) |
 | `docs/archive/` | Superseded design notes (kept for history) |

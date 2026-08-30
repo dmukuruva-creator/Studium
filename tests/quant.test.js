@@ -13,12 +13,16 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
 // Grab a top-level `function NAME(...) {...}` by slicing from its declaration to
 // the next top-level `\nfunction ` (every target here is a column-0 declaration).
 function grab(name) {
-  const re = new RegExp('\\nfunction ' + name + '\\s*\\(');
+  // Match `async function` too: scanning for a bare '\nfunction ' walks straight past
+  // an async declaration and over-captures the next function's body into this one,
+  // which silently broke the extraction of _reconstructPageText (cycle 01, T5).
+  const re = new RegExp('\\n(?:async )?function ' + name + '\\s*\\(');
   const i = SRC.search(re);
   if (i < 0) throw new Error('Could not find function ' + name + ' in studium.html');
   const from = i + 1;
-  const nxt = SRC.indexOf('\nfunction ', from + 10);
-  return SRC.slice(from, nxt < 0 ? SRC.length : nxt);
+  const rest = SRC.slice(from + 10);
+  const nxt = rest.search(/\n(?:async )?function [A-Za-z_$]/);
+  return SRC.slice(from, nxt < 0 ? SRC.length : from + 10 + nxt);
 }
 
 // Load the pure functions under test into this scope.

@@ -9,26 +9,36 @@ The AI proxy (POST /proxy/<provider>) forwards model calls server-side so:
 """
 
 import http.client
+import fcntl
 import ipaddress
 import json
 import os
+import re
 import socket
 import ssl
 import subprocess
+import threading
+from datetime import date, datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 HOST = "127.0.0.1"
-PORT = 58743
+try:
+    PORT = int(os.environ.get("STUDIUM_PORT", "58743"))
+except ValueError as exc:
+    raise RuntimeError("STUDIUM_PORT must be an integer") from exc
+if not 1 <= PORT <= 65535:
+    raise RuntimeError("STUDIUM_PORT must be between 1 and 65535")
 ORIGIN = f"http://{HOST}:{PORT}"
+CANONICAL_HOST = f"{HOST}:{PORT}"
 SERVICE = "Studium"
 
-# Recruiting-prep accountability tracker (26X). The Prep Assistant's "Log in your
-# 26X Tracker" button opens this via the OS default app. Single-user local app;
-# path is fixed (overridable by env) so there's no user-supplied input to inject.
+# Frozen Weeks 1–5 accountability workbook. Canonical weekly actuals now live in
+# System/metrics; this path remains only for an explicitly labeled historical action.
 TRACKER_PATH = os.environ.get(
     "STUDIUM_TRACKER",
-    os.path.expanduser("~/Desktop/Academics/Projects/26X-Planning/26X_Tracker.xlsx"),
+    os.path.expanduser("~/Academics/Projects/26X-Planning/26X_Tracker.xlsx"),
 )
 
 # Root for resolving problem-bank files. Retrieval is driven by user input (the
@@ -53,9 +63,278 @@ QUANT_PROBLEM_BANK_EXTS = {".json", ".jsonl", ".csv"}
 QUANT_THEMES_PATH = os.environ.get(
     "STUDIUM_QUANT_THEMES",
     os.path.expanduser(
-        "~/Desktop/Academics/Academic Work/Quant Prep/Roadmaps & Guides/Quant_Themes.tex"
+        "~/Academics/Academic Work/Quant Prep/Roadmaps & Guides/Quant_Themes.tex"
     ),
 )
+
+WORK_LANES = {"human", "recruiting", "research", "math", "gate", "build", "errand"}
+TASKS_ROOT = Path(
+    os.environ.get("STUDIUM_TASKS_ROOT", os.path.expanduser("~/Academics/System/tasks"))
+).expanduser().resolve()
+TODAY_PATH = Path(os.environ.get("STUDIUM_TODAY", TASKS_ROOT / "TODAY.md")).expanduser().resolve()
+TASK_STORE_PATH = Path(
+    os.environ.get("STUDIUM_TASK_STORE", TASKS_ROOT / "TASKS.md")
+).expanduser().resolve()
+METRICS_ROOT = Path(
+    os.environ.get("STUDIUM_METRICS_ROOT", os.path.expanduser("~/Academics/System/metrics"))
+).expanduser().resolve()
+WORKLOG_PATH = Path(
+    os.environ.get("STUDIUM_WORKLOG", METRICS_ROOT / "worklog.jsonl")
+).expanduser().resolve()
+_WORKLOG_LOCK = threading.Lock()
+
+_TODAY_HEADER_RE = re.compile(r"^# TODAY — (\d{4}-\d{2}-\d{2})(?: \([^)]*\))?$")
+_TODAY_BLOCK_RE = re.compile(r"^## (.+?) · lane: ([a-z]+)$")
+_TODAY_TASK_RE = re.compile(r"^- \[ \] \[(T-\d{4})\] (.+)$")
+_STORE_TASK_RE = re.compile(r"^- \[[ x]\] \[(T-\d{4})\] (.+)$")
+_TOP_TASK_RE = re.compile(r"^top_task_id: (T-\d{4})$")
+_CALENDAR_STATUS_RE = re.compile(r"^calendar_status: (live|unknown)$")
+
+
+def _inside(root: Path, target: Path) -> bool:
+    try:
+        return os.path.commonpath([str(root), str(target)]) == str(root)
+    except ValueError:
+        return False
+
+
+def _configured_worklog_paths_valid() -> bool:
+    return (
+        _inside(TASKS_ROOT, TODAY_PATH)
+        and _inside(TASKS_ROOT, TASK_STORE_PATH)
+        and _inside(METRICS_ROOT, WORKLOG_PATH)
+        and WORKLOG_PATH.suffix == ".jsonl"
+    )
+
+
+def current_week_metrics_path(now: datetime | None = None) -> Path:
+    current = now or datetime.now().astimezone()
+    return METRICS_ROOT / f"week-{current.isocalendar().week:02d}.md"
+
+
+def metrics_open_target(now: datetime | None = None) -> Path:
+    """Prefer the current canonical week file; fall back to its metrics directory."""
+    target = current_week_metrics_path(now)
+    if not _inside(METRICS_ROOT, target):
+        raise ValueError("weekly metrics path is outside the configured root")
+    if target.is_file():
+        return target
+    if METRICS_ROOT.is_dir():
+        return METRICS_ROOT
+    raise FileNotFoundError("canonical metrics directory does not exist")
+
+
+def _task_store_index(text: str) -> dict[str, dict[str, str]]:
+    lines = text.splitlines()
+    found: dict[str, dict[str, str]] = {}
+    for index, line in enumerate(lines):
+        match = _STORE_TASK_RE.fullmatch(line)
+        if not match:
+            continue
+        metadata = lines[index + 1] if index + 1 < len(lines) else ""
+        lane_match = re.search(r"(?:^|\s)lane:\s+([^\s]+)", metadata)
+        project_match = re.search(r"(?:^|\s)project:\s+(.+?)(?=\s{3}\S[^:]*:|$)", metadata)
+        if not lane_match or not project_match:
+            continue
+        task_id = match.group(1)
+        if task_id in found:
+            raise ValueError(f"task store contains duplicate id {task_id}")
+        found[task_id] = {
+            "task": match.group(2).strip(),
+            "lane": lane_match.group(1).strip(),
+            "project": project_match.group(1).strip(),
+        }
+    return found
+
+
+def parse_today_tasks(today_text: str, task_store_text: str, expected_date: str | None = None) -> dict:
+    """Parse the frozen PT-8 dispatch and join stable IDs to canonical metadata."""
+    lines = today_text.splitlines()
+    header = _TODAY_HEADER_RE.fullmatch(lines[0] if lines else "")
+    if not header:
+        raise ValueError("TODAY content has no valid dated header")
+    try:
+        date.fromisoformat(header.group(1))
+    except ValueError as exc:
+        raise ValueError("TODAY header date is invalid") from exc
+    if expected_date and header.group(1) != expected_date:
+        raise ValueError(f"TODAY is stale: {header.group(1)}; expected {expected_date}")
+    top_task_raw = [line for line in lines if line.startswith("top_task_id:")]
+    calendar_raw = [line for line in lines if line.startswith("calendar_status:")]
+    top_task = _TOP_TASK_RE.fullmatch(top_task_raw[0]) if len(top_task_raw) == 1 else None
+    calendar_status = (
+        _CALENDAR_STATUS_RE.fullmatch(calendar_raw[0]) if len(calendar_raw) == 1 else None
+    )
+    if not top_task:
+        raise ValueError("TODAY must contain exactly one top_task_id")
+    if not calendar_status:
+        raise ValueError("TODAY must contain exactly one calendar_status")
+
+    canonical = _task_store_index(task_store_text)
+    current_block = ""
+    current_lane = ""
+    tasks = []
+    seen = set()
+    for line in lines:
+        block = _TODAY_BLOCK_RE.fullmatch(line)
+        if block:
+            current_block, current_lane = block.group(1).strip(), block.group(2)
+            if current_lane not in WORK_LANES:
+                raise ValueError(f"TODAY contains unknown lane {current_lane}")
+            continue
+        if line.startswith("## "):
+            current_block, current_lane = "", ""
+            continue
+        task = _TODAY_TASK_RE.fullmatch(line)
+        if task:
+            task_id, label = task.group(1), task.group(2).strip()
+            if not current_lane:
+                raise ValueError(f"TODAY task {task_id} is outside a lane block")
+            if task_id in seen:
+                raise ValueError(f"TODAY dispatches {task_id} more than once")
+            meta = canonical.get(task_id)
+            if not meta:
+                raise ValueError(f"TODAY references unknown task id {task_id}")
+            if meta["lane"] != current_lane:
+                raise ValueError(f"TODAY lane disagrees with task store for {task_id}")
+            seen.add(task_id)
+            tasks.append({
+                "id": task_id,
+                "task": label,
+                "lane": current_lane,
+                "project": meta["project"],
+                "block": current_block,
+                "src": "TODAY.md",
+            })
+        elif line.startswith("- [ ]"):
+            raise ValueError("TODAY contains a checkbox without a stable task id")
+    if not tasks:
+        raise ValueError("TODAY contains no dispatched tasks")
+    if top_task.group(1) not in seen:
+        raise ValueError("TODAY top_task_id is not dispatched")
+    return {"date": header.group(1), "tasks": tasks}
+
+
+def _bounded_number(value, name: str, minimum: float, maximum: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be numeric")
+    number = float(value)
+    if not minimum <= number <= maximum:
+        raise ValueError(f"{name} is outside its allowed range")
+    return number
+
+
+def _bounded_integer(value, name: str, minimum: int, maximum: int) -> int:
+    number = _bounded_number(value, name, minimum, maximum)
+    if not number.is_integer():
+        raise ValueError(f"{name} must be an integer")
+    return int(number)
+
+
+def validate_worklog_record(raw: dict) -> dict:
+    """Return a JSON-safe validated Worklog row or raise before any file mutation."""
+    if not isinstance(raw, dict):
+        raise ValueError("Worklog record must be an object")
+    record = dict(raw)
+    for field in ("id", "kind", "status", "ts_start", "ts_end", "task", "lane", "project", "src"):
+        value = record.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value) > 500:
+            raise ValueError(f"invalid Worklog field {field}")
+        record[field] = value.strip()
+    if not re.fullmatch(r"wl_[A-Za-z0-9_-]{1,100}", record["id"]):
+        raise ValueError("invalid Worklog id")
+    if record["kind"] not in {"pomodoro", "manual"}:
+        raise ValueError("invalid Worklog kind")
+    if record["status"] not in {"completed", "abandoned"}:
+        raise ValueError("invalid Worklog status")
+    if record["lane"] not in WORK_LANES:
+        raise ValueError("invalid Worklog lane")
+    timestamps = {}
+    for field in ("ts_start", "ts_end"):
+        try:
+            timestamps[field] = datetime.fromisoformat(record[field].replace("Z", "+00:00"))
+            if timestamps[field].tzinfo is None:
+                raise ValueError(f"Worklog timestamp {field} must include a timezone")
+        except ValueError as exc:
+            raise ValueError(f"invalid Worklog timestamp {field}") from exc
+    if timestamps["ts_end"] < timestamps["ts_start"]:
+        raise ValueError("Worklog end timestamp precedes its start")
+    record["planned_min"] = _bounded_number(record.get("planned_min"), "planned_min", 1, 1440)
+    record["actual_min"] = _bounded_number(record.get("actual_min"), "actual_min", 0, 1440)
+    record["pauses"] = _bounded_integer(record.get("pauses"), "pauses", 0, 10000)
+    record["focus"] = _bounded_integer(record.get("focus"), "focus", 1, 5)
+    est = record.get("est_min")
+    record["est_min"] = None if est in (None, "") else _bounded_number(est, "est_min", 1, 1440)
+    task_id = record.get("task_id", "")
+    if not isinstance(task_id, str) or (task_id and not re.fullmatch(r"T-\d{4}", task_id)):
+        raise ValueError("invalid Worklog task_id")
+    record["task_id"] = task_id
+    output = record.get("output")
+    if not isinstance(output, dict):
+        raise ValueError("Worklog output must be an object")
+    clean_output = {}
+    for field in ("problems", "correct", "proofs", "pages", "cards_reviewed"):
+        clean_output[field] = _bounded_integer(output.get(field, 0), field, 0, 1_000_000)
+    note = output.get("note", "")
+    if not isinstance(note, str) or len(note) > 2000:
+        raise ValueError("invalid Worklog output note")
+    clean_output["note"] = note
+    topic = output.get("drill_topic", "")
+    if not isinstance(topic, str) or len(topic) > 200:
+        raise ValueError("invalid Worklog drill topic")
+    clean_output["drill_topic"] = topic.strip()
+    quant_ids = output.get("quant_session_ids", [])
+    if (
+        not isinstance(quant_ids, list)
+        or len(quant_ids) > 100
+        or any(
+            not isinstance(item, str) or not re.fullmatch(r"qd_[A-Za-z0-9_-]{1,120}", item)
+            for item in quant_ids
+        )
+    ):
+        raise ValueError("invalid Worklog Quant session ids")
+    if len(set(quant_ids)) != len(quant_ids):
+        raise ValueError("duplicate Worklog Quant session ids")
+    clean_output["quant_session_ids"] = quant_ids
+    record["output"] = clean_output
+    fields = (
+        "id", "kind", "status", "ts_start", "ts_end", "planned_min", "actual_min",
+        "pauses", "task_id", "task", "lane", "project", "src", "focus", "est_min", "output",
+    )
+    return {field: record[field] for field in fields}
+
+
+def append_worklog_record(path: Path, raw: dict) -> bool:
+    """Append a validated record once by id. True means added; False means already present."""
+    record = validate_worklog_record(raw)
+    target = Path(path)
+    if target.suffix != ".jsonl":
+        raise ValueError("Worklog export must target a .jsonl file")
+    with _WORKLOG_LOCK:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
+        with target.open("a+", encoding="utf-8") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                handle.seek(0)
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    try:
+                        existing = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError("canonical Worklog JSONL is corrupt") from exc
+                    if not isinstance(existing, dict) or not existing.get("id"):
+                        raise ValueError("canonical Worklog JSONL contains an invalid row")
+                    if existing["id"] == record["id"]:
+                        return False
+                handle.seek(0, os.SEEK_END)
+                handle.write(encoded)
+                handle.flush()
+                os.fsync(handle.fileno())
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        return True
 
 
 def _latex_escape(s: str) -> str:
@@ -193,8 +472,15 @@ class StudiumHandler(SimpleHTTPRequestHandler):
     # ── Security ─────────────────────────────────────────────────────────────
 
     def _check_origin(self) -> bool:
-        """Reject requests whose Origin header is set but doesn't match our own origin.
-        Same-origin browser fetches send no Origin header (GET) or our own origin (POST)."""
+        """Require the canonical loopback Host and reject foreign browser origins.
+
+        Same-origin browser GETs may omit Origin; POSTs carry ORIGIN. Host validation also
+        closes the DNS-rebinding path where a hostile hostname resolves to 127.0.0.1.
+        """
+        host = self.headers.get("Host", "")
+        if host != CANONICAL_HOST:
+            self._send_json(403, {"error": "Forbidden: invalid Host header"})
+            return False
         origin = self.headers.get("Origin", "")
         if origin and origin != ORIGIN:
             self._send_json(403, {"error": "Forbidden: cross-origin request rejected"})
@@ -228,6 +514,9 @@ class StudiumHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if not self._check_origin():
             return
+        if self.path == "/health":
+            self._send_json(200, {"ok": True})
+            return
         if self.path == "/keychain/status":
             self._send_json(200, {"ok": True})
             return
@@ -246,18 +535,55 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if self.path == "/quant/themes":
             self._handle_quant_themes_get()
             return
+        if self.path == "/tasks/today":
+            self._handle_today_tasks()
+            return
         if self.path == "/open-tracker":
-            # Open the 26X accountability tracker in the OS default app.
-            if not os.path.exists(TRACKER_PATH):
-                self._send_json(404, {"error": "tracker not found", "path": TRACKER_PATH})
+            # Compatibility route: the primary action now opens canonical weekly metrics.
+            try:
+                target = metrics_open_target()
+                subprocess.Popen(["open", str(target)])  # macOS; fixed path, no shell
+                self._send_json(200, {"ok": True, "kind": "canonical-metrics", "path": str(target)})
+            except FileNotFoundError as exc:
+                self._send_json(404, {"error": str(exc), "path": str(METRICS_ROOT)})
+            except (OSError, ValueError) as exc:
+                self._send_json(500, {"error": str(exc)})
+            return
+        if self.path == "/open-historical-tracker":
+            if not os.path.isfile(TRACKER_PATH):
+                self._send_json(404, {"error": "historical tracker not found", "path": TRACKER_PATH})
                 return
             try:
                 subprocess.Popen(["open", TRACKER_PATH])  # macOS; fixed path, no shell
-                self._send_json(200, {"ok": True, "path": TRACKER_PATH})
+                self._send_json(200, {"ok": True, "kind": "historical-xlsx", "path": TRACKER_PATH})
             except Exception as e:  # noqa: BLE001
                 self._send_json(500, {"error": str(e)})
             return
         return super().do_GET()
+
+    def _handle_today_tasks(self):
+        """Return frozen TODAY dispatch bindings joined to canonical task metadata."""
+        if not _configured_worklog_paths_valid():
+            self._send_json(500, {"error": "Worklog task/metrics paths are outside configured roots"})
+            return
+        for path in (TODAY_PATH, TASK_STORE_PATH):
+            if not path.exists() or not path.is_file():
+                self._send_json(404, {"error": f"Task source not found: {path.name}"})
+                return
+            if path.stat().st_size > MAX_BODY_BYTES:
+                self._send_json(413, {"error": f"Task source is too large: {path.name}"})
+                return
+        try:
+            today_text = TODAY_PATH.read_text(encoding="utf-8")
+            store_text = TASK_STORE_PATH.read_text(encoding="utf-8")
+            payload = parse_today_tasks(
+                today_text, store_text, expected_date=datetime.now().astimezone().date().isoformat()
+            )
+            self._send_json(200, {"ok": True, **payload})
+        except (OSError, UnicodeError) as exc:
+            self._send_json(500, {"error": str(exc)})
+        except ValueError as exc:
+            self._send_json(422, {"error": str(exc)})
 
     def _handle_quant_problem_bank(self):
         """
@@ -393,12 +719,20 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if not self._check_origin():
             return
 
+        if self.path == "/health":
+            self._send_json(200, {"ok": True})
+            return
+
         if self.path.startswith("/proxy/"):
             self._handle_proxy()
             return
 
         if self.path == "/quant/themes":
             self._handle_quant_themes_post()
+            return
+
+        if self.path == "/worklog/export":
+            self._handle_worklog_export()
             return
 
         if not self.path.startswith("/keychain/"):
@@ -434,6 +768,25 @@ class StudiumHandler(SimpleHTTPRequestHandler):
                 keychain_set(field, value)
             self._send_json(200, {"ok": True})
         except Exception as exc:
+            self._send_json(500, {"error": str(exc)})
+
+    def _handle_worklog_export(self):
+        """Validate and durably append one Worklog row, idempotently by session id."""
+        if not _configured_worklog_paths_valid():
+            self._send_json(500, {"error": "Worklog task/metrics paths are outside configured roots"})
+            return
+        raw = self._read_body_capped()
+        if raw is None:
+            return
+        try:
+            payload = json.loads(raw or b"{}")
+            added = append_worklog_record(WORKLOG_PATH, payload)
+            self._send_json(200, {"ok": True, "added": added, "id": payload.get("id")})
+        except json.JSONDecodeError:
+            self._send_json(400, {"error": "Invalid JSON"})
+        except ValueError as exc:
+            self._send_json(422, {"error": str(exc)})
+        except OSError as exc:
             self._send_json(500, {"error": str(exc)})
 
     # ── Model-list proxy ──────────────────────────────────────────────────────
@@ -481,6 +834,11 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             resp = conn.getresponse()
             body = resp.read()
             conn.close()
+            if not 200 <= resp.status < 300:
+                self._send_json(502, {
+                    "error": f"Provider model list returned HTTP {resp.status}"
+                })
+                return
             data = json.loads(body)
             if provider == "google":
                 ids = [m["name"].split("/")[-1] for m in data.get("models", []) if "name" in m]

@@ -12,7 +12,7 @@ are included **only** where generalizing the fix has a real upshot — most fixe
 should stay local to the Quant Drill.
 
 Screenshots referenced below live in
-`~/Desktop/Academics/Screenshots/` and are dated to this session.
+`~/Academics/Screenshots/` and are dated to this session.
 
 | # | Issue | Severity | Status |
 |---|-------|----------|--------|

@@ -6,7 +6,7 @@ surface is the **Quant Drill**, which is wired directly into the user's
 self-contained prep**: roadmap, daily loop, drills, speed/live-game tracking,
 analytics, theme capture, and references to external resources — all in one place.
 
-> Companion folder: `~/Desktop/Academics/Academic Work/Quant Prep` (the materials
+> Companion folder: `~/Academics/Academic Work/Quant Prep` (the materials
 > this app drills and writes back into). Keep the two in sync.
 
 ## Architecture (deliberately tiny)
@@ -14,9 +14,10 @@ analytics, theme capture, and references to external resources — all in one pl
 | File | What it is |
 |------|------------|
 | `studium.html` | The **entire app** — one ~430 KB file, all UI + logic + state. No bundler, no framework, no third-party JS deps (KaTeX/fonts are the only CDN links). |
-| `studium_server.py` | Local HTTP server (stdlib only), macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
-| `install_studium.sh` | Builds `Studium.app` (`--here` builds into this folder). |
-| `Build Studium App.command` / `Studium.command` | Double-click launchers. |
+| `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
+| `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the browser closes. |
+| `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
+| `Build Studium App.command` / `Studium.command` | Thin double-click entry points. |
 | `tests/` | JS unit tests + lint + Python server-security test. **Keep green.** |
 | `HANDOFF.md` | Quant Drill audit; follow-up tasks A–F done 2026-07-05 (G declined by design). Read it before non-trivial Quant Drill work. |
 | `TASK.md` | Product spec. The guided-session IA (intent-first, 3 surfaces + settings) it describes is **shipped** — status is "use, not build." Read before deciding whether a new feature belongs as a session intent or a hardening item. |
@@ -27,11 +28,23 @@ analytics, theme capture, and references to external resources — all in one pl
 python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # or double-click Studium.command / Build Studium App.command
 
-node tests/quant.test.js         # quant logic (was 77 passing)
-node tests/parseJSON.test.js
-node tests/cache.test.js
+node tests/quant.test.js         # quant logic — 112 assertions
+node tests/parseJSON.test.js     # pj() extraction/repair — 14
+node tests/cache.test.js         # section cache — 1
+node tests/math.test.js          # answer normalisation — 23
+node tests/sections.test.js      # heading discipline — 34
+node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
+node tests/models.test.js        # Anthropic request shape / sampling gate — 18
+node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 9
+node tests/backup.test.js        # complete validated restore — 15
+node tests/diagnostics.test.js   # provider/grader truth states — 11
+node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
+node tests/worklog.test.js       # durable Worklog/timer lifecycle — 23
+node tests/launch.test.js        # origin, lifecycle, package integrity — 18 (needs loopback bind)
 node tests/lint.js               # integrity gates — see below
-python3 tests/test_server_security.py   # SSRF / origin / body-cap
+python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
+python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
+./install_studium.sh --check     # verify an installed bundle without changing it
 ```
 
 **`tests/lint.js` is a hard gate.** It statically checks `studium.html` and fails
