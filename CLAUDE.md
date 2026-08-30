@@ -6,7 +6,7 @@ surface is the **Quant Drill**, which is wired directly into the user's
 self-contained prep**: roadmap, daily loop, drills, speed/live-game tracking,
 analytics, theme capture, and references to external resources — all in one place.
 
-> Companion folder: `~/Academics/Academic Work/Quant Prep` (the materials
+> Companion folder: `~/Academics/Professional Materials/Quant Prep` (the materials
 > this app drills and writes back into). Keep the two in sync.
 
 ## Architecture (deliberately tiny)
@@ -116,7 +116,12 @@ JSON/JSONL/CSV reader), `/quant/themes` (GET reads / POST appends `Quant_Themes.
 
 ### Paths it reads/writes (override via env)
 - `STUDIUM_QUANT_PROBLEM_BANK` → default `problems.json` under the Problem Bank dir.
-- `STUDIUM_QUANT_THEMES` → `…/Quant Prep/Roadmaps & Guides/Quant_Themes.tex`.
+- `STUDIUM_QUANT_THEMES` → `~/Academics/Professional Materials/Quant Prep/Roadmaps &
+  Guides/Quant_Themes.tex`. Quant Prep moved out of `Academic Work` on 2026-08-03; until
+  2026-08-30 the default still named the old path and worked only because of a compatibility
+  symlink. `resolve_quant_themes_path()` now prefers the real location, falls back to the
+  legacy path only if the canonical file is absent, and always honours the env override.
+  **The symlink is no longer load-bearing for Studium and a human may remove it.**
 - 26X tracker → `…/Projects/26X-Planning/26X_Tracker.xlsx`.
 
 If those paths or the roadmap weeks change in `Quant Prep`, update `PREP_SCHEDULE`,

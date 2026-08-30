@@ -60,12 +60,44 @@ QUANT_PROBLEM_BANK_EXTS = {".json", ".jsonl", ".csv"}
 # they hit while drilling. Like TRACKER_PATH, the path is server-owned and fixed
 # (env-overridable) — the browser never supplies it, so there's no writable-path
 # injection surface; the only user input is the theme name/note text (escaped).
-QUANT_THEMES_PATH = os.environ.get(
-    "STUDIUM_QUANT_THEMES",
-    os.path.expanduser(
-        "~/Academics/Academic Work/Quant Prep/Roadmaps & Guides/Quant_Themes.tex"
-    ),
-)
+#
+# Quant Prep moved from "Academic Work" to "Professional Materials" on 2026-08-03.
+# Until 2026-08-30 this default still named the old location and only worked because
+# a symlink was left behind at the old path; the real location is now the default and
+# the legacy path is a fallback for a machine where the move has not happened. The
+# fallback is chosen only when the canonical file is absent AND the legacy file is a
+# real, readable file — so removing the symlink cannot break a migrated machine.
+QUANT_THEMES_RELATIVE = "Roadmaps & Guides/Quant_Themes.tex"
+QUANT_THEMES_CANONICAL = "~/Academics/Professional Materials/Quant Prep/" + QUANT_THEMES_RELATIVE
+QUANT_THEMES_LEGACY = "~/Academics/Academic Work/Quant Prep/" + QUANT_THEMES_RELATIVE
+
+
+def resolve_quant_themes_path(env_value=None, canonical=None, legacy=None, exists=None):
+    """Resolve the theme-refresher path.
+
+    Precedence: an explicit STUDIUM_QUANT_THEMES override always wins, even when the
+    file does not exist yet (the caller owns that path). Otherwise the canonical
+    "Professional Materials" location wins; the pre-2026-08-03 "Academic Work"
+    location is used only when the canonical file is missing and the legacy one is
+    present. With neither present the canonical path is returned, so error messages
+    name the location the user should actually create.
+
+    `exists` is injectable so the precedence can be tested without touching the disk.
+    """
+    if exists is None:
+        exists = os.path.isfile
+    if env_value:
+        return os.path.expanduser(env_value)
+    canonical_path = os.path.expanduser(canonical or QUANT_THEMES_CANONICAL)
+    legacy_path = os.path.expanduser(legacy or QUANT_THEMES_LEGACY)
+    if exists(canonical_path):
+        return canonical_path
+    if exists(legacy_path):
+        return legacy_path
+    return canonical_path
+
+
+QUANT_THEMES_PATH = resolve_quant_themes_path(os.environ.get("STUDIUM_QUANT_THEMES"))
 
 WORK_LANES = {"human", "recruiting", "research", "math", "gate", "build", "errand"}
 TASKS_ROOT = Path(
