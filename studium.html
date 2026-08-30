@@ -4,9 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Studium</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
+<!-- Vendored locally: this app is offline-first by brief (TASK.md: "never exposed to
+     the internet"). Until 2026-08-30 these came from fonts.googleapis.com and jsdelivr,
+     so offline there was no math rendering and no PDF import. See vendor/VENDOR.md for
+     versions, licences and SHA-256s. Same rationale as the inlined FSRS scheduler below. -->
+<link rel="stylesheet" href="vendor/atkinson-hyperlegible/atkinson.css">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -231,9 +234,9 @@ input.inp{height:42px}
 </div>
 <div id="toast"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/contrib/auto-render.min.js"></script>
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script defer src="vendor/katex/katex.min.js"></script>
+<script defer src="vendor/katex/auto-render.min.js"></script>
 <script>
   // Spaced-repetition scheduler — self-contained, NO network dependency.
   // Previously this imported ts-fsrs from a CDN (esm.sh) at runtime. When that
@@ -9700,7 +9703,9 @@ function toggleKeyVis(id) { var el = document.getElementById(id); if (el) el.typ
 // INIT
 // ════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', async function() {
-  if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  // Vendored worker (C06-T3). A CDN workerSrc was the fifth network dependency and the
+  // one F27 missed: even with pdf.min.js local, PDF import would still fail offline here.
+  if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
   await loadState();
   render();
   if ((S.workLog || []).some(function(record) { return record.export_state !== 'exported'; })) retryPendingWork();

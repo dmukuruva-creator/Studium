@@ -73,6 +73,8 @@ function infoValue(text, key) {
   fs.mkdirSync(src, { recursive: true });
   fs.mkdirSync(installRoot, { recursive: true });
   for (const f of SOURCES) fs.copyFileSync(path.join(ROOT, f), path.join(src, f));
+  // vendor/ is a build input since C06-T3; install_studium.sh refuses without it.
+  fs.cpSync(path.join(ROOT, 'vendor'), path.join(src, 'vendor'), { recursive: true });
   fs.chmodSync(path.join(src, 'install_studium.sh'), 0o755);
   fs.chmodSync(path.join(src, 'studium_launcher.sh'), 0o755);
 

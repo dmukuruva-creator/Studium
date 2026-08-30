@@ -498,6 +498,18 @@ def keychain_delete(field: str):
 
 
 class StudiumHandler(SimpleHTTPRequestHandler):
+    # Static assets are served from the working directory (the source tree, or the
+    # bundle's Resources/). Since 2026-08-30 that includes vendor/, which holds the
+    # KaTeX and Atkinson Hyperlegible web fonts. mimetypes is not guaranteed to know
+    # woff2 on every machine, and a font served as application/octet-stream is exactly
+    # the kind of silent degradation C06-T3 exists to remove, so state it explicitly.
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".woff2": "font/woff2",
+        ".woff": "font/woff",
+        ".ttf": "font/ttf",
+    }
+
     def log_message(self, format, *args):
         return
 

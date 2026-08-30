@@ -13,11 +13,12 @@ analytics, theme capture, and references to external resources — all in one pl
 
 | File | What it is |
 |------|------------|
-| `studium.html` | The **entire app** — one ~430 KB file, all UI + logic + state. No bundler, no framework, no third-party JS deps (KaTeX/fonts are the only CDN links). |
+| `studium.html` | The **entire app** — one ~570 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js and Atkinson Hyperlegible are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
 | `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
 | `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the browser closes. |
 | `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
 | `Build Studium App.command` / `Studium.command` | Thin double-click entry points. |
+| `vendor/` | Vendored third-party assets (KaTeX, PDF.js, Atkinson Hyperlegible) + their licences, `SHA256SUMS` and `VENDOR.md`. Checked in on purpose; no package manager. |
 | `tests/` | JS unit tests + lint + Python server-security test. **Keep green.** |
 | `HANDOFF.md` | Quant Drill audit; follow-up tasks A–F done 2026-07-05 (G declined by design). Read it before non-trivial Quant Drill work. |
 | `TASK.md` | Product spec. The guided-session IA (intent-first, 3 surfaces + settings) it describes is **shipped** — status is "use, not build." Read before deciding whether a new feature belongs as a session intent or a hardening item. |
@@ -28,9 +29,11 @@ analytics, theme capture, and references to external resources — all in one pl
 python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # or double-click Studium.command / Build Studium App.command
 
-# Counts below were re-derived from each suite's own output on 2026-08-29. Never
-# copy a total from a document; recount. 13 suites report a count and those sum to
-# 354; cache.test.js is green but reports no total, so it is not in the sum.
+# Counts below were re-derived from each suite's own output on 2026-08-30. Never
+# copy a total from a document; recount. 15 suites report a count and those sum to
+# 430; cache.test.js is green but reports no total, so it is not in the sum.
+# (2026-08-29 baseline was 354 across 13 suites; cycle 06 added bundle-freshness 31
+#  and offline 45. 354 + 31 + 45 = 430. No assertion was removed.)
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
@@ -45,6 +48,8 @@ node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
 node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
 node tests/worklog-analytics.test.js  # W-C2 rollups, Quant join, timestamp zone — 17
 node tests/launch.test.js        # origin, lifecycle, package integrity — 18 (needs loopback bind)
+node tests/bundle-freshness.test.js  # stale-bundle refusal + surface identity — 31 (needs loopback bind)
+node tests/offline.test.js       # no CDN loads; vendored assets served + functional — 45
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
@@ -69,8 +74,13 @@ every element you query a matching `id`, and define every handler you reference.
 - **Pure logic stays a top-level function** so it's unit-testable. Tests pull
   functions out of the HTML via a `grab()` helper; mirror that for new pure helpers
   (`_quant*`, `_prep*`, `_speed*` naming).
-- **No third-party runtime deps. Python is stdlib-only.** This is what keeps the app
-  "double-click local, no install." Don't add a build step or a package.
+- **No third-party runtime deps fetched at runtime. Python is stdlib-only.** This is
+  what keeps the app "double-click local, no install." Don't add a build step or a
+  package manager. Third-party *assets* are **vendored, not fetched**: `vendor/` holds
+  KaTeX (MIT), PDF.js (Apache-2.0) and Atkinson Hyperlegible (OFL-1.1), checked in and
+  referenced by relative path, with versions, licences and SHA-256s in `vendor/VENDOR.md`.
+  Same rationale as the inlined FSRS scheduler. `node tests/offline.test.js` fails if a
+  CDN hostname reappears in a loading position.
 - **Local-only is enforced, not promised:** server binds loopback; `_check_origin`
   rejects cross-origin (403); the proxy's `validate_target_url` blocks
   private/link-local/cloud-metadata targets; the bank reader is **path-sandboxed**

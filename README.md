@@ -10,6 +10,13 @@ canonical System metrics JSONL file. Studium reads task identity but never edits
 
 Studium must be served over HTTP (not opened as `file://`) so PDF.js and API calls work correctly.
 
+**It needs no internet connection.** KaTeX, PDF.js and the Atkinson Hyperlegible font are
+vendored under `vendor/` and loaded by relative path, so math rendering and PDF import work
+offline, behind a captive portal, and during a CDN outage. Before 2026-08-30 all three came
+from external CDNs and failed silently without a network. See `vendor/VENDOR.md` for versions,
+licences and checksums. The only outbound traffic is HTTPS to the AI provider you configure,
+and only when you use an AI feature.
+
 **Option A — double-click**
 
 1. Double-click `Studium.command` in this folder.
@@ -148,6 +155,7 @@ are never reported as exported before the JSONL append is flushed.
 | `Build Studium App.command` | Double-click → self-contained `Studium.app` in this folder |
 | `Studium.command` | Quick launcher from this folder |
 | `HANDOFF.md` | Current cycle state, active risks, and handoff facts |
-| `tests/` | JS logic, Worklog, persistence, backup, diagnostics, and launcher/package tests; lint; Python security/export tests |
+| `vendor/` | Vendored KaTeX (MIT), PDF.js (Apache-2.0), Atkinson Hyperlegible (OFL-1.1) + licences and `VENDOR.md` |
+| `tests/` | JS logic, Worklog, persistence, backup, diagnostics, launcher/package, bundle-freshness and offline tests; lint; Python security/export/path tests |
 | `TASK.md` | Current product direction (guided-session redesign) |
 | `docs/archive/` | Superseded design notes (kept for history) |

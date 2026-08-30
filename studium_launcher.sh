@@ -47,6 +47,11 @@ fi
 # can be compared and loses the comparison is refused.
 
 sha256_of() { shasum -a 256 "$1" 2>/dev/null | awk '{print $1}'; }
+# Directory fingerprint, stable wherever the tree lives (mirrors install_studium.sh).
+sha256_tree_of() {
+  ( cd "$1" 2>/dev/null && find . -type f ! -name '.DS_Store' -print0 \
+      | sort -z | xargs -0 shasum -a 256 ) 2>/dev/null | shasum -a 256 | awk '{print $1}'
+}
 info_value() {
   awk -F= -v key="$2" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$1" 2>/dev/null
 }
@@ -118,6 +123,18 @@ if [ -n "$BUNDLE_ROOT" ]; then
       fi
     done
 
+    want_vendor="$(info_value "$INFO_FILE" vendor_sha256)" || want_vendor=""
+    got_vendor="$(sha256_tree_of "$RESOURCES/vendor")" || got_vendor=""
+    if [ ! -d "$RESOURCES/vendor" ] || [ -z "$want_vendor" ] || [ "$want_vendor" != "$got_vendor" ]; then
+      refuse_bundle \
+        "This Studium.app's vendored offline assets are missing or modified." \
+        "Bundle:  $BUNDLE_ROOT" \
+        "Tree:    Contents/Resources/vendor  (KaTeX, PDF.js, Atkinson Hyperlegible)" \
+        "Recorded: ${want_vendor:-<missing>}" \
+        "Actual:   ${got_vendor:-<absent>}" \
+        "Without these the app loses math rendering and PDF import when offline."
+    fi
+
     # Staleness: compare against the source tree this bundle was built from, when it
     # is still reachable. A missing source tree is not staleness -- see the note above.
     STALE_LIST=""
@@ -133,6 +150,12 @@ if [ -n "$BUNDLE_ROOT" ]; then
           STALE_LIST="$STALE_LIST $f"
         fi
       done
+      if [ -d "$SRC_DIR/vendor" ]; then
+        src_vendor="$(sha256_tree_of "$SRC_DIR/vendor")" || src_vendor=""
+        if [ -n "$src_vendor" ] && [ "$want_vendor" != "$src_vendor" ]; then
+          STALE_LIST="$STALE_LIST vendor/"
+        fi
+      fi
       if [ -n "$STALE_LIST" ]; then
         refuse_bundle \
           "This Studium.app is STALE — the source has changed since it was built on ${BUILT_AT:-an unknown date}." \

@@ -41,6 +41,7 @@ APP_PATH="$INSTALL_DIR/$APP_NAME.app"
 HTML_SOURCE="$SCRIPT_DIR/studium.html"
 SERVER_SOURCE="$SCRIPT_DIR/studium_server.py"
 LAUNCHER_SOURCE="$SCRIPT_DIR/studium_launcher.sh"
+VENDOR_SOURCE="$SCRIPT_DIR/vendor"
 
 for required in "$HTML_SOURCE" "$SERVER_SOURCE" "$LAUNCHER_SOURCE"; do
   if [ ! -f "$required" ]; then
@@ -48,8 +49,19 @@ for required in "$HTML_SOURCE" "$SERVER_SOURCE" "$LAUNCHER_SOURCE"; do
     exit 1
   fi
 done
+if [ ! -d "$VENDOR_SOURCE" ]; then
+  printf 'ERROR: required source missing: %s (vendored KaTeX/PDF.js/fonts)\n' "$VENDOR_SOURCE" >&2
+  exit 1
+fi
 
 sha256_file() { shasum -a 256 "$1" | awk '{print $1}'; }
+# Fingerprint a whole directory: hash each file with its path relative to the tree
+# root, so the result is stable wherever the tree lives. Used for vendor/, which
+# holds the locally vendored KaTeX / PDF.js / Atkinson assets (C06-T3).
+sha256_tree() {
+  ( cd "$1" 2>/dev/null && find . -type f ! -name '.DS_Store' -print0 \
+      | sort -z | xargs -0 shasum -a 256 ) | shasum -a 256 | awk '{print $1}'
+}
 metadata_value() { awk -F= -v key="$2" '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$1"; }
 
 check_bundle() {
@@ -76,6 +88,9 @@ check_bundle() {
     "$resources/studium_launcher.sh" "$info"; do
     if [ ! -f "$required" ]; then printf 'DRIFT: missing %s\n' "$required" >&2; failed=1; fi
   done
+  if [ ! -d "$resources/vendor" ]; then
+    printf 'DRIFT: missing %s (vendored offline assets)\n' "$resources/vendor" >&2; failed=1
+  fi
   [ "$failed" -eq 0 ] || return 1
 
   local expected_html expected_server expected_launcher
@@ -91,6 +106,10 @@ check_bundle() {
   [ "$(sha256_file "$resources/index.html")" = "$expected_html" ] || { printf 'DRIFT: bundled HTML differs\n' >&2; failed=1; }
   [ "$(sha256_file "$resources/studium_server.py")" = "$expected_server" ] || { printf 'DRIFT: bundled server differs\n' >&2; failed=1; }
   [ "$(sha256_file "$resources/studium_launcher.sh")" = "$expected_launcher" ] || { printf 'DRIFT: bundled launcher differs\n' >&2; failed=1; }
+  local expected_vendor
+  expected_vendor="$(sha256_tree "$VENDOR_SOURCE")"
+  [ "$(metadata_value "$info" vendor_sha256)" = "$expected_vendor" ] || { printf 'DRIFT: vendored asset tree hash differs\n' >&2; failed=1; }
+  [ "$(sha256_tree "$resources/vendor")" = "$expected_vendor" ] || { printf 'DRIFT: bundled vendor tree differs\n' >&2; failed=1; }
   bash -n "$bundle/Contents/MacOS/studium" "$resources/studium_launcher.sh" || failed=1
   plutil -lint "$bundle/Contents/Info.plist" >/dev/null || failed=1
   [ "$failed" -eq 0 ] || return 1
@@ -127,6 +146,11 @@ mkdir -p "$STAGED_APP/Contents/MacOS" "$STAGED_RESOURCES"
 cp "$HTML_SOURCE" "$STAGED_RESOURCES/index.html"
 cp "$SERVER_SOURCE" "$STAGED_RESOURCES/studium_server.py"
 cp "$LAUNCHER_SOURCE" "$STAGED_RESOURCES/studium_launcher.sh"
+# The vendored offline assets travel with the bundle; without them a packaged app
+# would silently lose math rendering and PDF import, which is the defect C06-T3 closed.
+mkdir -p "$STAGED_RESOURCES/vendor"
+cp -R "$VENDOR_SOURCE/." "$STAGED_RESOURCES/vendor/"
+find "$STAGED_RESOURCES/vendor" -name '.DS_Store' -delete 2>/dev/null || true
 
 BUILD_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 BUILD_NUMBER="$(date -u +'%Y%m%d%H%M%S')"
@@ -137,6 +161,7 @@ source_dir=$SCRIPT_DIR
 html_sha256=$(sha256_file "$HTML_SOURCE")
 server_sha256=$(sha256_file "$SERVER_SOURCE")
 launcher_sha256=$(sha256_file "$LAUNCHER_SOURCE")
+vendor_sha256=$(sha256_tree "$VENDOR_SOURCE")
 INFO
 
 cat > "$STAGED_APP/Contents/Info.plist" << PLIST
