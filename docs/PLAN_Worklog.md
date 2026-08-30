@@ -129,3 +129,39 @@ planning; Studium owns measurement. And measurement flows one way: Studium's log
 drill, worklog) are **instruments feeding the canonical System store**
 (`System/metrics/week-NN.md`, which superseded `26X_Tracker.xlsx` on 2026-07-12) — Studium
 never becomes a second source of truth for hours, goals, or history.
+
+---
+
+## 8. Corrections from cycle 05 (2026-08-29) — read these before §4 and §6
+
+Three statements above were falsified by building the thing they describe. They are corrected
+here rather than edited away, so the reasoning stays visible.
+
+**§6's premise is wrong: the gap is not "unlogged drift."** ActivityWatch measures AFK-filtered
+**computer** time. Paper proofs, whiteboard work, tutoring, CTC shifts and HAM radio are real
+logged work that no computer observes, so logged hours routinely and correctly exceed active
+hours. The original `logged / active × 100` produced `coverage 1000.0%; gap −9.00 h` on a
+10-h-logged / 1-h-active week and wrote it into `week-NN.md` verbatim (F22). A percentage above
+100 is not a coverage figure and a negative gap is not a gap. The reconciliation is now
+**one-sided**: both totals are reported, plus *"at least N logged hours had no computer
+activity"* and *"at least N computer-active hours had no logged session"*, each stated as a
+**lower bound** because the two measurements overlap only partially. A persistently large
+unobserved figure means the work was offline, which is the normal case in the math, research
+and human lanes — it does **not** mean "the log is fiction."
+
+**Timestamps are UTC on disk and local only in the reading.** `studium.html` writes `ts_start`
+and `ts_end` with `Date.toISOString()`, which is always UTC with a `Z` suffix. Any day, week or
+hour attribution must therefore convert before it bins (F18). `worklog_week.py` resolves the
+zone through `worklog_zone()` — default `America/New_York`, overridable by `STUDIUM_WORKLOG_TZ`
+or `--timezone` — and names it in the rendered section; the in-app view uses the browser's own
+local hour. Both fail closed on a naive timestamp. The zone in force is printed in every weekly
+artifact, so a reader never has to guess which one produced a number.
+
+**Rates are undefined, not zero, over zero recorded hours.** `actual_min` is validly `0`, so a
+completed session can carry output over no recorded time (F21). Such a row reports its counted
+output and says the rate is undefined; it never renders a fabricated `0.00/hour`, and it no
+longer aborts the weekly write.
+
+**Still outstanding, and not a code task.** §7's Definition of Done requires *one representative
+week*. `System/metrics/worklog.jsonl` does not exist (F23); no session has ever been recorded
+through this path. Every number above is proven on fixtures only. Fixtures are not a week.

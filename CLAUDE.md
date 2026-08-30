@@ -28,24 +28,35 @@ analytics, theme capture, and references to external resources — all in one pl
 python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # or double-click Studium.command / Build Studium App.command
 
+# Counts below were re-derived from each suite's own output on 2026-08-29. Never
+# copy a total from a document; recount. 13 suites report a count and those sum to
+# 354; cache.test.js is green but reports no total, so it is not in the sum.
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
-node tests/cache.test.js         # section cache — 1
+node tests/cache.test.js         # section cache — green, reports no count
 node tests/math.test.js          # answer normalisation — 23
 node tests/sections.test.js      # heading discipline — 34
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
 node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 9
-node tests/backup.test.js        # complete validated restore — 15
+node tests/backup.test.js        # complete validated restore — 16
 node tests/diagnostics.test.js   # provider/grader truth states — 11
 node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
-node tests/worklog.test.js       # durable Worklog/timer lifecycle — 23
+node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
+node tests/worklog-analytics.test.js  # W-C2 rollups, Quant join, timestamp zone — 17
 node tests/launch.test.js        # origin, lifecycle, package integrity — 18 (needs loopback bind)
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
+python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomic section
+ruff check .                     # Python lint
 ./install_studium.sh --check     # verify an installed bundle without changing it
 ```
+
+**Run the Python suites with `python3 <file>`, never with pytest.** They are
+assertion scripts with no `test_*` functions, so `python3 -m pytest tests/ -q`
+reports `no tests collected` — a green line that verified nothing. Measured
+2026-08-29; recorded as F29.
 
 **`tests/lint.js` is a hard gate.** It statically checks `studium.html` and fails
 if: an inline `onclick=` handler names a function that isn't defined; a
