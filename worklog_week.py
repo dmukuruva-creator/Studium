@@ -88,7 +88,8 @@ def load_worklog_jsonl(path: Path) -> list[dict]:
 
 
 def aggregate_worklog(
-    rows: list[dict], start_date: str, end_date: str, tz_name: str | None = None
+    rows: list[dict], start_date: str, end_date: str, tz_name: str | None = None,
+    prevalidated: bool = False,
 ) -> dict:
     """Compute native-unit metrics for [start_date, end_date) in the reporting zone."""
     start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
@@ -97,7 +98,11 @@ def aggregate_worklog(
     zone = worklog_zone(tz_name)
     completed, abandoned, local_starts = [], [], {}
     for raw in rows:
-        record = validate_worklog_record(raw)
+        # F28: load_worklog_jsonl already validated every row it returns, so the
+        # canonical path validates once rather than twice on the 50 MiB bound. A
+        # caller passing raw dicts still gets validation, which is the contract the
+        # fixtures rely on.
+        record = raw if prevalidated else validate_worklog_record(raw)
         local_start = local_datetime(record["ts_start"], zone)
         if not start <= local_start.date() < end:
             continue
@@ -135,12 +140,18 @@ def aggregate_worklog(
 
     total_minutes = sum(record["actual_min"] for record in completed)
     total_hours = _round2(total_minutes / 60)
-    rates = {field: (_round2(output[field] / total_hours) if total_hours else None) for field in OUTPUT_FIELDS}
+    # F28: divide by exact hours, never by the already-rounded display figure --
+    # rounding a rounded quantity moves the rate by up to 0.005 h of denominator.
+    rates = {
+        field: (_round2(output[field] / (total_minutes / 60)) if total_minutes else None)
+        for field in OUTPUT_FIELDS
+    }
     for row in lanes.values():
-        row["minutes"] = _round2(row["minutes"])
-        row["hours"] = _round2(row["minutes"] / 60)
+        exact_minutes = row["minutes"]
+        row["minutes"] = _round2(exact_minutes)
+        row["hours"] = _round2(exact_minutes / 60)
         row["rates"] = {
-            field: (_round2(row["output"][field] / row["hours"]) if row["hours"] else None)
+            field: (_round2(row["output"][field] / (exact_minutes / 60)) if exact_minutes else None)
             for field in OUTPUT_FIELDS
         }
     return {
@@ -336,7 +347,7 @@ def write_weekly_metrics(
     start = date.fromisoformat(week_start)
     end = start + timedelta(days=7)
     rows = load_worklog_jsonl(Path(worklog_path))
-    rollup = aggregate_worklog(rows, start.isoformat(), end.isoformat(), tz_name)
+    rollup = aggregate_worklog(rows, start.isoformat(), end.isoformat(), tz_name, prevalidated=True)
     reconciliation = activitywatch_reconciliation(rollup["total_minutes"], activity_seconds)
     section = render_worklog_section(rollup, reconciliation)
     target = Path(week_path)

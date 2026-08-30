@@ -81,6 +81,17 @@ ok('focus-by-hour bins a Z timestamp and an offset timestamp by their local hour
 ok('every metric exposes contributing stable ids and formula text',
   rollup.contributing_ids.includes('wl_math_1') && /actual_min/.test(rollup.formulas.hours_by_lane));
 
+// F28. 50 min is 0.8333 h, displayed as 0.83; 10 problems over it is 12.05/hour
+// rounded-of-rounded and 12.00/hour exact. Matches tests/test_worklog_week.py.
+const roundingRollup = context._worklogRollup([
+  { ...base, id: 'wl_round', ts_start: '2026-08-24T12:00:00.000Z', ts_end: '2026-08-24T12:50:00.000Z', actual_min: 50, lane: 'math', est_min: 50,
+    output: { ...base.output, problems: 10 } },
+], { exportedOnly: true });
+ok('rates divide by exact hours, not by the rounded display figure',
+  roundingRollup.lanes.math.hours === 0.83
+  && roundingRollup.rates.problems === 12
+  && roundingRollup.lanes.math.rates.problems === 12);
+
 console.log('\nTimestamp attribution (F18)');
 const sameInstant = context._worklogRollup([
   { ...base, id: 'wl_zulu', ts_start: '2026-08-26T13:00:00.000Z', ts_end: '2026-08-26T14:00:00.000Z', actual_min: 60, lane: 'math', est_min: 60 },

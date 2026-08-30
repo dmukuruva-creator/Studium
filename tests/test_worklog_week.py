@@ -109,6 +109,17 @@ zero_section = render_worklog_section(zero_rollup, activitywatch_reconciliation(
 assert "rate undefined" in zero_section and "3 problems" in zero_section
 assert "0.00 problems/hour" not in zero_section
 
+# F28. Rates divided by the already-rounded hours figure. 50 min is 0.8333 h,
+# displayed as 0.83; 10 problems over it is 12.05/hour rounded-of-rounded and
+# 12.00/hour exact. Divide by the exact denominator.
+ROUNDING = [{**BASE, "id": "wl_round", "ts_start": "2026-08-24T12:00:00.000Z",
+             "ts_end": "2026-08-24T12:50:00.000Z", "actual_min": 50, "lane": "math",
+             "est_min": 50, "output": {**BASE["output"], "problems": 10}}]
+rounding = aggregate_worklog(ROUNDING, "2026-08-24", "2026-08-31")
+assert rounding["lanes"]["math"]["hours"] == 0.83
+assert rounding["rates"]["problems"] == 12.0, rounding["rates"]["problems"]
+assert rounding["lanes"]["math"]["rates"]["problems"] == 12.0
+
 section = render_worklog_section(rollup, activitywatch_reconciliation(180, 14400))
 assert "<!-- STUDIUM-WORKLOG:START -->" in section
 assert "wl_math" in section and "problems/hour" in section

@@ -7032,13 +7032,18 @@ function _worklogRollup(records, options) {
       bin.total += focus; bin.count++; bin.ids.push(record.id); bin.mean = rounded(bin.total / bin.count);
     }
   });
+  // F28. Rates must divide by the exact hours, never by the rounded display figure:
+  // 50 min displays as 0.83 h, and 10 problems over it is 12.05/hour rounded-of-rounded
+  // against 12.00/hour exact. Kept identical to worklog_week.py so the in-app view and
+  // the weekly file cannot disagree on the same rows.
   Object.keys(lanes).forEach(function(lane) {
-    var row = lanes[lane]; row.hours = rounded(row.minutes / 60);
-    fields.forEach(function(field) { row.rates[field] = row.hours ? rounded(row.output[field] / row.hours) : null; });
+    var row = lanes[lane], exactHours = row.minutes / 60;
+    row.hours = rounded(exactHours);
+    fields.forEach(function(field) { row.rates[field] = exactHours ? rounded(row.output[field] / exactHours) : null; });
   });
   var totalMinutes = completed.reduce(function(sum, record) { return sum + Math.max(0, Number(record.actual_min) || 0); }, 0);
-  var totalHours = rounded(totalMinutes / 60), rates = {};
-  fields.forEach(function(field) { rates[field] = totalHours ? rounded(output[field] / totalHours) : null; });
+  var totalHours = rounded(totalMinutes / 60), exactTotalHours = totalMinutes / 60, rates = {};
+  fields.forEach(function(field) { rates[field] = exactTotalHours ? rounded(output[field] / exactTotalHours) : null; });
   return {
     completed: completed.length, abandoned: abandoned.length, excluded_pending: pending.length,
     total_minutes: totalMinutes, total_hours: totalHours, lanes: lanes, output: output, rates: rates,
