@@ -94,6 +94,20 @@ try:
 except ValueError:
     pass
 
+# F21. validate_worklog_record bounds actual_min at a minimum of 0
+# (studium_server.py:263), so a completed zero-minute session carrying output is a
+# legal record. The render guard used to test output[field] rather than
+# rates[field] is not None, and the resulting TypeError aborted the whole weekly
+# write -- the failure mode was no weekly artifact at all.
+ZERO_MINUTE = [{**BASE, "id": "wl_zero", "ts_start": "2026-08-24T12:00:00.000Z",
+                "ts_end": "2026-08-24T12:00:00.000Z", "actual_min": 0, "lane": "math",
+                "est_min": 30, "output": {**BASE["output"], "problems": 3}}]
+zero_rollup = aggregate_worklog(ZERO_MINUTE, "2026-08-24", "2026-08-31")
+assert zero_rollup["completed"] == 1 and zero_rollup["rates"]["problems"] is None
+zero_section = render_worklog_section(zero_rollup, activitywatch_reconciliation(0, None))
+assert "rate undefined" in zero_section and "3 problems" in zero_section
+assert "0.00 problems/hour" not in zero_section
+
 section = render_worklog_section(rollup, activitywatch_reconciliation(180, 14400))
 assert "<!-- STUDIUM-WORKLOG:START -->" in section
 assert "wl_math" in section and "problems/hour" in section
@@ -117,6 +131,16 @@ with tempfile.TemporaryDirectory() as directory:
     write_weekly_metrics(worklog, week, "2026-08-24", activity_seconds=None)
     written = week.read_text(encoding="utf-8")
     assert "ActivityWatch unavailable" in written and "Unrelated human notes." in written
+
+    worklog.write_text("".join(json.dumps(row) + "\n" for row in ZERO_MINUTE), encoding="utf-8")
+    week.write_text(original, encoding="utf-8")
+    write_weekly_metrics(worklog, week, "2026-08-24", activity_seconds=None)
+    assert "rate undefined" in week.read_text(encoding="utf-8")
+
+    worklog.write_text("".join(json.dumps(row) + "\n" for row in ROWS), encoding="utf-8")
+    week.write_text(original, encoding="utf-8")
+    write_weekly_metrics(worklog, week, "2026-08-24", activity_seconds=None)
+    written = week.read_text(encoding="utf-8")
 
     prior = written
     worklog.write_text(json.dumps(ROWS[0]) + "\nnot-json\n", encoding="utf-8")

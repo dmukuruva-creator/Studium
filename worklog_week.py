@@ -193,7 +193,18 @@ def render_worklog_section(rollup: dict, reconciliation: dict) -> str:
         if lane not in rollup["lanes"]:
             continue
         row = rollup["lanes"][lane]
-        rate_parts = [f"{row['rates'][field]:.2f} {field.replace('_', ' ')}/hour" for field in OUTPUT_FIELDS if row["output"][field]]
+        rate_parts = [
+            f"{row['rates'][field]:.2f} {field.replace('_', ' ')}/hour"
+            for field in OUTPUT_FIELDS
+            if row["output"][field] and row["rates"][field] is not None
+        ]
+        if not rate_parts and any(row["output"][field] for field in OUTPUT_FIELDS):
+            # F21: real output over zero recorded minutes -- report it, do not divide by it.
+            counted = " · ".join(
+                f"{row['output'][field]} {field.replace('_', ' ')}"
+                for field in OUTPUT_FIELDS if row["output"][field]
+            )
+            rate_parts = [f"{counted} in 0.00 recorded hours (rate undefined)"]
         lane_lines.append(f"| {lane} | {row['hours']:.2f} | {' · '.join(rate_parts) or 'no counted output'} |")
     if len(lane_lines) == 2:
         lane_lines.append("| — | 0.00 | not measured |")
@@ -215,8 +226,12 @@ def render_worklog_section(rollup: dict, reconciliation: dict) -> str:
     )
     native_rates = " · ".join(
         f"{rollup['rates'][field]:.2f} {field.replace('_', ' ')}/hour"
-        for field in OUTPUT_FIELDS if rollup["output"][field]
-    ) or "not measured"
+        for field in OUTPUT_FIELDS
+        if rollup["output"][field] and rollup["rates"][field] is not None
+    ) or (
+        "output recorded over 0.00 hours; rate undefined"
+        if any(rollup["output"][field] for field in OUTPUT_FIELDS) else "not measured"
+    )
     if reconciliation["status"] == "measured":
         coverage = "not measured" if reconciliation["coverage_pct"] is None else f"{reconciliation['coverage_pct']:.1f}%"
         aw_text = (
