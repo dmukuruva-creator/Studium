@@ -7,8 +7,8 @@ This revision does not imply approval of a future implementation cycle.
 ## Mission
 
 A local, single-user study instrument for understanding, retrieval and application
-across subjects. Start from the learner's notes and permitted sources; support
-precise definitions, proof reconstruction, arguments, models and problem solving.
+across subjects. The mission is to aid in solidifying comprehension of concepts derived from various subjects of interest to the user. Start from the learner's notes and permitted sources; support
+precise definitions, proof reconstruction, arguments, models and problem solving. 
 Quant preparation is one supported use case, not the organizing identity.
 
 ## Outcomes

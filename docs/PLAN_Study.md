@@ -138,3 +138,42 @@ Separate math mode, automated theorem proving, universal mastery score, new term
 planner, automatic course-content generation and quant-specific expansion.
 Revisit only when the pilot produces a reason. Existing runtime behavior remains
 unchanged by this plan; the old summer roadmap is historical data, not 26F dispatch.
+
+## Pressure test — a "temperature" or "difficulty" setting (2026-09-26)
+
+Request: let David set a temperature or difficulty level so questions and recall checks probe
+deeper — for example, explaining a proof in depth. Verdict first: **the goal is valid, the
+proposed controls are not.** Probe *which kind of understanding* is tested, not how hard.
+
+- 🔴 **"Temperature" is the wrong lever.** It changes sampling randomness, not depth, and the
+  default models refuse it: Claude Sonnet 5 / Opus 5.5 / Fable 5.1 accept no sampling parameters
+  (`studium.html` `modelAcceptsSampling`), and GPT-6 allows temperature only at
+  `reasoning_effort: none` ([OpenAI migration guide](https://developers.openai.com/api/docs/guides/latest-model)).
+- 🟠 **A difficulty knob collides with what already ships.** Quiz and exam generation already
+  request a fixed Bloom mix (~40% recall / 35% apply / 25% analyze) and tag each question
+  (`studium.html` quiz and exam `bloomInstr`); the "Rigorous Examiner" persona raises grading
+  strictness; a struggled question triggers a targeted follow-up. A slider would relabel these.
+- 🟠 **Prompted difficulty is not calibrated difficulty.** Single-prompt generation "often fails
+  to consistently satisfy specified feature constraints, resulting in items that deviate from the
+  target difficulty level" ([arXiv 2605.19316](https://arxiv.org/abs/2605.19316)); LLMs can hit
+  requested Bloom levels "when prompted with adequate information", but with "significant
+  variance" across models, and "automated evaluation is not on par with human evaluation"
+  ([Scaria et al., arXiv 2408.04394](https://arxiv.org/abs/2408.04394)). A "hard" label would be
+  a request, not a measurement — it must never be reported as a difficulty score.
+- ✅ **What is valid: dimension-targeted probing.** For proofs there is a published assessment
+  model with three local and four holistic dimensions — meaning of terms and statements, logical
+  status, justification of claims, higher-level ideas, modular structure, transfer of the general
+  method, illustration with examples ([Mejía-Ramos et al., 2012, *Educ. Stud. Math.* 79, 3–18](https://eric.ed.gov/?id=EJ948400)).
+  Outside mathematics, "why" and self-explanation prompts rate moderate utility and practice
+  testing high ([Dunlosky et al., 2013](https://pubmed.ncbi.nlm.nih.gov/26173288/)) — the same
+  move for a sociology argument or a quantum-control derivation.
+- 🟡 **It converges with this plan.** The candidate task types above (definition, reasoning/proof,
+  example/counterexample, application) are a coarse version of those dimensions.
+
+**Smallest useful form (candidate cycle 09, not cycle 08):** one optional **Focus** choice on
+Practice recall and Explain from memory — *Mixed* (default, today's behaviour) · *Meaning &
+statements* · *Justify a step* · *Structure & key idea* · *Apply or counterexample* — each
+changing the generation instruction and the grading rubric, with the chosen focus stored on the
+attempt so results are reported per dimension, never as one difficulty score. AI-allowed courses
+only. **Do not build:** a temperature control, a numeric difficulty slider, or model-judged
+"mastery of proofs". Build only if the Phase 0 pilot shows the Mixed questions stay too shallow.
