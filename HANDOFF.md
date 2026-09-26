@@ -11,9 +11,11 @@ FSRS, source-scoped practice and Worklog implementation exist. No runtime code w
 changed in this cleanup. No learning improvement or real-world Worklog completion
 has been measured here.
 
-**Cycle 07 (usage logging, Progress redesign, mode labels, current models) is at Gate 2** —
-`.cycle/cycles/cycle-07/REPORT.md`; five tasks done, C07-T5 partial, uncommitted. `GOALS.md` in the
-tree is agent-written and needs David's ruling before the gate closes.
+**Cycle 08 closed 2026-09-26** (import identity, courses with per-course AI permission,
+self-authored cards, note reader) — `.cycle/cycles/cycle-08/REPORT.md`. Cycle 07 closed the same
+day. Both live on branches `cycle-07` → `cycle-08`, not yet merged into `main`. GOALS.md
+ratified by David's edit. **First launch after updating:** documents start in no course (manual
+only) — create courses in Library and allow AI only where the course policy permits.
 
 Cycles 01–05 are recorded approved. Cycle 06 remains at Gate 2 in
 `.cycle/STATE.md`; this cleanup neither opens a new build cycle nor records approval.

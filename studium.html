@@ -476,7 +476,7 @@ const S = {
   tab: 'study', cmapSel: null, sectionScope: 'all',
   subjects: [], subjectDocKey: '', subjectsVersion: 0,
   mapSize: { w: 680, h: 460 },
-  activityLog: [], activityPaused: false, activityError: '', activityImportNote: '',
+  activityLog: [], activityPaused: false, activityError: '', activityImportNote: '', newCardOpen: false, readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
@@ -1396,8 +1396,119 @@ function isLeechCard(card) {
 }
 
 function activeSubjects() {
-  var docKey = S.docs.map(function(d) { return d.name; }).slice().sort().join('|');
-  return docKey === S.subjectDocKey ? S.subjects : [];
+  // Courses persist across imports (C08-T3): a new lecture must not hide every course.
+  var names = {};
+  S.docs.forEach(function(d) { names[d.name] = true; });
+  return (S.subjects || []).map(function(subj) {
+    return Object.assign({}, subj, { docNames: (subj.docNames || []).filter(function(n) { return names[n]; }) });
+  });
+}
+
+// ── Courses and per-course AI permission (C08-T3) ──
+// A course is "manual only" unless David explicitly allows AI for it. Documents in no course
+// are manual only too. Manual-only text never reaches a provider: entry points check
+// _aiAllowedForScope, and _aiGuardRequest refuses any /proxy request that carries it anyway.
+function _docCourse(docName) {
+  return (S.subjects || []).find(function(subj) { return (subj.docNames || []).indexOf(docName) >= 0; }) || null;
+}
+function _docAiAllowed(docName) { var c = _docCourse(docName); return !!(c && c.ai === 'allowed'); }
+function _aiAllowedForDocs(docNames) { return docNames.length > 0 && docNames.every(_docAiAllowed); }
+function _aiAllowedForScope(scope) { return _aiAllowedForDocs(_scopeInfo(scope).docNames); }
+function _aiDenied(docNames) {
+  if (_aiAllowedForDocs(docNames.filter(Boolean))) return false;
+  toast('AI is off for this material: its course is manual only (or it has no course). Change it in Library › Courses only if the course policy permits AI.');
+  return true;
+}
+function _aiNorm(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
+var AI_SHINGLE = 7, _aiBlockCache = { key: '', set: null, short: [] };
+function _aiTokens(text) {
+  // Tokens ignore markup and punctuation, so bold labels, list markers or re-wrapping cannot
+  // disguise a copied line. Backslash commands and digits survive, so maths still matches.
+  return String(text || '').toLowerCase().split(/\s+/).map(function(t) { return t.replace(/[^\p{L}\p{N}\\]/gu, ''); }).filter(Boolean);
+}
+function _aiShingles(tokens) {
+  var out = [];
+  for (var i = 0; i + AI_SHINGLE <= tokens.length; i++) out.push(tokens.slice(i, i + AI_SHINGLE).join(' '));
+  return out;
+}
+function _cardAiAllowed(card) {
+  var course = card.courseId ? (S.subjects || []).find(function(x) { return x.id === card.courseId; }) : (card.sourceDoc ? _docCourse(card.sourceDoc) : null);
+  return !!(course && course.ai === 'allowed');
+}
+function _aiBlocked() {
+  var key = (S.docsVersion || 0) + '|' + JSON.stringify((S.subjects || []).map(function(c) { return [c.id, c.ai, c.docNames]; })) + '|' + (S.cards || []).length + ':' + (S.cards || []).reduce(function(n, c) { return n + String(c.front).length + String(c.back).length; }, 0);
+  if (_aiBlockCache.key === key) return _aiBlockCache;
+  var allowed = new Set(), blocked = new Set(), short = [], allowedJoined = ' ';
+  S.docs.forEach(function(d) { if (!_docAiAllowed(d.name)) return; var tk = _aiTokens(d.content); allowedJoined += tk.join(' ') + ' '; _aiShingles(tk).forEach(function(x) { allowed.add(x); }); });
+  function block(text) {
+    var tokens = _aiTokens(text);
+    if (tokens.length >= AI_SHINGLE) _aiShingles(tokens).forEach(function(x) { if (!allowed.has(x)) blocked.add(x); });
+    else if (tokens.length >= 2 && allowedJoined.indexOf(' ' + tokens.join(' ') + ' ') < 0) short.push(tokens.join(' '));
+  }
+  S.docs.forEach(function(d) { if (!_docAiAllowed(d.name)) block(d.content); });
+  (S.cards || []).forEach(function(c) { if (!_cardAiAllowed(c)) { block(c.front); block(c.back); if (c.note) block(c.note); } });
+  _aiBlockCache = { key: key, set: blocked, short: short };
+  return _aiBlockCache;
+}
+function _aiRequestStrings(body) {
+  var out = [];
+  if (typeof body === 'string') return body;
+  (function walk(v) {
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.keys(v).forEach(function(k) { walk(v[k]); });
+  })(body);
+  return _aiNorm(out.join(' '));
+}
+function _aiGuardRequest(bodyText) {
+  var body; try { body = JSON.parse(bodyText || '{}'); } catch (e) { body = bodyText; }
+  var tokens = _aiTokens(_aiRequestStrings(body)), b = _aiBlocked();
+  if (_aiShingles(tokens).some(function(x) { return b.set.has(x); })) return false;
+  if (!b.short.length) return true;
+  var joined = ' ' + tokens.join(' ') + ' ';
+  return !b.short.some(function(x) { return joined.indexOf(' ' + x + ' ') >= 0; });
+}
+function _installAiGuard() {
+  if (window._aiGuardInstalled || typeof window.fetch !== 'function') return;
+  var base = window.fetch.bind(window);
+  window._aiGuardInstalled = true;
+  window.fetch = function(input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (/^\/proxy\//.test(url) && (!init || typeof init.body !== 'string' || !_aiGuardRequest(init.body))) {
+      return Promise.reject(new Error('Not sent: this request contained notes or cards from a manual-only course (or could not be checked). Allow AI for that course in Library › Courses only if its policy permits it.'));
+    }
+    return base(input, init);
+  };
+}
+function createCourse() {
+  var el = document.getElementById('course-name'), name = el ? el.value.trim() : '';
+  if (!name) { toast('Name the course first.'); return; }
+  if ((S.subjects || []).some(function(c) { return c.name.toLowerCase() === name.toLowerCase(); })) { toast('A course with that name already exists.'); return; }
+  S.subjects = (S.subjects || []).concat([{ id: 'subj' + Date.now(), name: name, docNames: [], examDate: null, ai: 'manual' }]);
+  S.coursesPanelOpen = true; saveSubjects(); render();
+}
+function renameCourse(id) {
+  var c = (S.subjects || []).find(function(x) { return x.id === id; }); if (!c) return;
+  var name = (prompt('Rename course', c.name) || '').trim(); if (!name) return;
+  c.name = name; saveSubjects(); render();
+}
+function deleteCourse(id) {
+  var c = (S.subjects || []).find(function(x) { return x.id === id; }); if (!c) return;
+  if (!confirm('Delete the course "' + c.name + '"? Its documents and cards stay in the Library, unassigned and manual only.')) return;
+  S.subjects = S.subjects.filter(function(x) { return x.id !== id; });
+  if (S.sectionScope === 'subj:' + id) S.sectionScope = 'all';
+  saveSubjects(); render();
+}
+function setCourseAi(id, value) {
+  var c = (S.subjects || []).find(function(x) { return x.id === id; }); if (!c) return;
+  if (value === 'allowed' && !confirm('Allow AI for "' + c.name + '"?\n\nOnly do this if the course policy permits AI for personal study. Its notes will be sent to your AI provider for generation and grading.')) { render(); return; }
+  c.ai = value === 'allowed' ? 'allowed' : 'manual'; saveSubjects(); render();
+}
+function assignDocCourse(docName, courseId) {
+  (S.subjects || []).forEach(function(c) { c.docNames = (c.docNames || []).filter(function(n) { return n !== docName; }); });
+  var target = (S.subjects || []).find(function(c) { return c.id === courseId; });
+  if (target) target.docNames.push(docName);
+  saveSubjects(); render();
 }
 
 function _scopeInfo(scope) {
@@ -1472,6 +1583,7 @@ function _cardInScope(card, scope) {
   var source = _sectionForSource(card && card.sourceSection, card && card.sourceDoc, card && card.sourceSectionId, false);
   var sourceDoc = (card && card.sourceDoc) || (source && source.doc) || '';
   if (info.type === 'section') return !!source && source.id === info.section.id;
+  if (info.type === 'subject' && card && card.courseId && info.scope === 'subj:' + card.courseId) return true;
   return info.docNames.indexOf(sourceDoc) >= 0;
 }
 
@@ -1928,6 +2040,15 @@ function startEditKey(field) {
   if (S.tab === 'settings') render();
 }
 
+// C08-T6: only a provider that is down, overloaded or missing the model justifies trying another
+// provider. A malformed or refused *response* would fail the same way elsewhere, so it costs one
+// call, not one call per keyed model.
+function shouldFallback(msg) {
+  // Provider error bodies often drop the HTTP status (DNS, TLS, 500s, retired models), so the
+  // safe rule is the inverse: every error falls back except a response that arrived malformed.
+  const m = String(msg || '').toLowerCase();
+  return !/unexpected token|not valid json|could not parse|did not contain usable|expected array|not a json|unexpected end of json/.test(m);
+}
 function isRetryable(msg) {
   const m = String(msg || '').toLowerCase();
   return m.includes('429') || m.includes('rate limit') || m.includes('quota') ||
@@ -1937,7 +2058,7 @@ function isRetryable(msg) {
 }
 function isFatal(msg) {
   const m = String(msg || '').toLowerCase();
-  return m.includes('401') || m.includes('unauthorized') || m.includes('invalid api key') ||
+  return m.includes('not sent: this request contained') || m.includes('401') || m.includes('unauthorized') || m.includes('invalid api key') ||
          m.includes('incorrect api key') || m.includes('no') && m.includes('key configured');
 }
 
@@ -2252,7 +2373,7 @@ async function callAI(sys, user, max, temperature, schema, task) {
       lastErr = e;
       if (e.name === 'AbortError') throw e;
       if (isFatal(e.message)) { throw new Error(model.name + ': ' + e.message); }
-      if (!S.cfg.autoFallback) throw e;
+      if (!S.cfg.autoFallback || !shouldFallback(e.message)) throw e;
     }
   }
   throw lastErr || new Error('All models failed or no API key configured');
@@ -2816,6 +2937,7 @@ async function rephraseLeechCard(cardId) {
   var card = S.cards.find(function(c) { return c.id === cardId; });
   if (!card) return;
   if (!hasKey(getActiveModel().prov)) { toast('Add an API key in Settings to rephrase.'); return; }
+  if (!_cardAiAllowed(card)) { _aiDenied(['']); return; }
   showSpin('Rephrasing card…');
   try {
     var srcText = card.sourceSection ? _sourceTextForQuestion(card) : '';
@@ -3166,16 +3288,33 @@ function _looksLikeHeading(title) {
   return true;
 }
 
+// \section{…} / \subsection*{…} with balanced braces, so "\section{The group $\mathbb{Z}$}\label{x} % note" works.
+function _texSectionTitle(line) {
+  var m = /^\\((?:sub){0,2})section\*?\s*\{/.exec(line);
+  if (!m) return null;
+  var depth = 1, i = m[0].length;
+  for (; i < line.length && depth; i++) { if (line[i] === '{') depth++; else if (line[i] === '}') depth--; }
+  if (depth) return null;
+  var title = line.slice(m[0].length, i - 1).trim();
+  return title.length >= 2 && title.length <= 100 ? { level: 1 + m[1].length / 3, title: title } : null;
+}
 function headingMatches(text) {
   var cand = [], offset = 0, freq = {};
+  // C08-T4: a document with Markdown headings has declared its structure, so its numbered
+  // lines are list items ("1.  $H\neq\varnothing$, and"), never sections.
+  var hasMarkdownHeadings = text.split('\n').filter(function(l) { var h = l.match(/^\s{0,3}#{1,6}\s+(.+?)\s*#*$/); return !!h && _looksLikeHeading(h[1]); }).length >= 2;
   text.split('\n').forEach(function(raw) {
     var s = raw.trim(), m, level = 0, title = '';
-    if ((m = s.match(/^(#{1,6})\s+(.+?)\s*#*$/))) { level = m[1].length; title = m[2]; }
-    else if ((m = s.match(/^((?:\d+\.)+\d*|\d+)[.)]?\s+(.{3,100})$/))) { level = Math.min(4, m[1].split('.').filter(Boolean).length + 1); title = m[2]; }
+    var texTitle = _texSectionTitle(s), explicit = false;
+    if ((m = s.match(/^%\s*SECTION:\s*([A-Z][A-Z0-9 &/-]{1,40})\s*$/))) { level = 1; title = m[1].charAt(0) + m[1].slice(1).toLowerCase(); }
+    else if (texTitle) { level = texTitle.level; title = texTitle.title; explicit = true; }
+    else if ((m = s.match(/^(#{1,6})\s+(.+?)\s*#*$/))) { level = m[1].length; title = m[2]; }
+    else if (!hasMarkdownHeadings && (m = s.match(/^((?:\d+\.)+\d*|\d+)[.)]?\s+(.{3,100})$/)) && !/\$|\\[A-Za-z]|[,;]$/.test(m[2])) { level = Math.min(4, m[1].split('.').filter(Boolean).length + 1); title = m[2]; }
     else if ((m = s.match(/^(chapter|section|unit|part)\s+\w+[:.)-]?\s+(.{3,100})$/i))) { level = /chapter|unit|part/i.test(m[1]) ? 1 : 2; title = m[0]; }
     else if (/^[A-Z][A-Z0-9 ,:;()/-]{4,80}$/.test(s) && s.split(/\s+/).length >= 2 && s.split(/\s+/).length <= 10) { level = 2; title = s; }
     var t = (title || '').trim();
-    if (level && t && _looksLikeHeading(t)) {
+    // Declared LaTeX structure is authoritative; the noise filter is for extracted PDF text.
+    if (level && t && (explicit || _looksLikeHeading(t))) {
       var key = t.toLowerCase();
       cand.push({ index:offset, rawLen:raw.length, level:level, title:t, key:key });
       freq[key] = (freq[key] || 0) + 1;
@@ -3464,16 +3603,59 @@ function docRow(d) {
        + '<p style="font-family:var(--sans);font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(d.name) + '</p>'
        + '<p style="color:var(--mut);font-family:var(--sans);font-size:12px">' + d.content.length.toLocaleString() + ' characters</p>'
        + '</div>'
+       + (S.subjects && S.subjects.length ? '<select class="inp" aria-label="Course for ' + esc(d.name) + '" style="width:auto;max-width:150px;height:32px;padding:2px 8px;font-size:12px" onchange="assignDocCourse(\'' + esc(jsEsc(d.name)) + '\', this.value)"><option value="">No course</option>'
+         + S.subjects.map(function(c) { return '<option value="' + esc(c.id) + '"' + (_docCourse(d.name) && _docCourse(d.name).id === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' : '')
+       + '<button class="btn bg btn-sm" onclick="openReader(\'' + esc(jsEsc(d.name)) + '\')">Read</button>'
        + '<button class="btn bno btn-sm" onclick="removeDoc(\'' + esc(jsEsc(d.name)) + '\')">Remove</button>'
        + '</div>';
 }
+// ── Read-only note reader (C08-T5): no AI, no editing; the target of every source link ──
+function openReader(docName, sectionId) {
+  S.readingDoc = docName; S.tab = 'library'; S.librarySection = 'docs'; render();
+  var target = sectionId ? document.getElementById('sec-' + sectionId) : document.getElementById('content');
+  if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start' });
+}
+function closeReader() { S.readingDoc = ''; render(); }
+function renderReader(doc) {
+  var secs = studySections().filter(function(x) { return x.doc === doc.name; });
+  var course = _docCourse(doc.name);
+  var toc = secs.length > 1 ? '<nav aria-label="Sections" class="card" style="margin-bottom:14px"><p class="sh" style="margin-bottom:6px">Sections</p>'
+    + secs.map(function(x) { return '<button class="btn bg btn-sm" style="margin:0 6px 6px ' + ((x.level - 1) * 12) + 'px" onclick="var e=document.getElementById(\'sec-' + esc(jsEsc(x.id)) + '\');if(e)e.scrollIntoView({block:\'start\'})">' + esc(x.title) + '</button>'; }).join('') + '</nav>' : '';
+  var body = secs.map(function(x) {
+    return '<section id="sec-' + esc(x.id) + '" class="card" style="margin-bottom:12px"><h3 style="font-family:var(--sans);font-size:' + (x.level <= 1 ? 17 : 15) + 'px;margin-bottom:8px">' + _mathNormalize(x.title) + '</h3>'
+      + '<div class="math-rich" style="white-space:pre-wrap;line-height:1.65;font-size:15px">' + _mathNormalize(x.content) + '</div></section>';
+  }).join('');
+  return '<button class="btn bg btn-sm" onclick="closeReader()" style="margin-bottom:16px">&#x2190; Library</button>'
+    + '<p class="ph" style="margin:0 0 4px;overflow-wrap:anywhere">' + esc(doc.name) + '</p>'
+    + '<p class="mode-meta" style="margin-bottom:14px">' + (course ? esc(course.name) + ' · ' + (course.ai === 'allowed' ? 'AI allowed' : 'manual only') : 'No course · manual only') + ' · read-only</p>'
+    + toc + body;
+}
+function renderCoursesPanel() {
+  var rows = (S.subjects || []).map(function(c) {
+    return '<div class="rowsb" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--brd);flex-wrap:wrap">'
+      + '<span style="font-family:var(--sans);font-size:14px;font-weight:600">' + esc(c.name) + ' <span style="color:var(--mut);font-weight:400;font-size:12px">' + (c.docNames || []).length + ' docs</span></span>'
+      + '<span style="display:flex;gap:6px;align-items:center"><select class="inp" aria-label="AI permission for ' + esc(c.name) + '" style="width:auto;height:32px;padding:2px 8px;font-size:12px" onchange="setCourseAi(\'' + esc(jsEsc(c.id)) + '\', this.value)">'
+      + '<option value="manual"' + (c.ai === 'allowed' ? '' : ' selected') + '>AI: manual only</option><option value="allowed"' + (c.ai === 'allowed' ? ' selected' : '') + '>AI: allowed</option></select>'
+      + '<button class="btn bg btn-sm" onclick="renameCourse(\'' + esc(jsEsc(c.id)) + '\')">Rename</button>'
+      + '<button class="btn bno btn-sm" onclick="deleteCourse(\'' + esc(jsEsc(c.id)) + '\')">Delete</button></span></div>';
+  }).join('');
+  return '<details class="card" id="courses-panel" style="margin-bottom:14px" ontoggle="S.coursesPanelOpen=this.open"' + ((S.subjects || []).length && !S.coursesPanelOpen ? '' : ' open') + '><summary style="font-family:var(--sans);font-weight:700;cursor:pointer">Courses · AI permission</summary>'
+    + '<p class="mode-meta" style="margin:8px 0">Each course is <strong>manual only</strong> until you allow AI. Manual-only notes and cards are never sent to an AI provider; documents in no course are manual only. Allow AI only where the course policy permits it.</p>'
+    + rows
+    + '<div style="display:flex;gap:8px;margin-top:10px"><input class="inp" id="course-name" placeholder="New course, e.g. MATH 71" maxlength="60" onkeydown="if(event.key===\'Enter\')createCourse()"><button class="btn bp btn-sm" onclick="createCourse()">Add course</button></div></details>';
+}
 
 function renderUpload() {
+  if (S.readingDoc) {
+    var reading = S.docs.find(function(d) { return d.name === S.readingDoc; });
+    if (reading) return renderReader(reading);
+    S.readingDoc = '';
+  }
   var subjs = activeSubjects();
   var docListHTML = '';
   if (subjs.length > 0) {
     subjs.forEach(function(subj) {
-      docListHTML += '<p class="sh" style="margin-top:14px;margin-bottom:4px">' + esc(subj.name)
+      docListHTML += '<p class="sh" style="margin-top:14px;margin-bottom:4px">' + esc(subj.name) + ' <span style="font-weight:400;color:var(--mut)">· ' + (subj.ai === 'allowed' ? 'AI allowed' : 'manual only') + '</span>'
                   + ' <input type="date" style="margin-left:12px;height:32px;padding:4px;border-radius:6px;border:1px solid var(--brd);font-family:var(--sans);font-size:12px"'
                   + ' value="' + esc(subj.examDate || '') + '" onchange="setSubjectExamDate(\'' + esc(jsEsc(subj.id)) + '\', this.value || null)">'
                   + (subj.examDate ? ' <span style="color:var(--mut);font-size:12px;margin-left:8px">(' + esc(examDaysLeftForSubject(subj)) + ' days)</span>' : '')
@@ -3484,13 +3666,15 @@ function renderUpload() {
       });
     });
     var assignedNames = subjs.reduce(function(acc, s) { s.docNames.forEach(function(n) { acc[n] = true; }); return acc; }, {});
-    S.docs.filter(function(d) { return !assignedNames[d.name]; }).forEach(function(d) { docListHTML += docRow(d); });
+    var unassigned = S.docs.filter(function(d) { return !assignedNames[d.name]; });
+    if (unassigned.length) docListHTML += '<p class="sh" style="margin-top:14px;margin-bottom:4px">No course · manual only</p>';
+    unassigned.forEach(function(d) { docListHTML += docRow(d); });
   } else {
     S.docs.forEach(function(d) { docListHTML += docRow(d); });
   }
 
-  var organizeBtn = S.docs.length >= 2
-    ? '<button class="btn bg btn-sm" onclick="genSubjects()" style="margin-left:8px">' + (subjs.length ? 'Re-organize' : 'Organize by Subject') + '</button>'
+  var organizeBtn = S.docs.some(function(d) { return !_docCourse(d.name); }) && hasKey(getActiveModel().prov)
+    ? '<button class="btn bg btn-sm" onclick="genSubjects()" style="margin-left:8px" title="Sends filenames only, never note text">Suggest courses (AI · filenames only)</button>'
     : '';
 
   var extractWarnHTML = '';
@@ -3510,7 +3694,7 @@ function renderUpload() {
     + '<div class="drop" id="drop-zone" onclick="document.getElementById(\'file-inp\').click()">'
     + '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="margin:0 auto 12px;display:block;color:var(--mut)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
     + '<p style="color:var(--mut);font-family:var(--sans);font-size:14px">Drop files here or click to browse</p>'
-    + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:4px;letter-spacing:.03em">.txt &nbsp;&middot;&nbsp; .md &nbsp;&middot;&nbsp; .pdf</p>'
+    + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:4px;letter-spacing:.03em">.txt &nbsp;&middot;&nbsp; .md &nbsp;&middot;&nbsp; .tex &nbsp;&middot;&nbsp; .pdf</p>'
     + '</div>'
     + '<input type="file" id="file-inp" multiple accept=".txt,.md,.pdf,.tex" style="display:none" onchange="handleFiles(this.files)">'
     + '<div class="card">'
@@ -3519,6 +3703,7 @@ function renderUpload() {
     + '<textarea class="inp" id="paste-text" placeholder="Paste notes, exercises, or study material&hellip;" style="height:110px;margin-bottom:12px"></textarea>'
     + '<button class="btn bp" onclick="addPaste()">Add to Library</button>'
     + '</div>'
+    + renderCoursesPanel()
     + (S.docs.length
         ? '<div class="card"><p class="sh">Documents &middot; ' + S.docs.length + '</p>' + docListHTML + '</div>'
         : empty(SVG_ICONS.file, 'No documents yet', 'Upload files or paste text to begin'));
@@ -3692,8 +3877,9 @@ function renderCards() {
 
   var header = '<div class="rowsb" style="margin-bottom:20px">'
     + '<div><p class="ph" style="margin:0">Flashcards</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
-    + '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate Cards') + '</button>'
-    + '</div>';
+    + '<div class="row" style="gap:8px"><button class="btn bp" onclick="openNewCard()">New card</button>'
+    + (_aiAllowedForScope() && hasKey(getActiveModel().prov) ? '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate with AI') + '</button>' : '')
+    + '</div></div>' + (S.newCardOpen ? renderNewCardForm() : '');
 
   var filters = scopedAll.length ? '<div class="row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px">'
     + fBtn('all', 'All', eligible.length)
@@ -3711,7 +3897,7 @@ function renderCards() {
 
   var fc = filtered[S.fcIdx];
   if (!fc) {
-    return warn + header + picker + filters + empty(SVG_ICONS.cards, S.cards.length ? 'No cards in this filter' : 'Ready to generate?', S.cards.length ? '' : 'Click Generate Cards to create flashcards');
+    return warn + header + picker + filters + empty(SVG_ICONS.cards, S.cards.length ? 'No cards in this filter' : 'No cards yet', S.cards.length ? '' : 'Write your own with New card' + (_aiAllowedForScope() ? ', or generate from AI-allowed notes' : ''));
   }
 
   var card;
@@ -3744,6 +3930,7 @@ function renderCards() {
       + '</div>'
       + '<div class="fc-back">'
       + (fc.sourceSection ? '<div style="margin-bottom:8px">' + _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) + '</div>' : '')
+      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:8px">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="event.stopPropagation();openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</p>' : '')
       + '<p class="math-rich" style="font-family:var(--sans);font-size:17px;text-align:center;line-height:1.7;max-width:480px">' + _mathNormalize(fc.back) + '</p>'
       + (fc.note ? '<p class="math-rich" style="margin-top:14px;font-size:13px;color:var(--mut);font-style:italic;line-height:1.6;text-align:center;max-width:440px;border-top:1px solid var(--brd);padding-top:12px">' + _mathNormalize(fc.note) + '</p>' : '')
       + '</div>'
@@ -4477,6 +4664,7 @@ function renderToday() {
       + '<div style="margin-bottom:12px">'
       + (fc.topic ? badge(fc.topic, '#4c79f2') : '')
       + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '')
+      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<span style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-left:6px">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</span>' : '')
       + '</div>'
       + '<p class="math-rich" style="font-family:var(--sans);font-size:15px;font-weight:600;color:var(--mut);margin-bottom:4px">' + _mathNormalize(fc.front) + '</p>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:18px;line-height:1.7">' + _mathNormalize(fc.back) + '</p>'
@@ -5070,9 +5258,10 @@ function studyModeAvailable(id) {
   var keyed = hasKey(getActiveModel().prov);
   if (id === 'library' || id === 'quant') return true;
   if (id === 'review') return cards.some(function(c) { return !c.fsrs || !c.fsrs.reps || fsrsIsDue(c.fsrs); });
-  if (id === 'drill') return docs && keyed;
-  if (id === 'solve') return keyed;
-  return docs && keyed;
+  var aiOk = keyed && _aiAllowedForScope();
+  if (id === 'drill') return docs && aiOk;
+  if (id === 'solve') return keyed && (!docs || _aiAllowedForScope());
+  return docs && aiOk;
 }
 
 function recommendSession() {
@@ -5087,8 +5276,10 @@ function recommendSession() {
   if (weak.length && studyModeAvailable('drill')) return { id: 'drill', reason: 'Recorded attempts suggest revisiting ' + weak.slice(0, 2).map(function(w) { return w.topic; }).join(', ') + '. Use a fresh attempt to check what remains difficult.', cta: 'Practice recall' };
   if (studyModeAvailable('review')) return { id: 'review', reason: 'These cards have no review recorded here yet. Try a small first session.', cta: 'Review cards' };
   if (studyModeAvailable('drill')) return { id: 'drill', reason: 'Try a short retrieval attempt from the selected notes. Missing records do not mean you have never studied this material.', cta: 'Practice recall' };
+  if (_sectionsForScope().length && hasKey(getActiveModel().prov) && !_aiAllowedForScope())
+    return { id: 'library', reason: 'AI is off for this scope: its course is manual only (or it has no course). Review your own cards, or allow AI for the course in Library › Courses — only if its policy permits it.', cta: 'Open Library' };
   if (_sectionsForScope().length && !hasKey(getActiveModel().prov))
-    return { id: 'library', reason: 'Generated practice from these notes needs an AI provider key (Settings), and only where your course permits AI. Without one, write your own cards in Library and review them here.', cta: 'Open Library' };
+    return { id: 'library', reason: 'Generated practice from these notes needs an AI provider key (Settings), and only where your course permits AI. Without one, write your own cards in Library › Flashcards › New card and review them here.', cta: 'Open Library' };
   return { id: 'library', reason: cards.length ? 'No cards are due in this scope. Add or select notes for another kind of practice, or choose Quant practice below.' : 'Add your notes or self-authored cards to begin. Quant practice also works with a pasted question bank.', cta: 'Open Library' };
 }
 
@@ -7469,6 +7660,8 @@ async function startMockExam() {
   var cfg = S.examConfig || {};
   var size = cfg.size || 10;
   var secs = studySections();
+  var examSec = cfg.sectionId ? secs.find(function(s) { return s.id === cfg.sectionId; }) : null;
+  if (_aiDenied(examSec ? [examSec.doc] : cfg.docName ? [cfg.docName] : _scopeInfo().docNames)) return;
   var scopeText, scopeLabel;
   if (cfg.sectionId) {
     var sec = secs.find(function(s) { return s.id === cfg.sectionId; });
@@ -7870,6 +8063,7 @@ async function genStudyGuide(sectionTitle) {
   var sec = secs.find(function(s) { return s.title === sectionTitle; });
   var text = sec ? sec.content : '';
   if (!text) { toast('Section content not found.'); return; }
+  if (_aiDenied([sec.doc])) return;
   var activityContext = typeof _activityContext === 'function' ? _activityContext('learn', 'guide:' + Date.now(), sec.id) : null;
   S.studyGuide = { sectionTitle: sectionTitle, content: '', loading: true };
   render();
@@ -7894,6 +8088,7 @@ async function explainSection() {
   var secs = studySections();
   var sec = secs.find(function(s) { return s.title === g.sectionTitle; });
   var text = sec ? sec.content : '';
+  if (sec && _aiDenied([sec.doc])) return;
   g.explaining = true; render();
   try {
     var raw = await callAI(
@@ -7959,6 +8154,7 @@ async function analyzeExplanation() {
   var secs = studySections();
   var sec = secs.find(function(s) { return s.title === topic; });
   var sourceText = sec ? sec.content.slice(0, 5000) : '';
+  if (_aiDenied([sec ? sec.doc : ''])) return;
   var activityContext = typeof _activityContext === 'function' ? _activityContext('explain', 'explain:' + Date.now(), sec ? sec.id : undefined) : null;
   S.explainBack = { topic: topic, userText: userText, loading: true, result: null };
   render();
@@ -8003,6 +8199,7 @@ async function analyzeExplanation() {
 async function genMisconception(q, userAnswer, gradingResult) {
   if (!hasKey(getActiveModel().prov)) return;
   if (!q || !userAnswer || (gradingResult.score || 0) >= 2) return;
+  if (!_aiAllowedForDocs([q.sourceDoc || ''].filter(Boolean).length ? [q.sourceDoc] : _scopeInfo().docNames)) return;
   // Capture the result object reference now — after the await, S.result may point to a different question
   var targetResult = gradingResult;
   var src = _sourceTextForQuestion(q);
@@ -8808,7 +9005,7 @@ function goStudyIntent(intent) {
   render();
 }
 function setLibrarySection(sec) {
-  S.librarySection = sec;
+  S.librarySection = sec; S.readingDoc = '';
   S.tab = 'library';
   var c = document.getElementById('content');
   if (c) c.scrollTop = 0;
@@ -8853,6 +9050,7 @@ function removeDoc(name) {
 
   setDocs(S.docs.filter(function(d) { return d.name !== name; }));
   saveDocs();
+  _forgetDocCourse(name); saveSubjects();
 
   if (linkedCards.length > 0) {
     var n = linkedCards.length;
@@ -8881,10 +9079,12 @@ function addPaste() {
   var n = (document.getElementById('paste-name').value || '').trim();
   var t = (document.getElementById('paste-text').value || '').trim();
   if (!n || !t) { toast('Please enter both a title and some text.'); return; }
-  var docs = S.docs.filter(function(d) { return d.name !== n; });
-  docs.push({ name: n, content: t, addedAt: Date.now() });
-  setDocs(docs);
-  saveDocs(); render();
+  var now = Date.now();
+  var applied = _applyDocImports(S.docs, [{ name: n, content: t, addedAt: now, sourceModified: now }]);
+  setDocs(applied.docs);
+  saveDocs();
+  if (applied.notes.length) toast(applied.notes.join(' '));
+  render();
 }
 
 // Reconstruct readable text from a PDF.js page using item geometry.
@@ -9048,6 +9248,65 @@ function _parseBadExtract(content) {
   };
 }
 
+// ── Document identity on import (C08-T1) ──
+// Rule set by David at Gate 1: identical → keep one; the same document updated → keep the
+// newer file; different documents that share a filename → keep both. Pure, so it is testable.
+function _docTitle(content) {
+  var text = String(content || '');
+  var md = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/m.exec(text);
+  if (md) return md[1].trim();
+  var tex = /\\(?:title|section)\*?\{([^{}]+)\}/.exec(text);
+  return tex ? tex[1].trim() : '';
+}
+function _docShingles(content) {
+  var words = String(content || '').toLowerCase().split(/\s+/).filter(Boolean), out = new Set();
+  for (var i = 0; i + 2 < words.length; i++) out.add(words[i] + ' ' + words[i + 1] + ' ' + words[i + 2]);
+  return out;
+}
+function _docSameDocument(a, b) {
+  // Same title AND substantially the same text. A generic shared heading ("# Lecture 3") across
+  // two courses must never be enough; when unsure, both are kept (no loss).
+  var ta = _docTitle(a.content), tb = _docTitle(b.content);
+  if (ta && tb && ta !== tb) return false;
+  var sa = _docShingles(a.content), sb = _docShingles(b.content);
+  if (!sa.size || !sb.size) return false;
+  var shared = 0; sa.forEach(function(x) { if (sb.has(x)) shared++; });
+  return shared / Math.min(sa.size, sb.size) >= 0.5;
+}
+function _docUniqueName(name, title, docs) {
+  var dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+  var label = String(title || '').replace(/[#*_`$\\{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  var base = label ? stem + ' — ' + label : stem, candidate = base + ext, n = 2;
+  while (docs.some(function(d) { return d.name === candidate; })) candidate = base + ' (' + (n++) + ')' + ext;
+  return candidate;
+}
+function _forgetDocCourse(docName) {
+  (S.subjects || []).forEach(function(c) { c.docNames = (c.docNames || []).filter(function(n) { return n !== docName; }); });
+}
+function _docModified(d) { return Number(d.sourceModified) || Number(d.addedAt) || 0; }
+function _docImportDecision(docs, incoming) {
+  var existing = docs.find(function(d) { return d.name === incoming.name; });
+  if (!existing) return { action: 'add', doc: incoming, fresh: true };
+  if (existing.content === incoming.content) return { action: 'keep', doc: existing, reason: 'identical' };
+  if (_docSameDocument(existing, incoming)) {
+    return _docModified(incoming) >= _docModified(existing)
+      ? { action: 'replace', doc: incoming, reason: 'newer' }
+      : { action: 'keep', doc: existing, reason: 'older' };
+  }
+  var renamed = Object.assign({}, incoming, { name: _docUniqueName(incoming.name, _docTitle(incoming.content), docs), originalName: incoming.name });
+  return { action: 'add', doc: renamed, reason: 'different' };
+}
+function _applyDocImports(docs, incomingList) {
+  var out = docs.slice(), notes = [];
+  incomingList.forEach(function(inc) {
+    var d = _docImportDecision(out, inc);
+    if (d.action === 'add') { out.push(d.doc); if (d.fresh && typeof S !== 'undefined') _forgetDocCourse(d.doc.name); if (d.reason === 'different') notes.push(inc.name + ' is a different document from the one already in the Library — kept both, as "' + d.doc.name + '".'); }
+    else if (d.action === 'replace') { out = out.map(function(x) { return x.name === inc.name ? d.doc : x; }); notes.push(inc.name + ' updated to the newer version.'); }
+    else notes.push(inc.name + (d.reason === 'identical' ? ' is already in the Library — kept one copy.' : ' is older than the copy in the Library — kept the newer one.'));
+  });
+  return { docs: out, notes: notes };
+}
+
 async function handleFiles(files) {
   var warnings = [];
   var results = await Promise.all(Array.from(files).map(async function(f) {
@@ -9056,7 +9315,9 @@ async function handleFiles(files) {
     catch(e) { text = '[Could not extract — try pasting text directly. Error: ' + e.message + ']'; }
     var be = _parseBadExtract(text);
     if (be.badPages.length) {
-      if (S.cfg.visionOcr && hasKey(getActiveModel().prov) && f.name.endsWith('.pdf')) {
+      // C08-T3: page images go to AI only for a PDF that updates a document already in an
+      // AI-allowed course; a new document is manual only until assigned.
+      if (S.cfg.visionOcr && hasKey(getActiveModel().prov) && f.name.endsWith('.pdf') && _docAiAllowed(f.name)) {
         // Attempt vision OCR for flagged pages
         try {
           var ocrResults = await _visionOcrPages(f, be.badPages);
@@ -9089,13 +9350,12 @@ async function handleFiles(files) {
         warnings.push(f.name + ': pages ' + be.badPages.join(', ') + ' of ' + be.total + ' read poorly (scanned/image PDF?) — enable vision OCR in Settings or paste the text manually.');
       }
     }
-    return { name: f.name, content: text, addedAt: Date.now() };
+    return { name: f.name, content: text, addedAt: Date.now(), sourceModified: Number(f.lastModified) || Date.now() };
   }));
-  var map = {};
-  S.docs.forEach(function(d) { map[d.name] = d; });
-  results.forEach(function(r) { map[r.name] = r; });
-  setDocs(Object.values(map));
+  var applied = _applyDocImports(S.docs, results);
+  setDocs(applied.docs);
   saveDocs();
+  if (applied.notes.length) toast(applied.notes.join(' '));
   if (warnings.length) {
     S.extractWarnings = (S.extractWarnings || []).concat(warnings);
     lsSet('sd_extractWarnings', S.extractWarnings);
@@ -9476,32 +9736,31 @@ async function genMap() {
 }
 
 async function genSubjects() {
-  if (S.docs.length < 2) return;
-  showSpin('Organizing library by subject…');
+  var unassigned = S.docs.filter(function(d) { return !_docCourse(d.name); });
+  if (!unassigned.length) { toast('Every document already has a course.'); return; }
+  showSpin('Suggesting courses from filenames…');
   try {
-    var docList = S.docs.map(function(d) {
-      return '- "' + d.name + '"\nPreview: ' + d.content.slice(0, 280).replace(/\s+/g, ' ');
-    }).join('\n\n');
+    // Original filenames only, numbered: documents without a course are manual only, so neither
+    // their text nor a title-derived name (C08-T1 renames) is ever sent.
+    var existingNames = (S.subjects || []).map(function(c) { return c.name; });
+    var docList = unassigned.map(function(d, i) { return (i + 1) + '. "' + (d.originalName || d.name) + '"'; }).join('\n');
     var raw = await callAI(
-      'Group these study documents into subject areas. Use concise subject names (1–3 words). Every document must appear in exactly one subject. Reply ONLY with a valid JSON array, no prose:\n[{"name":"Subject Name","docNames":["exact filename"]}]',
+      'Group these study documents into subject areas from their filenames alone. Prefer these existing course names when they fit: ' + JSON.stringify(existingNames) + '. Use concise subject names (1–3 words). Every document number must appear in exactly one subject. Reply ONLY with a valid JSON array, no prose:\n[{"name":"Subject Name","docs":[1,2]}]',
       'Documents:\n' + docList, 700
     );
     var parsed = pj(raw);
     if (!Array.isArray(parsed)) throw new Error('Expected array');
-    var docKey = S.docs.map(function(d) { return d.name; }).slice().sort().join('|');
-    S.subjects = parsed
-      .filter(function(s) { return s.name && Array.isArray(s.docNames) && s.docNames.length > 0; })
-      .map(function(s, i) {
-        return {
-          id: s.id || ('subj' + Date.now() + i),
-          name: String(s.name),
-          docNames: s.docNames.map(String),
-          examDate: s.examDate || null,
-        };
-      });
-    S.subjectDocKey = docKey;
+    var wanted = {}; unassigned.forEach(function(d) { wanted[d.name] = true; });
+    parsed.filter(function(g) { return g && g.name && (Array.isArray(g.docs) || Array.isArray(g.docNames)); }).forEach(function(g, i) {
+      var names = (g.docs || g.docNames).map(function(ref) { var d = unassigned[Number(ref) - 1]; return d ? d.name : String(ref); })
+        .filter(function(n, j, all) { return wanted[n] && !_docCourse(n) && all.indexOf(n) === j; });
+      if (!names.length) return;
+      var course = (S.subjects || []).find(function(c) { return c.name.toLowerCase() === String(g.name).toLowerCase(); });
+      if (!course) { course = { id: 'subj' + Date.now() + i, name: String(g.name), docNames: [], examDate: null, ai: 'manual' }; S.subjects = (S.subjects || []).concat([course]); }
+      course.docNames = course.docNames.concat(names);
+    });
     saveSubjects();
-    saveSubjectDocKey();
+    toast('Courses suggested. New courses start as manual only — allow AI per course in Courses.');
   } catch(e) { toast('Subject organization failed: ' + e.message); }
   finally { hideSpin(); render(); }
 }
@@ -9773,6 +10032,56 @@ async function redoMistakes() {
 // ════════════════════════════════════════════
 // ACTIONS — EDIT / DELETE ITEMS
 // ════════════════════════════════════════════
+// ── Self-authored cards (C08-T2): no AI involved; the only route for manual-only courses ──
+function openNewCard() { S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus(); }
+function closeNewCard() { S.newCardOpen = false; render(); }
+function renderNewCardForm() {
+  var scope = _scopeInfo(), scopedCourse = scope.type === 'subject' ? scope.scope.slice(5) : '';
+  var docOpts = '<option value="">No document</option>' + S.docs.map(function(d) { return '<option value="' + esc(d.name) + '"' + (scope.type === 'document' && scope.docNames[0] === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('');
+  var courseOpts = '<option value="">No course</option>' + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === scopedCourse ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+  var label = function(t) { return '<p class="sh" style="margin-bottom:4px">' + t + '</p>'; };
+  return '<div class="card" id="new-card-form" style="margin-bottom:16px">'
+    + '<p class="sh" style="margin-bottom:6px">New card — written by you</p>'
+    + '<p class="mode-meta" style="margin-bottom:10px">Use $…$ or $$…$$ for maths. Nothing here is sent to AI.</p>'
+    + label('Front') + '<textarea class="inp" id="new-front" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. State Lagrange\'s theorem."></textarea>'
+    + label('Back') + '<textarea class="inp" id="new-back" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()"></textarea>'
+    + label('Note (optional)') + '<input class="inp" id="new-note" style="margin-bottom:8px">'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:10px">'
+    + '<label class="study-label">Source document<select class="inp" id="new-doc">' + docOpts + '</select></label>'
+    + '<label class="study-label">Course<select class="inp" id="new-course">' + courseOpts + '</select></label>'
+    + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" placeholder="e.g. D&amp;F §1.4, p. 34"></label></div>'
+    + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--brd);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--mut)">Preview appears here.</div>'
+    + '<div class="row" style="gap:8px"><button class="btn bp" onclick="saveNewCard()">Add card</button><button class="btn bg" onclick="closeNewCard()">Done</button></div></div>';
+}
+function updateNewCardPreview() {
+  var el = document.getElementById('new-preview'); if (!el) return;
+  var front = (document.getElementById('new-front') || {}).value || '', back = (document.getElementById('new-back') || {}).value || '';
+  el.innerHTML = '<p><strong>Front:</strong> ' + _mathNormalize(front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(back) + '</p>';
+  if (window.renderMathInElement) { try { window.renderMathInElement(el, _katexOpts); } catch (e) {} }
+}
+function _newSelfCard(fields, now) {
+  var doc = fields.doc || '', course = doc ? _docCourse(doc) : null;
+  var lib = typeof fsrsLib === 'function' ? fsrsLib() : null;
+  return { id: now, authored: 'self', front: fields.front.trim(), back: fields.back.trim(), note: (fields.note || '').trim(),
+    sourceDoc: doc, sourceSection: '', sourceLocator: (fields.locator || '').trim(),
+    courseId: course ? course.id : (fields.course || ''), typed: false, fsrs: lib ? lib.createEmptyCard() : null };
+}
+function _selfCardDuplicate(cards, front) {
+  // Exact text, whitespace- and case-insensitive: maths and Greek letters are content ($f'(x)$ ≠ $f(x)$).
+  var same = function(t) { return String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+  return cards.some(function(c) { return same(c.front) === same(front); });
+}
+function saveNewCard() {
+  var v = function(id) { return ((document.getElementById(id) || {}).value || ''); };
+  if (!v('new-front').trim() || !v('new-back').trim()) { toast('Front and back are required.'); return; }
+  var card = _newSelfCard({ front: v('new-front'), back: v('new-back'), note: v('new-note'), doc: v('new-doc'), course: v('new-course'), locator: v('new-locator') }, Date.now());
+  if (_selfCardDuplicate(S.cards, card.front)) { toast('A card with this front already exists.'); return; }
+  S.cards = S.cards.concat([card]);
+  saveCards(); render();
+  toast('Card added — it is due for review now.');
+  var f = document.getElementById('new-front'); if (f) f.focus();
+}
+
 function deleteCard(id) {
   S.cards = S.cards.filter(function(c) { return c.id !== id; });
   var filtered = _filteredCards(S.fcFilt);
@@ -9883,6 +10192,8 @@ function _srcCiteLink(sectionTitle, sourceDoc, sourceSectionId) {
 
 function jumpToSection(sectionId) {
   S.sectionScope = sectionId;
+  var sec = studySections().find(function(x) { return x.id === sectionId; });
+  if (sec) S.readingDoc = sec.doc;
   setTab('library'); S.librarySection = 'docs';
   setTimeout(function() {
     var el = document.getElementById('sec-' + sectionId);
@@ -9955,6 +10266,7 @@ document.addEventListener('DOMContentLoaded', async function() {
   if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
   await loadState();
   _initActivityRuntime();
+  _installAiGuard();
   render();
   if ((S.workLog || []).some(function(record) { return record.export_state !== 'exported'; })) retryPendingWork();
   var _resizeTimer;

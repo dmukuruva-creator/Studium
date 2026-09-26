@@ -124,6 +124,23 @@ it on a different Mac:
 Older saved selections (Claude 4.x, GPT-4o/mini, Gemini 2.x Flash) migrate to the equivalent current model.
 Respect each course's AI policy; AI feedback is a model assessment, not ground truth.
 
+### Courses and AI permission
+
+Library › **Courses · AI permission**: create a course, assign documents to it, and set it to
+**AI: manual only** (the default) or **AI: allowed** — only where that course's policy permits
+AI for personal study. Documents in no course are manual only. A manual-only course's notes and
+cards are never sent to a provider: its AI modes show as unavailable, and every outgoing AI
+request is checked and refused if it carries that text, including provider fallbacks. Vision OCR
+runs only for PDFs already in an AI-allowed course.
+
+**After updating:** existing documents start in no course, so AI modes are off until you create
+courses and allow AI where permitted. Review, **New card** (write your own cards, no AI), the
+read-only note reader (**Read** on any document) and Quant practice work regardless.
+
+Importing a file whose name is already in the Library keeps one copy if it is identical, keeps
+the newer file if it is an updated version of the same notes, and otherwise keeps both — the new
+one named after its title. `.tex` notes split on `\section` and `% SECTION:` markers.
+
 API keys are saved in **macOS Keychain** and reused automatically. The OpenAI-compatible base URL is stored locally in this browser.
 
 The folder launcher and bundled app share the same owned-process launcher. It uses the canonical

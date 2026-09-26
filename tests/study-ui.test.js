@@ -7,11 +7,11 @@ function grab(name) {
  const end = source.indexOf('\nfunction ', start + 10);
  return source.slice(start, end);
 }
-let cards = [], sections = [], keyed = false, days = null, weak = [], confirms = 0;
+let cards = [], sections = [], keyed = false, days = null, weak = [], confirms = 0, aiOk = true;
 const ctx = {
  S: {tab:'study', studyIntent:'drill', docs:[], queue:[], ans:'', result:null},
  _cardsForScope:()=>cards, _sectionsForScope:()=>sections, fsrsIsDue:c=>c.due,
- hasKey:()=>keyed, getActiveModel:()=>({prov:'test'}), examSchedulePlan:()=>({days}),
+ hasKey:()=>keyed, _aiAllowedForScope:()=>aiOk, getActiveModel:()=>({prov:'test'}), examSchedulePlan:()=>({days}),
  getScopedAnalyticsInsights:()=>({weakTopics:weak}), esc:x=>String(x), _showMoreIntents:false,
  sectionPicker:()=>'<select aria-label="Scope"></select>', render:()=>{},
  document:{getElementById:()=>null}, confirm:()=>{confirms++;return false;},
@@ -33,7 +33,11 @@ assert(ctx.recommendSession().reason.includes('provider key'),'no-key reason say
 assert.equal(ctx.studyModeAvailable('drill'),false,'drill is unavailable without a key (genQuiz and genCloze both require one)');
 days=0; keyed=true; assert.notEqual(ctx.recommendSession().id,'exam','exam day itself does not recommend a practice test');
 days=1; assert(ctx.recommendSession().reason.includes('in 1 day.'),'singular day');
-keyed=true; days=null;
+keyed=true; days=null; aiOk=false;
+assert.equal(ctx.studyModeAvailable('drill'),false,'manual-only course: AI recall is unavailable even with a key');
+assert.equal(ctx.recommendSession().id,'library','manual-only course: recommend self-authored review, not an AI mode');
+assert(ctx.recommendSession().reason.includes('manual only'),'manual-only reason names the course setting');
+aiOk=true;
 weak=[{topic:'Proof assumptions',accuracy:20}];
 assert(ctx.recommendSession().reason.includes('Recorded attempts'));
 let home=ctx.renderStudyHome();

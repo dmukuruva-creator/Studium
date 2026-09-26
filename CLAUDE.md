@@ -30,14 +30,15 @@ python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 
 # Counts below were re-derived from each suite's own output on 2026-09-26. Never
 # copy a total from a document; recount. The 15 assertion-counting suites sum to
-# 439 (cycle 07 added one diagnostics and three backup checks: 435 → 439). cache.test.js and
+# 506 (cycle 07: 435 → 439; cycle 08 incl. its audit fixes: sections +8, doc-identity 16,
+# ai-permission 21, self-cards 11, retry-policy 11: 439 → 506). cache.test.js and
 # study-ui.test.js are green but report no total; activity.test.js counts scenarios
 # and model-transport.test.js counts request fixtures — different units, not summed.
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
 node tests/math.test.js          # answer normalisation — 23
-node tests/sections.test.js      # heading discipline — 34
+node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
 node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 9
@@ -52,6 +53,10 @@ node tests/offline.test.js       # no CDN loads; vendored assets served + functi
 node tests/activity.test.js      # usage logging: idle, tabs, restore, delayed repeats — 17 scenarios
 node tests/model-transport.test.js  # provider request bodies + saved-ID migration — 36 fixtures
 node tests/study-ui.test.js      # recommendations, mode labels, Progress, navigation — no count
+node tests/doc-identity.test.js  # import never silently loses a document — 16
+node tests/ai-permission.test.js # manual-only courses never reach a provider — 21
+node tests/self-cards.test.js    # self-authored cards, course scoping — 11
+node tests/retry-policy.test.js  # a bad response costs ≤2 calls; refusals are final — 11
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
