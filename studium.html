@@ -476,7 +476,7 @@ const S = {
   tab: 'study', cmapSel: null, sectionScope: 'all',
   subjects: [], subjectDocKey: '', subjectsVersion: 0,
   mapSize: { w: 680, h: 460 },
-  activityLog: [], activityPaused: false, activityError: '', activityImportNote: '', newCardOpen: false, readingDoc: '', coursesPanelOpen: false,
+  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
@@ -757,6 +757,41 @@ function activitySummary(period, now) {
   });
   out.rows.reverse(); return out;
 }
+// Each restore starts a new activity generation; earlier generations' rows stay behind in
+// localStorage (red-team F7). They are not part of the current log, so pruning them first
+// downloads their raw stored values, then asks. Current-generation rows — readable or
+// not — and unrecognised keys are never touched.
+var ACTIVITY_ROW_KEY = /^sd_activity_(initial|restore_\d+_[a-z0-9]+)_use_/;
+function _activityStaleKeys() {
+  var current = 'sd_activity_' + _activity.generation + '_', keys = [], bytes = 0;
+  for (var i = 0; i < localStorage.length; i++) {
+    var k = localStorage.key(i);
+    if (!k || !ACTIVITY_ROW_KEY.test(k) || k.indexOf(current) === 0) continue;
+    keys.push(k); bytes += 2 * (k.length + (localStorage.getItem(k) || '').length);
+  }
+  return { keys: keys, bytes: bytes };
+}
+function pruneActivityGenerations() {
+  var manifest = null;
+  try { manifest = JSON.parse(localStorage.getItem('sd_activity_manifest')); } catch (e) {}
+  if (!manifest || manifest.generation !== _activity.generation) {
+    toast('Activity storage could not be read or changed in another tab; nothing was removed. Reload and try again.'); return;
+  }
+  var stale = _activityStaleKeys();
+  if (!stale.keys.length) return;
+  var rows = {};
+  stale.keys.forEach(function(k) { rows[k] = localStorage.getItem(k); });
+  var data = { version: 1, exportedAt: new Date().toISOString(), note: 'Activity rows from earlier backup restores, as stored (raw strings). Not part of the current log.', rows: rows };
+  var url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  var a = document.createElement('a'); a.href = url; a.download = 'studium-old-activity-' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+  // The page cannot see whether the file was saved, so the question says so; the URL stays valid until answered.
+  var remove = confirm('A download of ' + stale.keys.length + ' old activity record' + (stale.keys.length === 1 ? '' : 's') + ' was started. Only if the file saved: remove ' + (stale.keys.length === 1 ? 'it' : 'them') + ' from browser storage?\n\nCancel keeps everything. Your current activity log is not affected.');
+  URL.revokeObjectURL(url);
+  if (!remove) return;
+  stale.keys.forEach(function(k) { try { localStorage.removeItem(k); } catch (e) {} });
+  toast('Removed ' + stale.keys.length + ' old activity record' + (stale.keys.length === 1 ? '' : 's') + '.');
+  render();
+}
 function toggleActivityTracking() {
   activityEnd('interrupted');
   var paused = !S.activityPaused;
@@ -777,6 +812,7 @@ function renderActivityLog() {
     + '<button class="btn bg btn-sm" onclick="toggleActivityTracking()">'+(S.activityPaused?'Resume logging':'Pause logging')+'</button> '
     + '<button class="btn bg btn-sm" onclick="exportActivity()">Export activity JSON</button>'
     + (S.activityError?'<p role="alert">'+esc(S.activityError)+'</p>':'')
+    + (function(stale) { return stale.keys.length ? '<p class="mode-meta">'+stale.keys.length+' activity record'+(stale.keys.length===1?'':'s')+' from earlier backup restores ('+Math.max(1,Math.round(stale.bytes/1024))+' KB) are still in browser storage. They are not part of this log. <button class="btn bg btn-sm" onclick="pruneActivityGenerations()">Download and remove…</button></p>' : ''; })(_activityStaleKeys())
     + '<ul style="list-style:none;padding:0">'+(rows||'<li>No activity recorded in this period and scope. Start a study session to collect evidence automatically.</li>')+'</ul>'
     + (summary.rows.length>30?'<p>Showing the latest 30 sessions. Export includes the full record.</p>':'')
     + '<p>Mixed-subject session time is shown only when its entire scope matches. Attempt counts use individual source links. Delayed repeats mean at least 24 hours in a different session; they do not establish transfer or proof validity.</p></div>';
@@ -854,6 +890,14 @@ function lsSet(k, v) {
 // ── IndexedDB (docs, cards, cmap) ─────────────────────────────────────────
 var _db = null;
 var _idbWriteQueues = {};
+// Stores no routine save may replace this page load, with the reason:
+//   'read'    — the durable copy could not be read; a failed read is not an empty store,
+//               and replace-saving the empty in-memory copy would erase the real data.
+//   'restore' — a restore failed part-way, so memory no longer matches what is stored;
+//               a save would overwrite restored data with stale memory.
+// Only an explicit restore may write one; a fully successful restore or a reload clears it.
+var _idbUnavailable = {};
+var STORE_LABELS = { docs: 'documents', cards: 'cards', cmap: 'concept map', hist: 'answer history' };
 
 function _storageSnapshot(value) {
   if (typeof structuredClone === 'function') return structuredClone(value);
@@ -916,14 +960,18 @@ function _openDB() {
   });
 }
 
-function _dbAll(store) {
+// Resolves {ok:true, value} or {ok:false}; never rejects, never reports a failure as empty.
+function _dbRead(store, makeRequest, empty) {
   return new Promise(function(resolve) {
-    if (!_db) { resolve([]); return; }
-    var req = _db.transaction(store, 'readonly').objectStore(store).getAll();
-    req.onsuccess = function() { resolve(req.result || []); };
-    req.onerror = function() { resolve([]); };
+    if (!_db) { resolve({ ok: false }); return; }
+    try {
+      var req = makeRequest(_db.transaction(store, 'readonly').objectStore(store));
+      req.onsuccess = function() { resolve({ ok: true, value: req.result == null ? empty : req.result }); };
+      req.onerror = function() { resolve({ ok: false }); };
+    } catch (e) { resolve({ ok: false }); }
   });
 }
+function _dbAll(store) { return _dbRead(store, function(os) { return os.getAll(); }, []); }
 
 function _dbPutAll(store, items) {
   return _dbWrite(store, function(os) {
@@ -943,14 +991,7 @@ function _dbReplaceAll(store, items) {
   });
 }
 
-function _dbGetCmap() {
-  return new Promise(function(resolve) {
-    if (!_db) { resolve(null); return; }
-    var req = _db.transaction('cmap', 'readonly').objectStore('cmap').get('main');
-    req.onsuccess = function() { resolve(req.result || null); };
-    req.onerror = function() { resolve(null); };
-  });
-}
+function _dbGetCmap() { return _dbRead('cmap', function(os) { return os.get('main'); }, null); }
 
 function _dbPutCmap(cmap) {
   return _dbWrite('cmap', function(os) { return [os.put(cmap, 'main')]; });
@@ -982,7 +1023,13 @@ function _idbSaveHist(items) {
   return _queueIdbWrite('hist', function() { return _dbReplaceAll('hist', snapshot); });
 }
 
-function _saveWithFallback(store, localKey, value, idbSave) {
+// opts.replaceUnread: an explicit restore, the one write allowed over an unreadable store.
+function _saveWithFallback(store, localKey, value, idbSave, opts) {
+  var replacing = !!(opts && opts.replaceUnread);
+  if (_idbUnavailable[store] && !replacing) {
+    if (typeof toast === 'function') toast('Not saved: ' + (STORE_LABELS[store] || store) + ' are protected until Studium reloads — see the notice at the top.');
+    return Promise.resolve({ ok: false, backend: 'blocked' });
+  }
   var snapshot = _storageSnapshot(value);
   return idbSave(snapshot).then(function() {
     _clearIdbFallback(store, localKey);
@@ -995,6 +1042,28 @@ function _saveWithFallback(store, localKey, value, idbSave) {
       : 'Could not save ' + store + '. Export a backup now.');
     return { ok: saved, backend: saved ? 'localStorage' : 'failed', error: error };
   });
+}
+
+// One persistent banner for storage states the user must know about before trusting
+// what they see: unreadable stores (T1) and a restore that did not finish (T2).
+var RESTORE_MARKER = 'sd_restore_pending';
+function _unavailableStoreNames() {
+  return Object.keys(_idbUnavailable).map(function(k) { return STORE_LABELS[k] || k; });
+}
+function _storageNoticeSync() {
+  var parts = [];
+  var bad = Object.keys(_idbUnavailable).filter(function(k) { return _idbUnavailable[k] === 'read'; }).map(function(k) { return STORE_LABELS[k] || k; });
+  if (bad.length) parts.push('Some saved data could not be read from the browser database: ' + bad.join(', ')
+    + '. It is not shown here and nothing is saved over it; changes to it in this session are not kept, and backup export is paused. Reload Studium to try again.');
+  var pending = lsGet(RESTORE_MARKER);
+  if (pending) parts.push('A backup restore did not finish' + (pending.at ? ' (started ' + new Date(pending.at).toLocaleString() + ')' : '')
+    + '; stored data may be a mix of old and restored. Import the same backup file again to complete it.'
+    + (Object.keys(_idbUnavailable).some(function(k) { return _idbUnavailable[k] === 'restore'; })
+      ? ' Until then, saving documents, cards, the concept map and answer history is paused so nothing overwrites what was restored.' : ''));
+  S.storageNotice = parts.join(' ');
+}
+function _storageNoticeHtml() {
+  return S.storageNotice ? '<p role="alert" class="card" style="border-color:var(--warn);color:var(--tx)">' + esc(S.storageNotice) + '</p>' : '';
 }
 
 const KEYCHAIN_FIELDS = ['anthropicKey', 'openaiKey', 'googleKey', 'openaiCompatibleKey'];
@@ -1080,52 +1149,48 @@ async function migrateLegacySecrets(legacyCfg, cfg) {
 }
 
 async function loadState() {
-  // Open IndexedDB; fall back to localStorage on any IDB error.
-  try {
-    _db = await _openDB();
-    var _idbParallel = await Promise.all([_dbAll('docs'), _dbAll('cards'), _dbGetCmap(), _dbAll('hist')]);
-    var idbDocs = _idbParallel[0], idbCards = _idbParallel[1], idbCmap = _idbParallel[2], idbHist = _idbParallel[3];
-
-    // Migrate once from localStorage if IDB is empty
-    if (_idbFallbackActive('docs')) {
-      setDocs(lsGet('sd_docs') || []);
-    } else if (!idbDocs.length) {
-      setDocs(lsGet('sd_docs') || []);
-      if (S.docs.length) { await _dbPutAll('docs', S.docs); try { localStorage.removeItem('sd_docs'); } catch {} }
-    } else { setDocs(idbDocs); }
-
-    if (_idbFallbackActive('cards')) {
-      S.cards = lsGet('sd_cards') || [];
-    } else if (!idbCards.length) {
-      S.cards = lsGet('sd_cards') || [];
-      if (S.cards.length) { await _dbPutAll('cards', S.cards); try { localStorage.removeItem('sd_cards'); } catch {} }
-    } else { S.cards = idbCards; }
-
-    if (_idbFallbackActive('cmap')) S.cmap = lsGet('sd_cmap') || null;
-    else {
-      S.cmap = idbCmap || lsGet('sd_cmap') || null;
-      if (!idbCmap && S.cmap) { await _dbPutCmap(S.cmap); try { localStorage.removeItem('sd_cmap'); } catch {} }
+  // Each durable store is resolved on its own: one failed read, migration or open must
+  // never reset a store that loaded, or be mistaken for an empty store (see _idbUnavailable).
+  var noIdb = typeof indexedDB === 'undefined';
+  try { _db = noIdb ? null : await _openDB(); } catch (e) { _db = null; }
+  // If the database will not open, it can only hold data if this profile has used it.
+  // sd_cfg is written on every load, so its absence means a profile's first run; once a
+  // profile has run on localStorage alone, sd_idb_never says so until the database opens.
+  var openFailed = !noIdb && !_db;
+  var localOnly = noIdb || (openFailed && (lsGet('sd_idb_never') === true || lsGet('sd_cfg') == null));
+  if (openFailed && localOnly) lsSet('sd_idb_never', true);
+  if (_db) { try { localStorage.removeItem('sd_idb_never'); } catch (e) {} }
+  var reads = _db ? await Promise.all([_dbAll('docs'), _dbAll('cards'), _dbGetCmap(), _dbAll('hist')])
+    : [{ ok: false }, { ok: false }, { ok: false }, { ok: false }];
+  async function resolveStore(store, localKey, read, isEmpty, apply, migrate) {
+    var local = lsGet(localKey);
+    // localStorage is authoritative when a fallback marker says so, when the database cannot
+    // hold this profile's data, or — only if the database would not open at all — for a
+    // never-migrated legacy copy. A database that opened but failed one read wins over any
+    // unmarked local copy, which may be a stale leftover.
+    if (_idbFallbackActive(store) || (!read.ok && (localOnly || (openFailed && local != null)))) { apply(local); return; }
+    if (!read.ok) { _idbUnavailable[store] = 'read'; apply(null); return; }
+    if (!isEmpty(read.value)) { apply(read.value); return; }
+    apply(local);
+    if (local != null && !isEmpty(local)) {
+      try { await migrate(); try { localStorage.removeItem(localKey); } catch (e) {} }
+      catch (e) { /* stays in localStorage; the next successful save moves it */ }
     }
-
-    if (_idbFallbackActive('hist')) {
-      S.hist = lsGet('sd_hist') || [];
-    } else if (!idbHist.length) {
-      var lsHist = lsGet('sd_hist') || [];
-      if (lsHist.length) {
-        // Assign stable IDs to migrated entries
-        S.hist = lsHist.map(function(h, i) { return Object.assign({ id: String(h.ts || Date.now()) + '_' + i }, h); });
-        await _idbSaveHist();
-        try { localStorage.removeItem('sd_hist'); } catch {}
-      } else { S.hist = []; }
-    } else {
-      S.hist = idbHist.slice().sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
-    }
-  } catch (e) {
-    setDocs(lsGet('sd_docs') || []);
-    S.cards = lsGet('sd_cards') || [];
-    S.cmap  = lsGet('sd_cmap')  || null;
-    S.hist  = lsGet('sd_hist')  || [];
   }
+  var emptyList = function(v) { return !v || !v.length; };
+  await resolveStore('docs', 'sd_docs', reads[0], emptyList, function(v) { setDocs(v || []); },
+    function() { return _dbPutAll('docs', S.docs); });
+  await resolveStore('cards', 'sd_cards', reads[1], emptyList, function(v) { S.cards = v || []; },
+    function() { return _dbPutAll('cards', S.cards); });
+  await resolveStore('cmap', 'sd_cmap', reads[2], function(v) { return !v; }, function(v) { S.cmap = v || null; },
+    function() { return _dbPutCmap(S.cmap); });
+  await resolveStore('hist', 'sd_hist', reads[3], emptyList, function(v) {
+    v = v || [];
+    // Database rows carry IDs; legacy localStorage rows get stable ones on the way in.
+    S.hist = v.map(function(h, i) { return h.id ? h : Object.assign({ id: String(h.ts || Date.now()) + '_' + i }, h); })
+      .sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+  }, function() { return _idbSaveHist(); });
+  _storageNoticeSync();
   S.subjects        = lsGet('sd_subjects')        || [];
   S.subjectDocKey   = lsGet('sd_subjectDocKey')   || '';
   S.extractWarnings = lsGet('sd_extractWarnings') || [];
@@ -8958,7 +9023,7 @@ function render() {
   buildSidebar();
   rebuildTopbar();
   var views = { study:renderStudy, library:renderLibrary, progress:renderProgress, settings:renderSettings };
-  document.getElementById('view').innerHTML = (views[S.tab] || renderStudy)();
+  document.getElementById('view').innerHTML = _storageNoticeHtml() + (views[S.tab] || renderStudy)();
   renderMathInView();
   _mathTimers.push(setTimeout(renderMathInView, 200));
   if (!window.renderMathInElement) {
@@ -9557,7 +9622,8 @@ function nextQ() {
     // Every item was reached and the last one answered: close this batch as completed
     // before genQuiz opens the next one (which would otherwise mark it interrupted).
     if (answeredLast && typeof activityFinish === 'function') activityFinish(_activityCurrentId('drill'), 'completed');
-    genQuiz();
+    // Continue with the generator that made this batch (follow-ups are only inserted later).
+    if (S.queue[0] && S.queue[0].type === 'cloze') genCloze(); else genQuiz();
   }
 }
 
@@ -9981,39 +10047,55 @@ function _writeLocalBatch(entries) {
 async function _applyBackupData(rawData) {
   // Validation is deliberately complete before the first durable or in-memory mutation.
   var data = _normalizeBackupData(rawData);
-  var idbResults = await Promise.all([
-    _saveWithFallback('docs', 'sd_docs', data.docs, _idbSaveDocs),
-    _saveWithFallback('cards', 'sd_cards', data.cards, _idbSaveCards),
-    _saveWithFallback('cmap', 'sd_cmap', data.cmap, _idbSaveCmap),
-    _saveWithFallback('hist', 'sd_hist', data.hist, _idbSaveHist),
-  ]);
-  if (idbResults.some(function(result) { return !result.ok; })) {
-    throw new Error('Could not persist the complete backup');
+  // The database and localStorage phases cannot commit as one transaction. Mark the restore
+  // before the first durable write and clear it after the last, so an interruption between
+  // them is reported on the next load instead of passing as a clean state.
+  try { localStorage.setItem('sd_restore_pending', JSON.stringify({ at: Date.now(), docs: data.docs.length, cards: data.cards.length, hist: data.hist.length })); }
+  catch (e) { throw new Error('browser storage is full, so the restore could not start safely. Nothing was changed.'); }
+  var replace = { replaceUnread: true };
+  try {
+    var idbResults = await Promise.all([
+      _saveWithFallback('docs', 'sd_docs', data.docs, _idbSaveDocs, replace),
+      _saveWithFallback('cards', 'sd_cards', data.cards, _idbSaveCards, replace),
+      _saveWithFallback('cmap', 'sd_cmap', data.cmap, _idbSaveCmap, replace),
+      _saveWithFallback('hist', 'sd_hist', data.hist, _idbSaveHist, replace),
+    ]);
+    if (idbResults.some(function(result) { return !result.ok; })) {
+      throw new Error('Could not persist the complete backup');
+    }
+    var safeCfg = {
+      activeModel: data.cfg.activeModel ? migrateModelId(data.cfg.activeModel) : S.cfg.activeModel,
+      autoFallback: data.cfg.autoFallback != null ? data.cfg.autoFallback : S.cfg.autoFallback,
+      visionOcr: data.cfg.visionOcr != null ? data.cfg.visionOcr : S.cfg.visionOcr,
+      routingMode: data.cfg.routingMode || S.cfg.routingMode,
+      persona: data.cfg.persona || S.cfg.persona,
+      openaiCompatibleBaseUrl: data.cfg.openaiCompatibleBaseUrl || '',
+      usage: _isPlainObject(data.cfg.usage) ? data.cfg.usage : {},
+    };
+    var activityEntries = data.activityLog === null ? [] : [
+      ['sd_activity_manifest', {generation: 'restore_' + Date.now() + '_' + Math.random().toString(36).slice(2), records: data.activityLog}],
+      ['sd_activity_paused', data.activityPaused]];
+    _writeLocalBatch(activityEntries.concat([
+      ['sd_subjects', data.subjects], ['sd_subjectDocKey', data.subjectDocKey],
+      ['sd_extractWarnings', data.extractWarnings], ['sd_coverage', data.coverage],
+      ['sd_quantbanks', data.quantBanks], ['sd_quantbankfile', data.quantBankFile],
+      ['sd_quantlog', data.quantLog], ['sd_quantitemstats', data.quantItemStats],
+      ['sd_quantthemeacks', data.quantThemeAcks], ['sd_nextinterview', data.nextInterview],
+      ['sd_speedlog', data.speedLog], ['sd_checkpointlog', data.checkpointLog],
+      ['sd_pomolog', data.pomoLog], ['sd_pomocfg', data.pomoCfg],
+      ['sd_worklog', data.workLog], ['sd_workdraft', data.workDraft], ['sd_workexport', data.workExport],
+      ['sd_streak', data.streak], ['sd_meta', data.meta], ['sd_profile', data.profile],
+      ['sd_cfg', safeCfg], ['sd_analytics', data.analytics],
+    ]));
+  } catch (error) {
+    // Part of the backup may be stored while memory still holds the old data: protect all four
+    // stores for the rest of this page load so no routine save reverts what was restored.
+    if (typeof _idbUnavailable !== 'undefined') ['docs', 'cards', 'cmap', 'hist'].forEach(function(k) { _idbUnavailable[k] = 'restore'; });
+    if (typeof _storageNoticeSync === 'function') _storageNoticeSync();
+    throw error;
   }
-  var safeCfg = {
-    activeModel: data.cfg.activeModel ? migrateModelId(data.cfg.activeModel) : S.cfg.activeModel,
-    autoFallback: data.cfg.autoFallback != null ? data.cfg.autoFallback : S.cfg.autoFallback,
-    visionOcr: data.cfg.visionOcr != null ? data.cfg.visionOcr : S.cfg.visionOcr,
-    routingMode: data.cfg.routingMode || S.cfg.routingMode,
-    persona: data.cfg.persona || S.cfg.persona,
-    openaiCompatibleBaseUrl: data.cfg.openaiCompatibleBaseUrl || '',
-    usage: _isPlainObject(data.cfg.usage) ? data.cfg.usage : {},
-  };
-  var activityEntries = data.activityLog === null ? [] : [
-    ['sd_activity_manifest', {generation: 'restore_' + Date.now() + '_' + Math.random().toString(36).slice(2), records: data.activityLog}],
-    ['sd_activity_paused', data.activityPaused]];
-  _writeLocalBatch(activityEntries.concat([
-    ['sd_subjects', data.subjects], ['sd_subjectDocKey', data.subjectDocKey],
-    ['sd_extractWarnings', data.extractWarnings], ['sd_coverage', data.coverage],
-    ['sd_quantbanks', data.quantBanks], ['sd_quantbankfile', data.quantBankFile],
-    ['sd_quantlog', data.quantLog], ['sd_quantitemstats', data.quantItemStats],
-    ['sd_quantthemeacks', data.quantThemeAcks], ['sd_nextinterview', data.nextInterview],
-    ['sd_speedlog', data.speedLog], ['sd_checkpointlog', data.checkpointLog],
-    ['sd_pomolog', data.pomoLog], ['sd_pomocfg', data.pomoCfg],
-    ['sd_worklog', data.workLog], ['sd_workdraft', data.workDraft], ['sd_workexport', data.workExport],
-    ['sd_streak', data.streak], ['sd_meta', data.meta], ['sd_profile', data.profile],
-    ['sd_cfg', safeCfg], ['sd_analytics', data.analytics],
-  ]));
+  try { localStorage.removeItem('sd_restore_pending'); } catch (e) {}
+  if (typeof _idbUnavailable !== 'undefined') ['docs', 'cards', 'cmap', 'hist'].forEach(function(k) { delete _idbUnavailable[k]; });
 
   if (data.activityLog !== null) {
     if (typeof _activity !== 'undefined') _activity.current = null;
@@ -10039,10 +10121,13 @@ async function _applyBackupData(rawData) {
   S.profile = { level: data.profile.level || '', goal: data.profile.goal || '' };
   Object.assign(S.cfg, safeCfg);
   S.analytics = normalizeAnalytics(data.analytics);
+  if (typeof _storageNoticeSync === 'function') _storageNoticeSync();
   return data;
 }
 
 function exportBackup() {
+  var unreadable = typeof _unavailableStoreNames === 'function' ? _unavailableStoreNames() : [];
+  if (unreadable.length) { toast('Backup paused: ' + unreadable.join(', ') + ' are not loaded correctly in this session, so a backup now would be incomplete. Reload Studium first.'); return; }
   var data = JSON.stringify(_makeBackupData(), null, 2);
   var blob = new Blob([data], { type: 'application/json' });
   var a = document.createElement('a');
@@ -10059,7 +10144,10 @@ async function importBackup(file) {
     await _applyBackupData(data);
     toast('Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries · ' + (S.activityImportNote || ''));
     render();
-  } catch(e) { toast('Import failed: ' + e.message); }
+  } catch(e) {
+    toast('Import failed: ' + e.message);
+    if (typeof _storageNoticeSync === 'function') { _storageNoticeSync(); render(); }
+  }
 }
 
 // ════════════════════════════════════════════
