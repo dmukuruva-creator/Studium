@@ -539,7 +539,14 @@ const S = {
 
 // ACTIVITY TELEMETRY BEGIN — local evidence, never a measure of attention or mastery.
 var ACTIVITY_IDLE_MS = 5 * 60000;
-var _activity = { current: null, lastTick: 0, lastInput: 0, eligible: false, busy: 0, initialized: false, generation: 'initial' };
+var _activity = { current: null, lastTick: 0, lastInput: 0, eligible: false, busy: 0, initialized: false, generation: 'initial', readWarning: '', writeError: '' };
+
+// Read integrity and write health have independent lifetimes: only a complete re-read
+// clears a read warning, and only a successful write clears a write error. One must
+// never erase the other (an unreadable stored record stays unreadable after a good write).
+function _activitySyncError() {
+  S.activityError = [_activity.writeError, _activity.readWarning].filter(Boolean).join(' ');
+}
 
 function _activityId() { return 'use_' + crypto.randomUUID(); }
 function _activityHash(text) {
@@ -587,7 +594,8 @@ function _activityRead() {
   try { manifest = JSON.parse(localStorage.getItem('sd_activity_manifest') || '{"generation":"initial","records":[]}'); }
   catch (e) { manifest = null; }
   if (!manifest || typeof manifest.generation !== 'string') {
-    S.activityError = 'The activity index could not be read, so no stored activity is shown. Stored data was not changed.';
+    _activity.readWarning = 'The activity index could not be read, so no stored activity is shown. Stored data was not changed.';
+    _activitySyncError();
     return;
   }
   var base = _activitySanitize(manifest.records), rows = base.valid, skipped = base.dropped;
@@ -604,7 +612,8 @@ function _activityRead() {
   S.activityLog = rows.sort(function(a,b) { return a.startedAt - b.startedAt; });
   _activity.generation = manifest.generation;
   try { S.activityPaused = localStorage.getItem('sd_activity_paused') === 'true'; } catch (e) {}
-  S.activityError = skipped ? skipped + ' stored activity record' + (skipped === 1 ? ' was' : 's were') + ' unreadable and skipped; the rest loaded. Skipped rows were left in storage unchanged.' : '';
+  _activity.readWarning = skipped ? skipped + ' stored activity record' + (skipped === 1 ? ' was' : 's were') + ' unreadable and skipped; the rest loaded. Skipped rows were left in storage unchanged.' : '';
+  _activitySyncError();
 }
 function _activityPersist(record) {
   record.updatedAt = Math.max(record.updatedAt, Date.now());
@@ -614,11 +623,13 @@ function _activityPersist(record) {
     var manifest = JSON.parse(localStorage.getItem('sd_activity_manifest') || '{"generation":"initial"}');
     if (manifest.generation !== _activity.generation) { _activity.current = null; _activityRead(); return false; }
     localStorage.setItem('sd_activity_' + _activity.generation + '_' + record.id, JSON.stringify(record));
-    S.activityError = '';
+    _activity.writeError = '';
+    _activitySyncError();
     return true;
   } catch (e) {
-    S.activityError = 'Activity has not been saved. Storage may be full; export your data and retry.';
-    toast(S.activityError);
+    _activity.writeError = 'Activity has not been saved. Storage may be full; export your data and retry.';
+    _activitySyncError();
+    toast(_activity.writeError);
     return false;
   }
 }
@@ -661,6 +672,20 @@ function activityEnd(status) {
   r.status = status === 'completed' ? 'completed' : 'interrupted';
   r.endedAt = _activityNow(r); r.updatedAt = r.endedAt;
   _activityPersist(r); _activity.current = null;
+}
+// Ends one named session. Asynchronous callers (exam grading) must name the session
+// they belong to: by the time they resolve, the current session may be a newer one.
+// If theirs was already closed by navigation, it is marked completed in place; a
+// session still active elsewhere (another tab) is never touched.
+function activityFinish(id, status) {
+  if (!id) return;
+  if (_activity.current && _activity.current.id === id) { activityEnd(status); return; }
+  if (status !== 'completed') return;
+  var r = S.activityLog.find(function(row) { return row.id === id; });
+  if (r && r.status === 'interrupted') { r.status = 'completed'; _activityPersist(r); }
+}
+function _activityCurrentId(mode) {
+  return _activity.current && _activity.current.mode === mode ? _activity.current.id : null;
 }
 function _activityContext(mode, position, scope) {
   var r = activityStart(mode, scope);
@@ -735,8 +760,8 @@ function activitySummary(period, now) {
 function toggleActivityTracking() {
   activityEnd('interrupted');
   var paused = !S.activityPaused;
-  try { localStorage.setItem('sd_activity_paused', JSON.stringify(paused)); S.activityPaused = paused; S.activityError = ''; }
-  catch(e) { S.activityError = 'Could not save tracking preference.'; toast(S.activityError); }
+  try { localStorage.setItem('sd_activity_paused', JSON.stringify(paused)); S.activityPaused = paused; }
+  catch(e) { _activity.writeError = 'Could not save tracking preference.'; _activitySyncError(); toast(_activity.writeError); }
   render();
 }
 function exportActivity() {
@@ -768,6 +793,20 @@ function _activityViewChanged() {
   var mode = S.tab === 'study' ? (S.todayActive || S.todayBuilding ? 'review' : S.studyIntent) : (S.tab === 'library' && S.librarySection === 'cards' ? 'review' : null);
   if (mode !== _activity.current.mode) activityEnd('interrupted');
 }
+// Meaningful study interaction opens a session before any submission, so a draft
+// written and then abandoned is still recorded. Navigating to a view is not enough.
+function _activityInteraction(target, type) {
+  if (!target || !_activity.initialized || S.activityPaused) return null;
+  if (type === 'input' && target.id === 'eb-text' && String(target.value || '').trim()) {
+    var picker = typeof document.getElementById === 'function' ? document.getElementById('eb-section') : null;
+    var topic = picker ? picker.value : '';
+    var sec = topic && typeof studySections === 'function' ? studySections().find(function(s) { return s.title === topic; }) : null;
+    return activityStart('explain', sec ? sec.id : undefined);
+  }
+  if (type === 'input' && target.id === 'solve-in' && String(target.value || '').trim()) return activityStart('solve');
+  if (type === 'reveal') return activityStart('review');
+  return null;
+}
 function _initActivityRuntime() {
   if (_activity.initialized) return;
   _activityRead(); _activity.initialized = true;
@@ -777,6 +816,7 @@ function _initActivityRuntime() {
   ['pointerdown','keydown','input'].forEach(function(type) { document.addEventListener(type,function(e) {
     if (!e.isTrusted) return;
     _activityTick(); _activity.lastInput=Date.now(); _activity.eligible=!document.hidden&&document.hasFocus();
+    if (type === 'input') _activityInteraction(e.target, 'input');
   },true); });
   document.addEventListener('visibilitychange',updateEligibility);
   window.addEventListener('focus',updateEligibility); window.addEventListener('blur',updateEligibility);
@@ -2449,21 +2489,29 @@ function extractStreamFeedback(partial) {
 
 // Try exact/numeric match in JS before calling the LLM grader.
 // Returns a grade result object if it can decide, otherwise null.
+// Grades only when BOTH sides are one complete decimal literal (optional sign, valid
+// thousands groups, decimal point, exponent). Anything else — fractions, expressions,
+// units, trailing words, overflow, underflow — returns null so a grader that
+// understands it decides. A partial parse must never be declared correct.
 function _tryNumericGrade(q, answer) {
-  if (!q.answer) return null;
+  if (!q || q.answer == null) return null;
   function normalizeNum(s) {
-    s = String(s).trim().toLowerCase().replace(/,/g, '').replace(/\s+/g, '');
-    var n = parseFloat(s);
-    return isNaN(n) ? null : n;
+    if (typeof s === 'number') s = String(s);
+    if (typeof s !== 'string') return null;
+    s = s.trim();
+    if (!/^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)) return null;
+    var n = Number(s.replace(/,/g, ''));
+    if (!Number.isFinite(n)) return null;
+    // Underflowed or subnormal: the literal named a value the double cannot hold faithfully.
+    if (n === 0 ? /[1-9]/.test(s.split(/[eE]/)[0]) : Math.abs(n) < 2.2250738585072014e-308) return null;
+    return n;
   }
   var modelNum = normalizeNum(q.answer);
   var studentNum = normalizeNum(answer);
   if (modelNum === null || studentNum === null) return null;
-  // Only auto-grade if question answer is a short numeric token
-  if (String(q.answer).trim().split(/\s+/).length > 4) return null;
-  // When model answer is zero, use absolute tolerance; otherwise relative.
-  var correct = Math.abs(modelNum) < 1e-9
-    ? Math.abs(studentNum) < 0.001
+  // Relative tolerance; an expected zero admits only zero (no scale to be relative to).
+  var correct = modelNum === 0
+    ? studentNum === 0
     : Math.abs(modelNum - studentNum) / Math.abs(modelNum) < 0.001;
   return {
     correct: correct,
@@ -7579,7 +7627,7 @@ function renderProgress() {
   var filters = view === 'worklog' ? '<p class="mode-meta">Worklog uses its own period and workflow lanes below. It records exported actuals, separately from app activity.</p>' : '<div class="progress-filters"><label class="study-label">Period<select class="inp" onchange="setProgressPeriod(this.value)">' + [['week','This ISO week'],['30d','Last 30 days'],['all','All time']].map(function(x) { return '<option value="' + x[0] + '"' + (period === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + sectionPicker() + '</div>';
   var dataMenu = '<details class="progress-data"><summary>Data &amp; privacy</summary><div class="study-controls"><button class="btn bg" onclick="toggleActivityTracking()">' + (S.activityPaused ? 'Resume' : 'Pause') + ' usage logging</button><button class="btn bg" onclick="exportActivity()">Export activity JSON</button><button class="btn bg" onclick="exportBackup()">Export full backup</button><button class="btn bg" onclick="if(confirm(\'Reset legacy quiz analytics? Activity and cards are kept.\')){clearAnalyticsData();render()}">Reset legacy analytics</button></div><p class="mode-meta">Local usage records contain no duplicated note or answer text. Manage restore in Settings.</p></details>';
   var head = '<div class="study-heading"><h1 class="ph">Progress</h1><p>Observed use and learning evidence, with their limits visible.</p></div><nav class="progress-tabs" aria-label="Progress views">' + tabs + '</nav>' + filters;
-  var warning = (S.activityError ? '<p role="alert" class="card">Usage could not be saved: ' + esc(S.activityError) + '</p>' : '') + (S.activityPaused ? '<p class="mode-meta">Usage logging is paused. New activity will not be recorded.</p>' : '');
+  var warning = (S.activityError ? '<p role="alert" class="card">Usage log: ' + esc(S.activityError) + '</p>' : '') + (S.activityPaused ? '<p class="mode-meta">Usage logging is paused. New activity will not be recorded.</p>' : '');
   var body = '';
   if (view === 'overview') {
     var pct = a.checked ? Math.round(100 * a.correct / a.checked) + '%' : 'Not measured';
@@ -7829,6 +7877,8 @@ function finishMockExam() {
 }
 
 async function _scoreExam(me) {
+  // Bind completion to this exam's session now; grading resolves after navigation is possible.
+  var examSession = typeof _activityCurrentId === 'function' ? _activityCurrentId('exam') : null;
   var elapsed = Math.round((me.endTime - me.startTime) / 1000);
   me.elapsed = elapsed;
   me.report = { items: [], byTopic: {}, score: 0, total: 0, loading: true };
@@ -7869,7 +7919,7 @@ async function _scoreExam(me) {
     _autoAddMissedCard(a.q, { score: 0 });
   });
   me.report = { items: results, byTopic: byTopic, score: totalScore, max: maxScore, loading: false };
-  if (typeof activityEnd === 'function') activityEnd('completed');
+  if (typeof activityFinish === 'function') activityFinish(examSession, 'completed');
   render();
 }
 
@@ -9499,9 +9549,16 @@ async function submitQ() {
   }
 }
 function nextQ() {
+  var answeredLast = !!S.result;
   S.ans = ''; S.result = null; S.missedQOffer = null; _hintShown = false;
   if (S.qi < S.queue.length - 1) { S.qi++; render(); }
-  else { S.qi = 0; finalizeCurrentSession(); genQuiz(); }
+  else {
+    S.qi = 0; finalizeCurrentSession();
+    // Every item was reached and the last one answered: close this batch as completed
+    // before genQuiz opens the next one (which would otherwise mark it interrupted).
+    if (answeredLast && typeof activityFinish === 'function') activityFinish(_activityCurrentId('drill'), 'completed');
+    genQuiz();
+  }
 }
 
 function skipQ() {
@@ -9664,7 +9721,7 @@ async function genCards() {
 
 function setFcFilt(f) { S.fcFilt = f; S.fcIdx = 0; S.fcFlipped = false; render(); }
 
-function flipCard() { S.fcFlipped = !S.fcFlipped; render(); }
+function flipCard() { S.fcFlipped = !S.fcFlipped; if (S.fcFlipped && typeof _activityInteraction === 'function') _activityInteraction({}, 'reveal'); render(); }
 
 function fcGo(dir) {
   S.fcFlipped = false;
