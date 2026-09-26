@@ -57,6 +57,7 @@ const context = {
   Blob: function () {}, URL: {}, document: {},
 };
 vm.createContext(context);
+vm.runInContext(SRC.slice(SRC.indexOf('// ACTIVITY TELEMETRY BEGIN'), SRC.indexOf('// ACTIVITY TELEMETRY END')), context);
 vm.runInContext(SRC.slice(start, end), context);
 
 let passed = 0;
@@ -69,10 +70,10 @@ function ok(name, condition, detail) {
 (async function () {
   console.log('\nComplete schema');
   const backup = context._makeBackupData();
-  const fields = ['profile', 'coverage', 'subjectDocKey', 'quantBanks', 'quantBankFile', 'quantLog',
+  const fields = ['activityLog', 'activityPaused', 'profile', 'coverage', 'subjectDocKey', 'quantBanks', 'quantBankFile', 'quantLog',
     'quantItemStats', 'quantThemeAcks', 'nextInterview', 'speedLog', 'checkpointLog',
     'pomoLog', 'pomoCfg', 'workLog', 'workDraft', 'workExport', 'extractWarnings'];
-  ok('export uses schema version 6', backup.version === 6);
+  ok('export uses schema version 7', backup.version === 7);
   ok('every previously omitted persistent field is exported', fields.every(field => field in backup), fields.filter(field => !(field in backup)).join(', '));
 
   console.log('\nValidation before mutation');
@@ -106,6 +107,22 @@ function ok(name, condition, detail) {
   const normalizedV5 = context._normalizeBackupData(oldV5);
   ok('version-5 Worklog backups remain importable', normalizedV5.workLog[0].id === 'wl_1');
 
+  console.log('\nActivity in backups (cycle 07 red-team findings 2 and 6)');
+  const goodActivity = { id: 'use_ok', mode: 'drill', scope: 'all', docs: [], sectionId: '', startedAt: 1000, updatedAt: 5000, endedAt: 5000,
+    status: 'completed', segments: [[1000, 4000]], events: [] };
+  const badActivity = Object.assign({}, goodActivity, { id: 'use_bad', updatedAt: 3000, segments: [[1000, 4000]] }); // segment past updatedAt
+  const withBad = structuredClone(backup);
+  withBad.activityLog = [goodActivity, badActivity];
+  let tolerant = null;
+  try { tolerant = context._normalizeBackupData(withBad); } catch (e) { tolerant = e; }
+  ok('an invalid activity row does not block restoring the rest of the backup',
+    tolerant && !(tolerant instanceof Error) && tolerant.activityLog.length === 1 && tolerant.activityDropped === 1 && tolerant.docs.length === backup.docs.length,
+    tolerant instanceof Error ? tolerant.message : '');
+  const oldV6 = structuredClone(backup);
+  oldV6.version = 6; delete oldV6.activityLog; delete oldV6.activityPaused;
+  const normalizedV6 = context._normalizeBackupData(oldV6);
+  ok('a pre-activity (v6) backup marks activity as absent rather than empty', normalizedV6.activityLog === null && normalizedV6.activityPaused === null);
+
   console.log('\nDurable round trip');
   const exported = structuredClone(backup);
   Object.keys(context.S).forEach(key => {
@@ -123,6 +140,12 @@ function ok(name, condition, detail) {
   ok('Pomodoro and Worklog state restore', context.S.pomoLog[0].min === 25 && context.S.pomoCfg.focus === 30 && context.S.workLog[0].id === 'wl_1' && context.S.workDraft.id === 'wl_draft' && context.S.pomo.remainingMs === 29 * 60000);
   ok('safe config and analytics restore', context.S.cfg.persona === 'rigorous' && context.S.cfg.usage.m1 === 7 && context.S.analytics.sessions[0].id === 'a1');
   ok('local durable keys are written', JSON.parse(local.get('sd_profile')).goal === 'proofs' && JSON.parse(local.get('sd_quantlog'))[0].ts === 2 && JSON.parse(local.get('sd_pomocfg')).focus === 30 && JSON.parse(local.get('sd_worklog'))[0].id === 'wl_1');
+
+  context.S.activityLog = [goodActivity];
+  const manifestBefore = local.get('sd_activity_manifest');
+  await context._applyBackupData(oldV6);
+  ok('restoring a v6 backup keeps current activity instead of erasing it',
+    context.S.activityLog.length === 1 && context.S.activityLog[0].id === 'use_ok' && local.get('sd_activity_manifest') === manifestBefore);
 
   console.log('\nbackup.test.js: ' + passed + ' passed, ' + failed + ' failed\n');
   process.exit(failed ? 1 : 0);

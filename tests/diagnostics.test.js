@@ -56,6 +56,9 @@ async function validationCase(fetchImpl) {
   ok('successful provider response is live-validated', live.result.providers.anthropic.state === 'ok' && live.result.providers.anthropic.count === 1);
   ok('successful live list does not mark present active model dead', !live.context._deadModels.has('active'));
 
+  const partial = await validationCase(async () => ({ ok: true, json: async () => ({ models: ['other'], complete: false }) }));
+  ok('partial provider list does not declare active model unavailable', partial.result.providers.anthropic.state === 'unverified' && !partial.context._deadModels.has('active'));
+
   console.log('\nThrown offline grader');
   const diagnosticsContext = {
     console,

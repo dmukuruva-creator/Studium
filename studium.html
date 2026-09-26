@@ -209,6 +209,17 @@ input.inp{height:42px}
 .math-rich .katex{font-size:1em}
 .math-rich .katex-display{overflow-x:auto;overflow-y:hidden;margin:.5em 0;white-space:normal}
 .math-rich .katex-html{white-space:normal}
+
+/* Cycle 07: clear hierarchy and keyboard-accessible study navigation. */
+.study-heading {margin-bottom:24px}.study-heading p,.next-action p,.mode-card p {color:var(--mut);line-height:1.65;margin:10px 0;font-family:var(--sans)}
+.study-heading .ph {margin:0}.study-controls,.progress-tabs,.progress-filters {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}.study-controls p {flex:1;min-width:180px;font-size:12px;color:var(--mut);line-height:1.6}
+.study-label {display:grid;gap:7px;font:600 12px var(--sans);color:var(--mut)}.study-label select {min-width:160px}.progress-filters>div {flex:1;min-width:180px}
+.next-action {border-left:3px solid var(--acc);margin:20px 0}.next-action h2,.mode-card h3 {font-family:var(--sans);font-size:18px;margin:8px 0;color:var(--tx)}.eyebrow {text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}.mode-meta {font:12px/1.7 var(--sans);color:var(--mut);margin:12px 0}
+.mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:13px}.mode-card .mode-meta {font-size:12px}
+.progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0!important;padding:16px 8px!important}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:4px}.btn:disabled {opacity:.55;cursor:not-allowed}
+@media(max-width:600px){.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
 </style>
 </head>
 <body>
@@ -366,27 +377,38 @@ var SVG_ICONS = {
 // ════════════════════════════════════════════
 // MODELS
 // ════════════════════════════════════════════
+// Verified 2026-09-26 against provider docs; see docs/MODELS.md.
 const MODELS = [
-  {id:'claude-sonnet-4-6',          prov:'anthropic', name:'Claude Sonnet 4.6', short:'Sonnet 4.6', desc:'Best balance of speed & intelligence', tier:'Balanced', col:'#c49a3a'},
-  {id:'claude-haiku-4-5-20251001', prov:'anthropic', name:'Claude Haiku 4.5',  short:'Haiku 4.5',  desc:'Fastest, lowest cost',               tier:'Fast',     col:'#35b59b'},
-  {id:'claude-opus-4-8',           prov:'anthropic', name:'Claude Opus 4.8',   short:'Opus 4.8',   desc:'Most capable',                       tier:'Powerful', col:'#8e6ef0'},
-  {id:'gpt-4o',                    prov:'openai',    name:'GPT-4o',            short:'GPT-4o',     desc:'OpenAI flagship',                    tier:'Powerful', col:'#4c79f2'},
-  {id:'gpt-4o-mini',               prov:'openai',    name:'GPT-4o Mini',       short:'4o-mini',    desc:'Fast & affordable',                  tier:'Fast',     col:'#4c79f2'},
-  {id:'gemini-2.5-flash',          prov:'google',    name:'Gemini 2.5 Flash',  short:'G.Flash',    desc:'Fast, multimodal',                   tier:'Fast',     col:'#d45858'},
-  {id:'gemini-2.5-pro',            prov:'google',    name:'Gemini 2.5 Pro',    short:'G.Pro',      desc:'Google flagship',                    tier:'Powerful', col:'#d45858'},
-  {id:'gpt-oss-120b',              prov:'openai-compatible', name:'GPT-OSS 120b', short:'GPT-OSS 120b', desc:'Free / OpenAI-compatible model via OpenRouter or a compatible endpoint', tier:'Free', col:'#35b59b', apiModel:'openai/gpt-oss-120b'},
-  {id:'gemma-3-27b',               prov:'openai-compatible', name:'Gemma 3 27b', short:'Gemma 3 27b', desc:'Free / OpenAI-compatible model via OpenRouter or a compatible endpoint', tier:'Free', col:'#d45858', apiModel:'google/gemma-3-27b-it'},
-  {id:'qwen3.5-32b',               prov:'openai-compatible', name:'Qwen3.5 32b',  short:'Qwen 3.5 32b', desc:'Free / OpenAI-compatible model via OpenRouter or a compatible endpoint', tier:'Free', col:'#4c79f2', apiModel:'qwen/qwen3.5-32b'},
+  {id:'claude-sonnet-5', prov:'anthropic', name:'Claude Sonnet 5', short:'Sonnet 5', desc:'Everyday explanations and feedback', tier:'Balanced', col:'#c49a3a', contextTokens:1000000},
+  {id:'claude-haiku-4-5-20251001', prov:'anthropic', name:'Claude Haiku 4.5', short:'Haiku 4.5', desc:'Quick, lower-cost practice', tier:'Fast', col:'#35b59b', contextTokens:200000, availabilityIds:['claude-haiku-4-5']},
+  {id:'claude-opus-5-5', prov:'anthropic', name:'Claude Opus 5.5', short:'Opus 5.5', desc:'Complex reasoning and detailed feedback', tier:'Powerful', col:'#8e6ef0', contextTokens:1000000},
+  {id:'claude-fable-5-1', prov:'anthropic', name:'Claude Fable 5.1', short:'Fable 5.1', desc:'Demanding reasoning; higher cost', tier:'Powerful', col:'#8e6ef0', contextTokens:1000000, optIn:true},
+  {id:'gpt-6-sol', prov:'openai', name:'GPT-6 Sol', short:'GPT-6 Sol', desc:'Everyday explanations and feedback', tier:'Balanced', col:'#4c79f2', contextTokens:1050000},
+  {id:'gpt-6-luna', prov:'openai', name:'GPT-6 Luna', short:'GPT-6 Luna', desc:'Quick, lower-cost practice', tier:'Fast', col:'#4c79f2', contextTokens:1050000},
+  {id:'gpt-6-astra', prov:'openai', name:'GPT-6 Astra', short:'GPT-6 Astra', desc:'Demanding reasoning; higher cost', tier:'Powerful', col:'#4c79f2', contextTokens:1050000, optIn:true},
+  {id:'gemini-3.8-flash', prov:'google', name:'Gemini 3.8 Flash', short:'G.Flash 3.8', desc:'Fast multimodal explanations', tier:'Balanced', col:'#d45858', contextTokens:1048576},
+  {id:'gemini-3.5-flash-lite', prov:'google', name:'Gemini 3.5 Flash-Lite', short:'G.Flash-Lite', desc:'Quick, lower-cost practice', tier:'Fast', col:'#d45858', contextTokens:1048576},
+  {id:'gemini-3.1-pro-preview', prov:'google', name:'Gemini 3.1 Pro (Preview)', short:'G.Pro Preview', desc:'Complex reasoning; preview availability may change', tier:'Powerful', col:'#d45858', optIn:true},
+  {id:'gemini-2.5-pro', prov:'google', name:'Gemini 2.5 Pro (Legacy)', short:'G.Pro 2.5', desc:'Legacy stable choice; access may be restricted', tier:'Powerful', col:'#d45858'},
+  {id:'gpt-oss-120b', prov:'openai-compatible', name:'GPT-OSS 120b', short:'GPT-OSS 120b', desc:'OpenAI-compatible endpoint; pricing depends on host', tier:'Free', col:'#35b59b', apiModel:'openai/gpt-oss-120b'},
+  {id:'gemma-3-27b', prov:'openai-compatible', name:'Gemma 3 27b', short:'Gemma 3 27b', desc:'OpenAI-compatible endpoint; pricing depends on host', tier:'Free', col:'#d45858', apiModel:'google/gemma-3-27b-it'},
+  {id:'qwen3.5-32b', prov:'openai-compatible', name:'Qwen3.5 32b', short:'Qwen 3.5 32b', desc:'OpenAI-compatible endpoint; pricing depends on host', tier:'Free', col:'#4c79f2', apiModel:'qwen/qwen3.5-32b'},
 ];
 const MODEL_ID_ALIASES = {
-  'claude-sonnet-4-20250514': 'claude-sonnet-4-6',
-  'claude-sonnet-4-0': 'claude-sonnet-4-6',
-  'claude-opus-4-20250514': 'claude-opus-4-8',
-  'claude-opus-4-0': 'claude-opus-4-8',
-  'claude-opus-4-5-20251001': 'claude-opus-4-8',  // migration from wrong ID
-  'claude-opus-4-6': 'claude-opus-4-8',
-  'qwen3.5-122b': 'qwen3.5-32b',  // migration from mislabeled ID
-  'gemini-2.0-flash': 'gemini-2.5-flash',
+  'claude-sonnet-4-20250514': 'claude-sonnet-5',
+  'claude-sonnet-4-0': 'claude-sonnet-5',
+  'claude-sonnet-4-6': 'claude-sonnet-5',
+  'claude-opus-4-20250514': 'claude-opus-5-5',
+  'claude-opus-4-0': 'claude-opus-5-5',
+  'claude-opus-4-5-20251001': 'claude-opus-5-5',
+  'claude-opus-4-6': 'claude-opus-5-5',
+  'claude-opus-4-8': 'claude-opus-5-5',
+  'claude-haiku-4-5': 'claude-haiku-4-5-20251001',
+  'gpt-4o': 'gpt-6-sol',
+  'gpt-4o-mini': 'gpt-6-luna',
+  'qwen3.5-122b': 'qwen3.5-32b',
+  'gemini-2.0-flash': 'gemini-3.8-flash',
+  'gemini-2.5-flash': 'gemini-3.8-flash',
   'gemini-1.5-pro': 'gemini-2.5-pro',
 };
 
@@ -454,6 +476,7 @@ const S = {
   tab: 'study', cmapSel: null, sectionScope: 'all',
   subjects: [], subjectDocKey: '', subjectsVersion: 0,
   mapSize: { w: 680, h: 460 },
+  activityLog: [], activityPaused: false, activityError: '', activityImportNote: '',
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
@@ -466,12 +489,13 @@ const S = {
   coverage: {}, // {"cov2|<doc>|<sectionId>": {quizzed:N, carded:N}}; legacy title keys migrate lazily
   meta: { dailyNewCap: 10, examDate: null, suspendedCards: [], calibration: { total: 0, overconfident: 0 } },
   cfg: {
-    activeModel: 'claude-sonnet-4-6',
+    activeModel: 'claude-sonnet-5',
     anthropicKey: '', openaiKey: '', googleKey: '',
     openaiCompatibleKey: '', openaiCompatibleBaseUrl: '',
     autoFallback: true, visionOcr: false, routingMode: 'hybrid', persona: 'tutor', usage: {},
   },
   // v5 IA state
+  progressPeriod: 'week', progressView: 'overview', studySize: 'standard',
   studyIntent: null,       // 'review'|'drill'|'exam'|'learn'|'explain'|null
   librarySection: 'docs',  // 'docs'|'cards'|'map'
   mockExam: null,          // {questions, answers, startTime, size, topic, finished, report}
@@ -512,6 +536,264 @@ const S = {
   quantThemeAcks: [],      // lowercased topic keys the user has noted/skipped — never re-prompt
   diag: null,              // last self-diagnostics result {running, ts, checks:[...]}
 };
+
+// ACTIVITY TELEMETRY BEGIN — local evidence, never a measure of attention or mastery.
+var ACTIVITY_IDLE_MS = 5 * 60000;
+var _activity = { current: null, lastTick: 0, lastInput: 0, eligible: false, busy: 0, initialized: false, generation: 'initial' };
+
+function _activityId() { return 'use_' + crypto.randomUUID(); }
+function _activityHash(text) {
+  var a = 2166136261, b = 5381;
+  for (var i = 0; i < text.length; i++) { a = Math.imul(a ^ text.charCodeAt(i), 16777619); b = Math.imul(b, 33) ^ text.charCodeAt(i); }
+  return (a >>> 0).toString(16) + '-' + (b >>> 0).toString(16);
+}
+function _activityValid(record) {
+  if (!record || typeof record !== 'object' || !/^use_[a-zA-Z0-9_-]+$/.test(record.id || '')) return false;
+  if (['review','drill','exam','learn','explain','solve','quant'].indexOf(record.mode) < 0) return false;
+  if (!Number.isFinite(record.startedAt) || !Number.isFinite(record.updatedAt) || record.updatedAt < record.startedAt) return false;
+  if (record.endedAt !== null && (!Number.isFinite(record.endedAt) || record.endedAt < record.startedAt)) return false;
+  if (['active','completed','interrupted'].indexOf(record.status) < 0 || typeof record.scope !== 'string') return false;
+  if (!Array.isArray(record.docs) || !record.docs.every(function(d) { return typeof d === 'string'; }) || typeof record.sectionId !== 'string') return false;
+  if (!Array.isArray(record.segments) || !Array.isArray(record.events)) return false;
+  var last = record.startedAt, ids = new Set();
+  if (!record.segments.every(function(s) { var ok = Array.isArray(s) && s.length === 2 && Number.isFinite(s[0]) && Number.isFinite(s[1]) && s[0] >= last && s[1] >= s[0] && s[1] <= record.updatedAt; last = s[1]; return ok; })) return false;
+  return record.events.every(function(e) {
+    if (!e || typeof e.id !== 'string' || ids.has(e.id)) return false;
+    ids.add(e.id);
+    return Number.isFinite(e.at) && e.at >= record.startedAt && e.at <= record.updatedAt && typeof e.itemKey === 'string'
+      && ['attempt','resource'].indexOf(e.kind) >= 0 && ['correct','incorrect','unscored','skipped'].indexOf(e.outcome) >= 0
+      && ['self','deterministic','ai','unverified','none'].indexOf(e.grading) >= 0
+      && (e.assisted === null || typeof e.assisted === 'boolean')
+      && ['sourceDoc','sourceSection','sourceSectionId'].every(function(k) { return typeof e[k] === 'string'; });
+  });
+}
+function _activityValidateImport(records) {
+  if (!Array.isArray(records) || !records.every(_activityValid)) throw new Error('Backup contains invalid activity records');
+  var ids = new Set();
+  records.forEach(function(r) { if (ids.has(r.id)) throw new Error('Backup contains duplicate activity sessions'); ids.add(r.id); });
+  return records;
+}
+// Keeps every valid record and counts the rest. One unreadable row must never hide
+// the others; skipped rows stay untouched in storage for manual recovery.
+function _activitySanitize(records) {
+  var seen = new Set(), valid = [], dropped = 0;
+  (Array.isArray(records) ? records : []).forEach(function(r) {
+    if (_activityValid(r) && !seen.has(r.id)) { seen.add(r.id); valid.push(r); } else dropped++;
+  });
+  return { valid: valid, dropped: dropped };
+}
+function _activityRead() {
+  var manifest;
+  try { manifest = JSON.parse(localStorage.getItem('sd_activity_manifest') || '{"generation":"initial","records":[]}'); }
+  catch (e) { manifest = null; }
+  if (!manifest || typeof manifest.generation !== 'string') {
+    S.activityError = 'The activity index could not be read, so no stored activity is shown. Stored data was not changed.';
+    return;
+  }
+  var base = _activitySanitize(manifest.records), rows = base.valid, skipped = base.dropped;
+  var prefix = 'sd_activity_' + manifest.generation + '_';
+  for (var i = 0; i < localStorage.length; i++) {
+    var key = localStorage.key(i);
+    if (!key || key.indexOf(prefix) !== 0) continue;
+    var row = null;
+    try { row = JSON.parse(localStorage.getItem(key)); } catch (e) { row = null; }
+    if (!_activityValid(row)) { skipped++; continue; }
+    var at = rows.findIndex(function(r) { return r.id === row.id; });
+    if (at >= 0) rows[at] = row; else rows.push(row);
+  }
+  S.activityLog = rows.sort(function(a,b) { return a.startedAt - b.startedAt; });
+  _activity.generation = manifest.generation;
+  try { S.activityPaused = localStorage.getItem('sd_activity_paused') === 'true'; } catch (e) {}
+  S.activityError = skipped ? skipped + ' stored activity record' + (skipped === 1 ? ' was' : 's were') + ' unreadable and skipped; the rest loaded. Skipped rows were left in storage unchanged.' : '';
+}
+function _activityPersist(record) {
+  record.updatedAt = Math.max(record.updatedAt, Date.now());
+  var index = S.activityLog.findIndex(function(r) { return r.id === record.id; });
+  if (index < 0) S.activityLog.push(record); else S.activityLog[index] = record;
+  try {
+    var manifest = JSON.parse(localStorage.getItem('sd_activity_manifest') || '{"generation":"initial"}');
+    if (manifest.generation !== _activity.generation) { _activity.current = null; _activityRead(); return false; }
+    localStorage.setItem('sd_activity_' + _activity.generation + '_' + record.id, JSON.stringify(record));
+    S.activityError = '';
+    return true;
+  } catch (e) {
+    S.activityError = 'Activity has not been saved. Storage may be full; export your data and retry.';
+    toast(S.activityError);
+    return false;
+  }
+}
+function _activityNow(r) {
+  // A wall-clock step back (NTP, manual change) must not reorder a session's intervals.
+  return Math.max(Date.now(), _activity.lastTick || 0, r ? r.updatedAt : 0);
+}
+function _activityTick(now) {
+  var r = _activity.current;
+  now = Math.max(now || Date.now(), _activity.lastTick || 0, r ? r.updatedAt : 0);
+  if (r && _activity.eligible && !_activity.busy && !S.activityPaused) {
+    var end = Math.min(now, _activity.lastInput + ACTIVITY_IDLE_MS);
+    if (end > _activity.lastTick) {
+      var previous = r.segments[r.segments.length - 1];
+      if (previous && previous[1] === _activity.lastTick) previous[1] = end;
+      else r.segments.push([_activity.lastTick, end]);
+    }
+  }
+  _activity.lastTick = now;
+  if (r) { r.updatedAt = Math.max(now,r.updatedAt); _activityPersist(r); }
+}
+function activityStart(mode, scope) {
+  if (!_activity.initialized || S.activityPaused) return null;
+  var info = _scopeInfo(scope), scoped = mode === 'quant' ? 'quant' : info.scope;
+  if (_activity.current && _activity.current.mode === mode && _activity.current.scope === scoped) return _activity.current;
+  activityEnd('interrupted');
+  var now = Date.now();
+  var r = { id: _activityId(), mode: mode, scope: scoped, docs: mode === 'quant' ? [] : info.docNames.slice(),
+    sectionId: info.type === 'section' ? info.section.id : '', startedAt: now, updatedAt: now, endedAt: null,
+    status: 'active', segments: [], events: [] };
+  _activity.current = r; _activity.lastTick = now; _activity.lastInput = now;
+  _activity.eligible = !document.hidden && document.hasFocus();
+  _activityPersist(r); return r;
+}
+function activityEnd(status) {
+  if (!_activity.current) return;
+  _activityTick();
+  var r = _activity.current;
+  if (!r) return;
+  r.status = status === 'completed' ? 'completed' : 'interrupted';
+  r.endedAt = _activityNow(r); r.updatedAt = r.endedAt;
+  _activityPersist(r); _activity.current = null;
+}
+function _activityContext(mode, position, scope) {
+  var r = activityStart(mode, scope);
+  return r ? { sessionId: r.id, id: r.id + ':' + position, at: _activityNow(r) } : null;
+}
+function _activityRecord(context, source, details) {
+  if (!context || S.activityPaused) return;
+  var r = S.activityLog.find(function(row) { return row.id === context.sessionId; });
+  if (!r || r.events.some(function(e) { return e.id === context.id; })) return;
+  source = source || {}; details = details || {};
+  var identity = details.itemKey || _activityHash([source.sourceDoc || '', source.sourceSectionId || source.sourceSection || '', source.question || source.q || source.front || ''].join('|'));
+  r.events.push({ id: context.id, at: context.at, itemKey: identity, kind: details.kind || 'attempt',
+    outcome: details.outcome || 'unscored', grading: details.grading || 'none',
+    assisted: typeof details.assisted === 'boolean' ? details.assisted : null,
+    sourceDoc: source.sourceDoc || '', sourceSection: source.sourceSection || '', sourceSectionId: source.sourceSectionId || '' });
+  r.updatedAt = Math.max(r.updatedAt, context.at, Date.now()); _activityPersist(r);
+}
+function _activityQuizRecord(q, result) {
+  if (!q || !q._activityContext) return;
+  result = result || {};
+  var grading = q._activityGrading || (q.type === 'cloze' ? 'deterministic' : 'ai');
+  if (result.feedback === 'Error grading' || result.feedback === 'Skipped') grading = 'unverified';
+  _activityRecord(q._activityContext, q, { grading: grading,
+    outcome: result.feedback === 'Skipped' ? 'skipped' : grading === 'unverified' ? 'unscored' : (result.score >= 2 ? 'correct' : 'incorrect'),
+    assisted: !!q._activityHintSeen });
+}
+function _activityRange(period, now) {
+  var start = 0;
+  if (period === 'week') { var d = new Date(now); d.setHours(0,0,0,0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); start = d.getTime(); }
+  if (period === '30d') start = now - 30 * 86400000;
+  return {start: start, end: now};
+}
+function _activityScopeMatch(record, info) {
+  if (info.type === 'all') return true;
+  if (record.mode === 'quant') return false;
+  if (info.type === 'section') return record.sectionId === info.section.id && record.docs.indexOf(info.section.doc) >= 0;
+  return record.docs.length > 0 && record.docs.every(function(d) { return info.docNames.indexOf(d) >= 0; });
+}
+function activitySummary(period, now) {
+  now = now || Date.now();
+  var range = _activityRange(period || S.progressPeriod || 'week', now), info = _scopeInfo();
+  var out = { sessions: 0, activeMs: 0, attempts: 0, checked: 0, correct: 0, selfRated: 0, assisted: 0, delayed: 0, ai: 0, deterministic: 0, rows: [] };
+  var previous = {}, attempts = [];
+  var log = (S.activityLog || []).slice().sort(function(a,b) { return a.startedAt - b.startedAt; });
+  log.forEach(function(r) {
+    var whole = _activityScopeMatch(r, info);
+    var events = r.events.filter(function(e) { return info.type === 'all' || _attemptInScope(e); });
+    var filtered = events.filter(function(e) { return e.at >= range.start && e.at <= range.end; });
+    var ms = whole ? r.segments.reduce(function(n,s) { return n + Math.max(0,Math.min(s[1],range.end) - Math.max(s[0],range.start)); },0) : 0;
+    var overlaps = r.startedAt <= range.end && (r.endedAt || r.updatedAt) >= range.start;
+    if ((whole && overlaps) || filtered.length) {
+      out.sessions++; out.activeMs += ms;
+      out.rows.push({ id:r.id, mode:r.mode, startedAt:r.startedAt, status:r.status === 'active' && now-r.updatedAt > 15000 ? 'interrupted' : r.status, activeMs:ms, attempts:filtered.filter(function(e){return e.kind === 'attempt';}).length, scope:r.scope });
+    }
+    events.forEach(function(e) { if (e.kind === 'attempt') attempts.push({ e:e, sessionId:r.id }); });
+  });
+  // Delayed repeats are classified in event-time order, not session order: sessions
+  // from concurrent tabs interleave, so a later-starting session can hold earlier attempts.
+  attempts.sort(function(a,b) { return a.e.at - b.e.at; }).forEach(function(x) {
+    var e = x.e, prior = previous[e.itemKey];
+    if (e.at >= range.start && e.at <= range.end) {
+      out.attempts++;
+      if (e.assisted === true) out.assisted++;
+      if (e.grading === 'self') out.selfRated++;
+      if (e.grading === 'ai' || e.grading === 'deterministic') { out.checked++; out[e.grading]++; if (e.outcome === 'correct') out.correct++; }
+      if (prior && prior.sessionId !== x.sessionId && e.at-prior.at >= 86400000) out.delayed++;
+    }
+    previous[e.itemKey] = { at:e.at, sessionId:x.sessionId };
+  });
+  out.rows.reverse(); return out;
+}
+function toggleActivityTracking() {
+  activityEnd('interrupted');
+  var paused = !S.activityPaused;
+  try { localStorage.setItem('sd_activity_paused', JSON.stringify(paused)); S.activityPaused = paused; S.activityError = ''; }
+  catch(e) { S.activityError = 'Could not save tracking preference.'; toast(S.activityError); }
+  render();
+}
+function exportActivity() {
+  _activityTick();
+  var data = { version:1, exportedAt:new Date().toISOString(), definition:'Visible focused app interaction, five-minute idle cutoff; excludes AI waits. Not total study time.', sessions:S.activityLog };
+  var url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+  var a = document.createElement('a'); a.href=url; a.download='studium-activity-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); URL.revokeObjectURL(url);
+}
+function renderActivityLog() {
+  var summary = activitySummary(), names = {review:'Review due cards',drill:'Practice recall',exam:'Timed test',learn:'Understand a section',explain:'Explain from memory',solve:'Work through a problem',quant:'Quant practice'};
+  var rows = summary.rows.slice(0,30).map(function(r) { return '<li style="padding:12px 0;border-bottom:1px solid var(--brd)"><strong>'+esc(names[r.mode])+'</strong><br><span>'+esc(new Date(r.startedAt).toLocaleString())+' · '+esc(r.status)+' · '+Math.round(r.activeMs/60000)+' active min · '+r.attempts+' attempts</span></li>'; }).join('');
+  return '<div class="card"><h2 class="sh">Recorded activity</h2><p>Local automatic logging is '+(S.activityPaused?'paused':'on')+'. Hidden tabs, AI waits and inactivity after five minutes are excluded. Paper reasoning may be undercounted. App time and Pomodoro time overlap and are not added together.</p>'
+    + '<button class="btn bg btn-sm" onclick="toggleActivityTracking()">'+(S.activityPaused?'Resume logging':'Pause logging')+'</button> '
+    + '<button class="btn bg btn-sm" onclick="exportActivity()">Export activity JSON</button>'
+    + (S.activityError?'<p role="alert">'+esc(S.activityError)+'</p>':'')
+    + '<ul style="list-style:none;padding:0">'+(rows||'<li>No activity recorded in this period and scope. Start a study session to collect evidence automatically.</li>')+'</ul>'
+    + (summary.rows.length>30?'<p>Showing the latest 30 sessions. Export includes the full record.</p>':'')
+    + '<p>Mixed-subject session time is shown only when its entire scope matches. Attempt counts use individual source links. Delayed repeats mean at least 24 hours in a different session; they do not establish transfer or proof validity.</p></div>';
+}
+function _activityWrapAI(fn) {
+  return async function() {
+    _activityTick(); _activity.busy++;
+    try { return await fn.apply(this, arguments); }
+    finally { _activityTick(); _activity.busy = Math.max(0,_activity.busy-1); _activity.lastTick=Math.max(Date.now(),_activity.lastTick); }
+  };
+}
+function _activityViewChanged() {
+  if (!_activity.current) return;
+  var mode = S.tab === 'study' ? (S.todayActive || S.todayBuilding ? 'review' : S.studyIntent) : (S.tab === 'library' && S.librarySection === 'cards' ? 'review' : null);
+  if (mode !== _activity.current.mode) activityEnd('interrupted');
+}
+function _initActivityRuntime() {
+  if (_activity.initialized) return;
+  _activityRead(); _activity.initialized = true;
+  _activity.lastTick = Date.now();
+  callAI = _activityWrapAI(callAI); streamGrade = _activityWrapAI(streamGrade); streamGenerate = _activityWrapAI(streamGenerate);
+  function updateEligibility() { _activityTick(); _activity.eligible = !document.hidden && document.hasFocus(); }
+  ['pointerdown','keydown','input'].forEach(function(type) { document.addEventListener(type,function(e) {
+    if (!e.isTrusted) return;
+    _activityTick(); _activity.lastInput=Date.now(); _activity.eligible=!document.hidden&&document.hasFocus();
+  },true); });
+  document.addEventListener('visibilitychange',updateEligibility);
+  window.addEventListener('focus',updateEligibility); window.addEventListener('blur',updateEligibility);
+  window.addEventListener('pagehide',function(){activityEnd('interrupted');});
+  window.addEventListener('storage',function(e){
+    if (!e.key || e.key.indexOf('sd_activity_')!==0) return;
+    var current=_activity.current;
+    _activityRead();
+    if (current) {
+      if (e.key==='sd_activity_manifest') _activity.current=null;
+      else if (S.activityPaused) activityEnd('interrupted');
+      else { var index=S.activityLog.findIndex(function(r){return r.id===current.id;}); if(index>=0)S.activityLog[index]=current; }
+    }
+  });
+  setInterval(function(){_activityTick();},5000);
+}
+// ACTIVITY TELEMETRY END
 
 function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } }
 var _lsWarned = 0;
@@ -1063,6 +1345,13 @@ function setSubjectExamDate(subjId, date) {
   render();
 }
 
+function _calendarDaysUntil(dateStr) {
+  var parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+  if (!parts) return null;
+  var target = new Date(+parts[1], +parts[2] - 1, +parts[3]), today = new Date(Date.now());
+  today.setHours(0, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
 function examDaysLeft() {
   // Prefer a subject-level exam date when the user is scoped to a subject
   var subjDate = null;
@@ -1073,9 +1362,7 @@ function examDaysLeft() {
   }
   var useDate = subjDate || (S.meta && S.meta.examDate);
   if (!useDate) return null;
-  var d = new Date(String(useDate) + 'T23:59:59');
-  if (isNaN(d.getTime())) return null;
-  return Math.ceil((d.getTime() - Date.now()) / 86400000);
+  return _calendarDaysUntil(useDate);
 }
 
 function examSchedulePlan() {
@@ -1093,9 +1380,7 @@ function examSchedulePlan() {
 
 function examDaysLeftForSubject(subj) {
   if (!subj || !subj.examDate) return null;
-  var d = new Date(String(subj.examDate) + 'T23:59:59');
-  if (isNaN(d.getTime())) return null;
-  return Math.ceil((d.getTime() - Date.now()) / 86400000);
+  return _calendarDaysUntil(subj.examDate);
 }
 
 function isCardSuspended(card) {
@@ -1287,6 +1572,7 @@ function _recordQuizAttempt(q, answer, result) {
     modelAnswer: result.modelAnswer || q.answer || '',
     sourceDoc: q.sourceDoc || '', sourceSection: q.sourceSection || '', sourceSectionId: q.sourceSectionId || '',
   };
+  if (typeof _activityQuizRecord === 'function') _activityQuizRecord(q, result);
   S.hist.push(histEntry);
   recordStreak();
   recordAnalyticsAttempt({
@@ -1820,9 +2106,23 @@ async function apiAnthropic(modelId, sys, user, max, temperature, schema) {
   return { text: blk.text, tok: (d.usage?.input_tokens || 0) + (d.usage?.output_tokens || 0) };
 }
 
+// Shared by ordinary, streaming and vision requests. Compatible endpoints keep
+// their separate legacy builder. Astra needs reasoning; Sol/Luna preserve the
+// existing non-reasoning latency and sampling behavior.
+function openAIRequest(modelId, messages, max, temperature, stream) {
+  var reasoning = modelId === 'gpt-6-astra' ? 'low' : 'none';
+  var body = { model: modelId, messages: messages, max_completion_tokens: max };
+  if (/^gpt-6-/.test(modelId)) {
+    body.reasoning_effort = reasoning;
+    if (reasoning !== 'none') body.max_completion_tokens = Math.min(128000, max + 4096);
+  }
+  if (reasoning === 'none' && typeof temperature !== 'undefined') body.temperature = temperature;
+  if (stream) body.stream = true;
+  return body;
+}
+
 async function apiOpenAI(modelId, sys, user, max, temperature, schema) {
-  const body = { model: modelId, max_tokens: max, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] };
-  if (typeof temperature !== 'undefined') body.temperature = temperature;
+  const body = openAIRequest(modelId, [{ role: 'system', content: sys }, { role: 'user', content: user }], max, temperature, false);
   if (schema) {
     var sp = _schemaPayload(schema);
     body.response_format = { type: 'json_schema', json_schema: { name: sp.name, strict: false, schema: sp.schema } };
@@ -1834,13 +2134,15 @@ async function apiOpenAI(modelId, sys, user, max, temperature, schema) {
   if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(extractErrMsg(e, r.status)); }
   const d = await r.json();
   if (d.choices?.[0]?.finish_reason === 'length') toast('Response cut off at token limit — narrow your scope for full coverage');
-  var content = d.choices[0].message.content;
+  var content = d.choices?.[0]?.message?.content;
+  if (typeof content !== 'string' || !content.trim()) throw new Error(d.choices?.[0]?.message?.refusal || 'No text response from OpenAI; try a larger output budget or another model');
   return { text: schema ? _schemaText(pj(content), schema) : content, tok: d.usage?.total_tokens || 0 };
 }
 
 async function apiGoogle(modelId, sys, user, max, temperature, schema) {
-  const generationConfig = { maxOutputTokens: max, responseMimeType: 'application/json' };
-  if (typeof temperature !== 'undefined') generationConfig.temperature = temperature;
+  const generationConfig = { maxOutputTokens: max };
+  if (schema) generationConfig.responseMimeType = 'application/json';
+  if (typeof temperature !== 'undefined' && !/^gemini-3/.test(modelId)) generationConfig.temperature = temperature;
   if (schema) generationConfig.responseSchema = _googleSchema(schema.schema);
   const r = await fetch('/proxy/google', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1851,7 +2153,8 @@ async function apiGoogle(modelId, sys, user, max, temperature, schema) {
   const d = await r.json();
   const cand = d.candidates && d.candidates[0];
   if (!cand?.content?.parts?.[0]) throw new Error(d.promptFeedback?.blockReason || 'No response from Gemini');
-  var text = cand.content.parts[0].text;
+  var text = cand.content.parts.filter(function(p) { return !p.thought && typeof p.text === 'string'; }).map(function(p) { return p.text; }).join('');
+  if (!text) throw new Error('No text response from Gemini');
   return { text: schema ? _schemaText(pj(text), schema) : text, tok: d.usageMetadata?.totalTokenCount || 0 };
 }
 
@@ -1905,7 +2208,7 @@ function getModelPriority(model, task) {
 
 function getModelTryList(task) {
   if (!S.cfg.autoFallback) return [S.cfg.activeModel];
-  return MODELS.slice().filter(function(m) { return m.id === S.cfg.activeModel || hasKey(m.prov); }).sort(function(a, b) {
+  return MODELS.slice().filter(function(m) { return m.id === S.cfg.activeModel || (hasKey(m.prov) && !m.optIn); }).sort(function(a, b) {
     var pa = getModelPriority(a, task);
     var pb = getModelPriority(b, task);
     if (pa !== pb) return pa - pb;
@@ -2114,7 +2417,7 @@ async function streamGrade(q, answer, onChunk) {
     if (model.prov === 'openai') {
       r = await fetch('/proxy/openai', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: model.id, max_tokens: max, temperature: 0, stream: true, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] }),
+        body: JSON.stringify(openAIRequest(model.id, [{ role: 'system', content: sys }, { role: 'user', content: user }], max, 0, true)),
         signal: _sig(),
       });
     } else {
@@ -2157,7 +2460,7 @@ async function streamGenerate(sys, user, max, onChunk, schema) {
     if (model.prov === 'openai') {
       r = await fetch('/proxy/openai', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: model.id, max_tokens: max, temperature: 0.7, stream: true, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] }),
+        body: JSON.stringify(openAIRequest(model.id, [{ role: 'system', content: sys }, { role: 'user', content: user }], max, 0.7, true)),
         signal: _sig(),
       });
     } else {
@@ -2321,7 +2624,10 @@ async function validateModels() {
         return;
       }
       var data = await res.json();
-      if (Array.isArray(data.models) && data.models.length > 0) {
+      if (data.complete === false) {
+        delete _liveModelIds[prov];
+        results[prov] = { state: 'unverified', detail: 'provider returned a partial model list; availability is unknown' };
+      } else if (Array.isArray(data.models) && data.models.length > 0) {
         _liveModelIds[prov] = new Set(data.models);
         results[prov] = { state: 'ok', detail: data.models.length + ' live model IDs', count: data.models.length };
         changed = true;
@@ -2337,11 +2643,11 @@ async function validateModels() {
   _deadModels = new Set();
   MODELS.forEach(function(m) {
     var live = _liveModelIds[m.prov];
-    if (live && !live.has(m.id)) _deadModels.add(m.id);
+    if (live && !live.has(m.id) && !(m.availabilityIds || []).some(function(id) { return live.has(id); })) _deadModels.add(m.id);
   });
   // Auto-switch away from a dead active model
   if (_deadModels.has(S.cfg.activeModel)) {
-    var fallback = MODELS.find(function(m) { return hasKey(m.prov) && !_deadModels.has(m.id); });
+    var fallback = MODELS.find(function(m) { return hasKey(m.prov) && !m.optIn && !_deadModels.has(m.id); });
     if (fallback) {
       S.cfg.activeModel = fallback.id;
       saveCfg();
@@ -2460,6 +2766,10 @@ async function rateCard(cardId, ratingNum) {
   if (!lib) { toast('FSRS library not loaded yet — reload the page'); return; }
   var card = S.cards.find(function(c) { return c.id === cardId; });
   if (!card) return;
+  if (!rateCard.pending) rateCard.pending = new Set();
+  if (rateCard.pending.has(cardId)) return false;
+  rateCard.pending.add(cardId);
+  var activityContext = typeof _activityContext === 'function' ? _activityContext('review', S.todayActive ? 'card:' + S.todayIdx : 'card:' + cardId + ':' + Date.now()) : null;
   try {
     var f = lib.fsrs(lib.generatorParameters());
     var fsrsCard = card.fsrs || lib.createEmptyCard();
@@ -2481,6 +2791,7 @@ async function rateCard(cardId, ratingNum) {
         console.warn('[studium] review event was not saved:', error && error.message);
       }),
     ]);
+    if (typeof _activityRecord === 'function') _activityRecord(activityContext, card, {itemKey:'card:'+cardId,grading:'self',assisted:null});
     recordStreak();
     if (S.todayActive && S.todayStats) {
       S.todayStats.cards++;
@@ -2496,6 +2807,8 @@ async function rateCard(cardId, ratingNum) {
   } catch(e) {
     toast('Rating error: ' + e.message);
     return false;
+  } finally {
+    rateCard.pending.delete(cardId);
   }
 }
 
@@ -2599,6 +2912,7 @@ async function _generateWeakTopicQs(N) {
 var FOCUS_SIZES = { quick: 8, standard: 16, deep: 30 };
 
 async function startTodaySession(size) {
+  if (typeof activityStart === 'function') { activityEnd('interrupted'); activityStart('review'); }
   size = FOCUS_SIZES[size] ? size : 'standard';
   var cap = FOCUS_SIZES[size];
   S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false; S.todayActive = false;
@@ -2630,6 +2944,9 @@ async function startTodaySession(size) {
 }
 
 function endTodaySession() {
+  var pending = document.getElementById('today-q-ans') || document.getElementById('typed-card-ans');
+  if (pending && pending.value.trim() && !S.todayResult && !confirm('End this session with an unsubmitted answer?')) return;
+  if (typeof activityEnd === 'function') activityEnd(S.todayIdx >= S.todayQ.length ? 'completed' : 'interrupted');
   S.todayActive = false; S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false;
   S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayStats = null;
   render();
@@ -2663,6 +2980,7 @@ function _recordTodaySessionQuiz(q, result) {
 }
 
 function renderSessionSummary() {
+  if (typeof activityEnd === 'function') activityEnd('completed');
   var st = S.todayStats || { start: Date.now(), quiz: [], cards: 0, again: 0, byTopic: {} };
   var durMin = Math.max(1, Math.round((Date.now() - st.start) / 60000));
   var nQuiz = st.quiz.length;
@@ -2745,6 +3063,8 @@ async function todaySubmitQ() {
   var item = S.todayQ[S.todayIdx];
   if (!item || item.type !== 'quiz') return;
   var q = item.q;
+  if (S.todayResult || S.todayGrading) return;
+  if (typeof _activityContext === 'function') q._activityContext = _activityContext('review', 'quiz:' + S.todayIdx);
   // Fast JS path for cloze questions (no LLM needed)
   if (q.type === 'cloze') {
     var clozeResult = gradeCloze(q, a);
@@ -2761,6 +3081,7 @@ async function todaySubmitQ() {
   // Fast JS path for numeric answers
   var autoResult = _tryNumericGrade(q, a);
   if (autoResult) {
+    q._activityGrading = 'deterministic';
     S.todayGrading = null;
     S.todayResult = autoResult;
     _recordQuizAttempt(q, a, autoResult);
@@ -4203,13 +4524,7 @@ function renderStats() {
   var attempts = getAnalyticsAttempts().filter(function(attempt) { return _attemptInScope(attempt); });
   var eligibleCards = _cardsForScope();
   var mastered = eligibleCards.filter(fsrsIsMastered).length;
-  var header = '<div class="rowsb" style="margin-bottom:20px">'
-    + '<div><p class="ph" style="margin:0">Analytics</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
-    + '<div class="row" style="gap:8px">'
-    + (S.hist.length ? '<button class="btn bg btn-sm" onclick="if(confirm(\'Clear all quiz history and analytics?\')){S.hist=[];_dbClear(\'hist\');clearAnalyticsData();render()}">Clear History</button>' : '')
-    + (insights.sessionCount || S.analytics.currentSession ? '<button class="btn bg btn-sm" onclick="if(confirm(\'Reset all saved analytics?\')){clearAnalyticsData();render()}">Reset Analytics</button>' : '')
-    + '</div>'
-    + '</div>';
+  var header = '<h2 class="sh">Earlier quiz analytics</h2>';
 
   function scard(val, lbl, col) {
     return '<div class="sc"><p class="sv" style="color:' + col + '">' + esc(String(val)) + '</p><p class="sl">' + lbl + '</p></div>';
@@ -4295,7 +4610,7 @@ function renderStats() {
   var studyPlanHTML = '';
   if (insights.weakTopics.length && S.docs.length) {
     studyPlanHTML = '<div class="card" style="margin-bottom:16px">'
-      + '<p class="sh">Study plan</p>'
+      + '<p class="sh">Suggested practice topics</p>'
       + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">Targeted practice for your weak areas</p>'
       + insights.weakTopics.slice(0, 3).map(function(item) {
           return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd)">'
@@ -4344,8 +4659,8 @@ function renderStats() {
 // ════════════════════════════════════════════
 // ── Solve intent (worked solution + self-verify) ──────────────────────────────
 function renderSolve() {
-  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Home</button>';
-  var header = '<p class="ph" style="margin:0 0 16px">Solve</p>';
+  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Study modes</button>';
+  var header = '<p class="ph" style="margin:0 0 16px">Work through a problem</p>';
 
   if (S.solveBusy) {
     return back + header + '<div class="card" style="text-align:center;padding:44px"><div class="spin"></div>'
@@ -4390,6 +4705,7 @@ async function startSolve() {
   var problem = el ? el.value.trim() : (S.solveInput || '');
   if (!problem) { toast('Enter a problem to solve.'); return; }
   if (!hasKey(getActiveModel().prov)) { toast('Add an API key in Settings first.'); setTab('settings'); return; }
+  var activityContext = typeof _activityContext === 'function' ? _activityContext('solve', 'solution:' + Date.now()) : null;
   S.solveInput = problem; S.solveBusy = true; S.solveResult = null; render();
   var notes = '';
   if (S.docs.length) { try { var ctx = studyContext(); if (ctx && ctx.text) notes = contextText(ctx.text).slice(0, 6000); } catch (e) {} }
@@ -4401,6 +4717,7 @@ async function startSolve() {
     if (!r || !Array.isArray(r.steps)) throw new Error('Could not produce a structured solution');
     r.problem = problem;
     S.solveResult = r;
+    if (typeof _activityRecord === 'function') _activityRecord(activityContext, {}, {kind:'resource',grading:'ai',assisted:true});
   } catch (e) {
     toast('Solve failed: ' + e.message);
   } finally {
@@ -4733,153 +5050,64 @@ function renderStudy() {
 }
 
 function _intentOnclick(id) {
-  return id === 'review' ? "startTodaySession('standard')" : "goStudyIntent('" + id + "')";
+  if (id === 'library') return "setTab('library')";
+  return id === 'review' ? "startTodaySession(S.studySize || 'standard')" : "goStudyIntent('" + id + "')";
+}
+function studyModeDefinitions() {
+  return [
+    ['review', 'Review due cards', 'Use this when scheduled cards need another retrieval attempt.', 'No AI needed for cards; optional AI questions. Feedback after reveal.'],
+    ['drill', 'Practice recall', 'Use this when you want to retrieve definitions, ideas or reasoning from notes.', 'AI required to generate questions; cloze answers are then checked without AI. Feedback after each answer.'],
+    ['exam', 'Timed test', 'Use this when you want a timed sample of what you can retrieve.', 'AI required. Feedback after the test; scores are provisional.'],
+    ['learn', 'Understand a section', 'Use this when you need a guided explanation before independent practice.', 'AI required. Explanations available immediately; check against your notes.'],
+    ['explain', 'Explain from memory', 'Use this when you want to reconstruct a concept, argument or proof.', 'AI required for feedback after your explanation. A verdict does not establish understanding.'],
+    ['solve', 'Work through a problem', 'Use this after your own attempt to compare a worked solution.', 'AI required. Shows a worked solution immediately; this is assisted study.'],
+    ['quant', 'Quant practice', 'Use this for short numerical questions from your own bank.', 'No AI needed. Immediate checks, or timed practice.']
+  ];
+}
+function studyModeAvailable(id) {
+  var cards = _cardsForScope();
+  var docs = _sectionsForScope().length > 0;
+  var keyed = hasKey(getActiveModel().prov);
+  if (id === 'library' || id === 'quant') return true;
+  if (id === 'review') return cards.some(function(c) { return !c.fsrs || !c.fsrs.reps || fsrsIsDue(c.fsrs); });
+  if (id === 'drill') return docs && keyed;
+  if (id === 'solve') return keyed;
+  return docs && keyed;
 }
 
-// Pick the highest-impact session for the user's current state, with a plain
-// reason grounded in learning science. Goal: comprehension, grades, and skill.
 function recommendSession() {
-  if (!S.docs.length) return null;
+  var cards = _cardsForScope();
+  var due = cards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); }).length;
   var plan = examSchedulePlan();
-  var scopedCards = _cardsForScope();
-  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); }).length;
-  var insights = getScopedAnalyticsInsights();
-  var weak = insights.weakTopics || [];
-  var readiness = (plan.days !== null) ? computeReadiness() : null;
-  var secs = []; try { secs = _sectionsForScope(); } catch (e) {}
-  _migrateCoverageIdentity();
-  var untested = secs.filter(function(s) { var c = _coverageForSection(s); return (c.quizzed || 0) === 0 && (c.carded || 0) === 0; }).length;
-  var dayWord = function(n) { return n + ' day' + (n === 1 ? '' : 's'); };
-
-  // 1 — Exam imminent: test under real conditions, but clear a big spaced backlog first.
-  if (plan.days !== null && plan.days <= 7) {
-    if (due >= 15) return { id: 'review', reason: 'Your exam is in ' + dayWord(Math.max(0, plan.days)) + ' and ' + due + ' cards are due. Clear the spaced-review backlog first so nothing you already learned slips before the test.', cta: 'Start review' };
-    return { id: 'exam', reason: 'Your exam is in ' + dayWord(Math.max(0, plan.days)) + (readiness ? ' and readiness is ' + readiness.pct + '%' : '') + '. A timed mock under real conditions is the most effective way to find and fix what will cost you marks — testing yourself beats re-reading (the testing effect).', cta: 'Start mock exam' };
-  }
-  // 2 — Due backlog: spaced retrieval is the highest-yield daily action.
-  if (due >= 5) {
-    return { id: 'review', reason: due + ' cards are due. Reviewing them right as you’re about to forget locks them in for the least effort — the spacing effect is the backbone of durable memory.', cta: 'Start review' };
-  }
-  // 3 — Un-studied material: comprehension must precede retrieval.
-  if (untested >= 1 && due < 5) {
-    return { id: 'learn', reason: 'You have ' + untested + ' section' + (untested === 1 ? '' : 's') + ' you haven’t worked through yet. Build understanding first with a grounded study guide — you can’t recall what you never encoded.', cta: 'Start learning' };
-  }
-  // 4 — One stubborn weak topic: self-explanation repairs deep gaps.
-  if (weak.length && (weak.length === 1 || weak[0].accuracy < 40)) {
-    return { id: 'explain', reason: 'You’re weakest on ' + esc(weak[0].topic) + ' (' + weak[0].accuracy + '%). Explaining it in your own words is the fastest way to expose and patch the gap — the Feynman technique.', cta: 'Explain it back' };
-  }
-  // 5 — Several weak topics: targeted retrieval practice builds breadth.
-  if (weak.length >= 2) {
-    return { id: 'drill', reason: 'You’re shaky on ' + weak.slice(0, 3).map(function(w) { return esc(w.topic); }).join(', ') + '. Pulling answers from memory (retrieval practice) turns weak topics solid far faster than re-reading.', cta: 'Start drilling' };
-  }
-  // 6 — Caught up: extend coverage, else keep retrieval sharp.
-  if (untested >= 1) return { id: 'learn', reason: 'You’re caught up on review. Extend your coverage by working through new material while it’s fresh.', cta: 'Learn something new' };
-  if (scopedCards.length) return { id: 'exam', reason: 'You’re caught up. A quick timed test keeps retrieval sharp and proves you can perform under pressure, not just recognize the material.', cta: 'Test yourself' };
-  return { id: 'review', reason: 'Generate a few flashcards in Library, then come back — daily spaced review is what makes it stick.', cta: 'Start review' };
+  var weak = getScopedAnalyticsInsights().weakTopics || [];
+  if (due) return { id: 'review', reason: due + ' cards in this scope are due for another retrieval attempt.', cta: 'Review due cards' };
+  // Exam day itself (0) is excluded: a practice test on the day is not the useful next step.
+  if (plan.days !== null && plan.days >= 1 && plan.days <= 7 && studyModeAvailable('exam'))
+    return { id: 'exam', reason: 'An exam is scheduled in ' + plan.days + (plan.days === 1 ? ' day' : ' days') + '. A timed sample can help identify gaps; it cannot predict your exam result.', cta: 'Configure timed test' };
+  if (weak.length && studyModeAvailable('drill')) return { id: 'drill', reason: 'Recorded attempts suggest revisiting ' + weak.slice(0, 2).map(function(w) { return w.topic; }).join(', ') + '. Use a fresh attempt to check what remains difficult.', cta: 'Practice recall' };
+  if (studyModeAvailable('review')) return { id: 'review', reason: 'These cards have no review recorded here yet. Try a small first session.', cta: 'Review cards' };
+  if (studyModeAvailable('drill')) return { id: 'drill', reason: 'Try a short retrieval attempt from the selected notes. Missing records do not mean you have never studied this material.', cta: 'Practice recall' };
+  if (_sectionsForScope().length && !hasKey(getActiveModel().prov))
+    return { id: 'library', reason: 'Generated practice from these notes needs an AI provider key (Settings), and only where your course permits AI. Without one, write your own cards in Library and review them here.', cta: 'Open Library' };
+  return { id: 'library', reason: cards.length ? 'No cards are due in this scope. Add or select notes for another kind of practice, or choose Quant practice below.' : 'Add your notes or self-authored cards to begin. Quant practice also works with a pasted question bank.', cta: 'Open Library' };
 }
 
 function renderStudyHome() {
-  var plan = examSchedulePlan();
-  var scopedCards = _cardsForScope();
-  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); });
-  var neverReviewed = scopedCards.filter(function(c) { return !c.fsrs || !c.fsrs.reps; });
-  var cap = plan.cram && due.length ? 0 : plan.cap;
-  var total = due.length + Math.min(neverReviewed.length, cap);
-  var retention = fsrsAvgRetention(scopedCards);
-  var insights = getScopedAnalyticsInsights();
-  var hasDocs = S.docs.length > 0;
-
   var rec = recommendSession();
-  var greeting = '<div style="margin-bottom:24px">'
-    + '<p class="ph" style="margin:0;margin-bottom:4px">' + (rec ? 'Ready to study?' : 'What do you want to do?') + '</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + (rec ? 'We picked the highest-impact session for where you are right now.' : 'Pick a session type — the app will guide you through it.') + '</p>'
-    + '</div>';
-
-  // Stats ribbon
-  var retLabel = retention !== null ? retention + '%' : '—';
-  var readiness = (plan.days !== null) ? computeReadiness() : null;
-  var statsRibbon = '<div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">'
-    + _miniStat(String(total), 'Due today', '#4c79f2')
-    + _miniStat(retLabel, 'Retention', retention !== null ? (retention >= 80 ? '#49c47e' : retention >= 60 ? '#c49a3a' : '#d05555') : 'var(--mut)')
-    + (readiness ? _miniStat(readiness.pct + '%', 'Readiness', readiness.pct >= 80 ? '#49c47e' : readiness.pct >= 55 ? '#c49a3a' : '#d05555') : '')
-    + (S.streak.count >= 2 ? _miniStat(S.streak.count + 'd', 'Streak', '#f4a24a') : '')
-    + '</div>';
-
-  function intent(id, icon, title, desc, primary, disabled) {
-    var onclick = disabled ? '' : ' onclick="' + _intentOnclick(id) + '"';
-    var disStyle = disabled ? 'opacity:.38;cursor:default;' : '';
-    return '<div class="card" style="' + disStyle + 'margin-bottom:12px;cursor:pointer;border-left:3px solid ' + (primary ? 'var(--acc)' : 'var(--brd2)') + '"' + onclick + '>'
-      + '<div class="rowsb"><div style="display:flex;align-items:center;gap:14px">'
-      + icon
-      + '<div><p style="font-family:var(--sans);font-size:15px;font-weight:700;color:var(--tx);margin-bottom:2px">' + title + (primary ? ' <span style="font-size:10px;font-weight:700;color:var(--acc);background:var(--acc-b,transparent);border:1px solid var(--acc);border-radius:8px;padding:1px 6px;vertical-align:middle;margin-left:4px;letter-spacing:.04em">RECOMMENDED</span>' : '') + '</p>'
-      + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">' + desc + '</p></div></div>'
-      + (primary ? '<span style="font-family:var(--sans);font-size:12px;color:var(--acc);font-weight:700">&#x25B6;</span>' : '<span style="color:var(--dim)">&#x25B6;</span>')
-      + '</div></div>';
-  }
-
-  var recId = rec ? rec.id : null;
-  function iconBox(col, paths) {
-    var ia = 'width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-    return '<div style="width:40px;height:40px;border-radius:10px;background:' + col + '1a;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:' + col + '"><svg ' + ia + '>' + paths + '</svg></div>';
-  }
-  var SVG = {
-    // RotateCcw — spaced repetition cycling through cards
-    review:  iconBox('var(--acc)', '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
-    // Target / bullseye — focused, targeted practice
-    drill:   iconBox('#c49a3a',    '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'),
-    // ClipboardList — formal test with questions
-    exam:    iconBox('#e07b3a',    '<rect x="9" y="2" width="6" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>'),
-    // BookOpen — reading and studying new material
-    learn:   iconBox('#4c79f2',    '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'),
-    // MessageSquare — explaining in your own words
-    explain: iconBox('#7c5cbf',    '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
-    // CheckSquare — a worked, self-checked solution
-    solve:   iconBox('#35b59b',    '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
-    // Divide — quant rapid-fire over your own bank
-    quant:   iconBox('#d4a23a',    '<circle cx="12" cy="6" r="1"/><line x1="5" y1="12" x2="19" y2="12"/><circle cx="12" cy="18" r="1"/>'),
-  };
-  var DEF = [
-    ['review', 'Review', total > 0 ? total + ' cards due · weak-topic recall · consolidation' : 'Catch up on cards + active recall on weak topics'],
-    ['drill', 'Drill', 'Free-recall questions or cloze · auto-graded or LLM-graded'],
-    ['exam', 'Mock Exam', 'Timed, scored test · feedback withheld until end · seeds review'],
-    ['learn', 'Learn New', 'Grounded study guide for a section · on-demand explanations'],
-    ['explain', 'Explain-back', 'You explain a topic · AI finds gaps against your notes → cards'],
-    ['solve', 'Solve', 'Work a hard problem step by step · self-checked solution'],
-    ['quant', 'Quant Drill', 'Your own question bank · rapid-fire · timed · instant scoring'],
-  ];
-  var renderList = function(excludeId) {
-    return DEF.filter(function(d) { return d[0] !== excludeId; })
-      // Quant Drill runs on its own pasted bank — usable even before any docs are uploaded.
-      .map(function(d) { return intent(d[0], SVG[d[0]], d[1], d[2], false, d[0] !== 'quant' && !hasDocs); }).join('');
-  };
-
-  // No recommendation (e.g., no documents yet) → show the full menu as before.
-  if (!rec) {
-    var noDocs = !hasDocs ? '<div class="card" style="border-left:3px solid var(--acc);margin-bottom:16px">'
-      + '<p style="font-family:var(--sans);font-size:14px;color:var(--mut)">Upload study material in <strong onclick="setTab(\'library\')" style="color:var(--acc);cursor:pointer">Library</strong> to start a session.</p>'
-      + '</div>' : '';
-    return greeting + noDocs + statsRibbon + renderList(null);
-  }
-
-  // Recommendation present → lead with one obvious choice; the rest stay tucked away.
-  var RNAME = { review: 'Review', drill: 'Drill', exam: 'Mock Exam', learn: 'Learn New', explain: 'Explain-back' };
-  var banner = '<div class="card" style="border:1.5px solid var(--acc);margin-bottom:14px">'
-    + '<p style="font-family:var(--sans);font-size:11px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">&#x2605; Recommended for you</p>'
-    + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">' + SVG[rec.id]
-    + '<p style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--tx)">' + (RNAME[rec.id] || 'Review') + '</p></div>'
-    + '<p style="font-family:var(--serif);font-size:14.5px;line-height:1.65;color:var(--mut);margin-bottom:16px">' + rec.reason + '</p>'
-    + '<button class="btn bp" style="padding:11px 26px" onclick="' + _intentOnclick(rec.id) + '">' + esc(rec.cta) + ' &rarr;</button>'
-    + '</div>';
-
-  var moreToggle = '<div style="text-align:center;margin-top:10px">'
-    + '<button onclick="toggleMoreIntents()" style="background:none;border:none;cursor:pointer;font-family:var(--sans);font-size:12.5px;color:var(--mut);padding:6px">'
-    + (_showMoreIntents ? 'Hide other sessions &#x25B4;' : 'Something else? Choose another session &#x25BE;')
-    + '</button></div>';
-  var moreBlock = _showMoreIntents
-    ? '<p style="font-family:var(--sans);font-size:11px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;margin:14px 0 10px">Other session types</p>' + renderList(rec.id)
-    : '';
-
-  return greeting + statsRibbon + banner + moreToggle + moreBlock;
+  var defs = studyModeDefinitions();
+  var selected = defs.find(function(d) { return d[0] === rec.id; });
+  var size = S.studySize || 'standard';
+  var sizes = [['quick','Quick · up to 8 cards'],['standard','Standard · up to 16 cards'],['deep','Deep · up to 30 cards']];
+  var sizePicker = '<label class="study-label">Review size<select class="inp" onchange="S.studySize=this.value">' + sizes.map(function(x) { return '<option value="' + x[0] + '"' + (size === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>';
+  var modes = defs.map(function(d) {
+    var available = studyModeAvailable(d[0]);
+    return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><p class="mode-meta">' + d[3] + '</p><button class="btn bg"' + (available ? ' onclick="' + _intentOnclick(d[0]) + '"' : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : 'Needs ' + (d[0] === 'review' ? 'due or new cards' : d[0] === 'drill' ? 'notes in this scope' : 'notes / configured AI')) + '</button></article>';
+  }).join('');
+  return '<div class="study-heading"><h1 class="ph">Study</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
+    + '<p class="mode-meta">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>' + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
+    + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
+    + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + rec.cta + '</button></section>'
+    + '<details class="mode-chooser"' + (_showMoreIntents ? ' open' : '') + '><summary>Choose a different mode · 7 options</summary><div class="mode-grid">' + modes + '</div></details>';
 }
 
 function _miniStat(val, lbl, col) {
@@ -4893,8 +5121,8 @@ function _miniStat(val, lbl, col) {
 function renderDrill() {
   var back = '<div class="rowsb" style="margin-bottom:20px">'
     + '<div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Home</button>'
-    + '<p class="ph" style="margin:0">Drill</p></div>'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Study modes</button>'
+    + '<p class="ph" style="margin:0">Practice recall</p></div>'
     + '</div>';
   return back + renderQuiz();
 }
@@ -6137,6 +6365,7 @@ function startQuantDrill(bankId, mode, durationSec) {
   var items = _filterBankItems(bank);
   if (!items.length) { toast('No items match the current filter. Clear it or widen the selection.'); return; }
   if (_quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
+  if (typeof activityStart === 'function') { activityEnd('interrupted'); activityStart('quant'); }
   var m = mode === 'timed' ? 'timed' : mode === 'learn' ? 'learn' : 'practice';
   S.quant = {
     active: true, finished: false,
@@ -6192,10 +6421,14 @@ function quantSubmit() {
   var inp = document.getElementById('quant-input');
   var val = inp ? inp.value.trim() : '';
   if (!val) return;
+  if (sess.showResult) return;
+  var activityContext = typeof _activityContext === 'function' ? _activityContext('quant', 'quant:' + sess.attempts.length) : null;
   var confidence = sess.confidence || 'unsure';
   sess.confidence = 'unsure'; // reset to the default for the next question
   var item = sess.items[sess.idx];
   var res = gradeQuantAnswer(item, val);
+  if (typeof _activityRecord === 'function') _activityRecord(activityContext, item, {grading:'deterministic',outcome:res.correct?'correct':'incorrect',assisted:!!sess.activityHintSeen});
+  sess.activityHintSeen = false;
   var st = sess.stats[sess.idx] || (sess.stats[sess.idx] = { seen: 0, wrong: 0, streak: 0 });
   var ms = Math.max(0, Date.now() - (sess.itemStartedAt || Date.now()));
   st.seen++;
@@ -6238,7 +6471,9 @@ function quantNext() {
 }
 
 function quantSkip() {
-  var sess = S.quant; if (!sess || !sess.active || sess.timeUp) return;
+  var sess = S.quant; if (!sess || !sess.active || sess.timeUp || sess.showResult) return;
+  if (typeof _activityContext === 'function') _activityRecord(_activityContext('quant', 'quant:' + sess.attempts.length), sess.items[sess.idx], {outcome:'skipped',grading:'none',assisted:!!sess.activityHintSeen});
+  sess.activityHintSeen = false;
   var item = sess.items[sess.idx];
   var st = sess.stats[sess.idx] || (sess.stats[sess.idx] = { seen: 0, wrong: 0, streak: 0 });
   var ms = Math.max(0, Date.now() - (sess.itemStartedAt || Date.now()));
@@ -6261,6 +6496,7 @@ function quantSkip() {
 function quantToggleHint() {
   var sess = S.quant; if (!sess || !sess.active || sess.timeUp) return;
   sess.showHint = !sess.showHint;
+  if (sess.showHint) sess.activityHintSeen = true;
   render();
 }
 
@@ -6281,6 +6517,7 @@ function endQuantDrill() {
   var sess = S.quant; if (!sess) return;
   if (_quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
   sess.active = false; sess.finished = true;
+  if (typeof activityEnd === 'function') activityEnd('completed');
   sess.elapsedSec = Math.max(1, Math.round((Date.now() - sess.startTime) / 1000));
   if ((sess.answered || 0) + (sess.skipped || 0) > 0) { try { recordStreak(); } catch (e) {} try { logQuantSession(sess); } catch (e) {} }
   render();
@@ -6541,8 +6778,8 @@ function _quantReference(item) {
 
 function _quantBack() {
   return '<div class="rowsb" style="margin-bottom:20px"><div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Home</button>'
-    + '<p class="ph" style="margin:0">Quant Drill</p></div></div>';
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Study modes</button>'
+    + '<p class="ph" style="margin:0">Quant practice</p></div></div>';
 }
 
 function renderQuant() {
@@ -7135,79 +7372,40 @@ function renderWorklogOps() {
     + (pending.length ? '<button class="btn bg btn-sm" onclick="retryPendingWork()">Retry ' + pending.length + '</button>' : '<span style="font-family:var(--sans);font-size:11px;color:var(--ok)">All durable</span>') + '</div>'
     + draft + rows + '</div>';
 }
+function setProgressView(view) {
+  S.progressView = ['overview','learning','activity','worklog'].indexOf(view) >= 0 ? view : 'overview'; render();
+}
+function setProgressPeriod(period) {
+  S.progressPeriod = ['week','30d','all'].indexOf(period) >= 0 ? period : 'week'; render();
+}
 function renderProgress() {
-  var plan = examSchedulePlan();
-  var readiness = (plan.days !== null) ? computeReadiness() : null;
-
-  var readinessSection = '';
-  if (readiness) {
-    var col = readiness.pct >= 80 ? '#49c47e' : readiness.pct >= 55 ? '#c49a3a' : '#d05555';
-    var gapText = readiness.gaps.length
-      ? '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:6px">Untested: ' + readiness.gaps.map(function(g) { return esc(g); }).join(' · ') + '</p>' : '';
-    var weakText = readiness.weakTopics.length
-      ? '<p style="font-family:var(--sans);font-size:12px;color:var(--warn);margin-top:4px">Weak: ' + readiness.weakTopics.map(function(t) { return esc(t); }).join(' · ') + '</p>' : '';
-    readinessSection = '<div class="card" style="margin-bottom:14px;border-left:3px solid ' + col + '">'
-      + '<div class="rowsb" style="margin-bottom:8px">'
-      + '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Exam Readiness</p>'
-      + '<span style="font-family:var(--sans);font-size:22px;font-weight:700;color:' + col + '">' + readiness.pct + '%</span></div>'
-      + '<div class="prog" style="margin-bottom:6px"><div class="pf" style="width:' + readiness.pct + '%;background:' + col + '"></div></div>'
-      + readinessProvenanceHTML(readiness, '12px')
-      + gapText + weakText + '</div>';
-  }
-
-  // G6: Calibration card
-  var calibration = S.meta.calibration || { total: 0, overconfident: 0 };
-  var calibCard = calibration.total >= 5
-    ? (function() {
-        var pct = Math.round(calibration.overconfident / calibration.total * 100);
-        var col = pct >= 30 ? '#d05555' : pct >= 15 ? '#c49a3a' : '#49c47e';
-        return '<div class="card" style="margin-bottom:14px">'
-          + '<div class="rowsb"><p class="sh" style="margin:0">Confidence calibration</p>'
-          + '<span style="font-family:var(--sans);font-size:18px;font-weight:700;color:' + col + '">' + pct + '% overconfident</span></div>'
-          + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:6px">Of ' + calibration.total + ' graded answers where you felt sure, ' + pct + '% were wrong. '
-          + (pct >= 30 ? 'Study the material more carefully before answering.' : pct >= 15 ? 'Good calibration — review weak areas.' : 'Well calibrated!') + '</p></div>';
-      })()
-    : '';
-
-  // G7: Term-scale study planner
-  var plannerSection = '';
-  if (plan.days !== null && S.docs.length) {
-    var planBtn = S.studyPlan && S.studyPlan.loading
-      ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">Generating plan…</p>'
-      : S.studyPlan && S.studyPlan.plan
-        ? '<div>' + S.studyPlan.plan.split('\n').filter(Boolean).slice(0, 14).map(function(line) {
-            return '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);padding:4px 0;border-bottom:1px solid var(--brd)">' + esc(line) + '</p>';
-          }).join('') + '</div>'
-          + '<button class="btn bg btn-sm" style="margin-top:10px" onclick="genStudyPlan()">Regenerate</button>'
-        : '<button class="btn bg btn-sm" onclick="genStudyPlan()">Generate daily study plan</button>';
-    plannerSection = '<div class="card" style="margin-bottom:14px">'
-      + '<p class="sh" style="margin-bottom:10px">Study plan &middot; ' + plan.days + ' days until exam</p>'
-      + planBtn + '</div>';
-  }
-
-  // Focus time (Pomodoro) analytics
-  var _ps = _pomoStats(S.pomoLog, Date.now());
-  var focusCard = '';
-  if (_ps.totalSessions > 0 || _ps.todayMin > 0) {
-    var _tile = function (val, lbl) {
-      return '<div style="flex:1;text-align:center"><div style="font-family:var(--sans);font-size:22px;font-weight:700;color:var(--acc)">' + val + '</div>'
-        + '<div style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:2px">' + lbl + '</div></div>';
-    };
-    focusCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--acc)">'
-      + '<p class="sh" style="margin-bottom:12px">Focus time · Pomodoro</p>'
-      + '<div class="row" style="gap:10px;align-items:stretch">'
-      + _tile(_ps.todayMin + '<span style="font-size:13px;color:var(--mut)"> min</span>', 'Today')
-      + _tile(_ps.todaySessions, 'Sessions today')
-      + _tile(_ps.totalSessions, 'All-time sessions')
-      + _tile(_ps.totalMin >= 60 ? (_ps.totalMin / 60).toFixed(1) + '<span style="font-size:13px;color:var(--mut)"> h</span>' : _ps.totalMin + '<span style="font-size:13px;color:var(--mut)"> min</span>', 'All-time focus')
-      + '</div></div>';
-  }
-  return readinessSection + focusCard + renderWorklogAnalytics() + renderWorklogOps() + calibCard + plannerSection + renderStats();
+  var view = S.progressView || 'overview';
+  var period = S.progressPeriod || 'week';
+  var a = activitySummary(period, Date.now());
+  var tabs = [['overview','Overview'],['learning','Learning'],['activity','Activity'],['worklog','Worklog']].map(function(x) {
+    return '<button class="btn ' + (view === x[0] ? 'bp' : 'bg') + '" aria-pressed="' + (view === x[0]) + '" onclick="setProgressView(\'' + x[0] + '\')">' + x[1] + '</button>';
+  }).join('');
+  var filters = view === 'worklog' ? '<p class="mode-meta">Worklog uses its own period and workflow lanes below. It records exported actuals, separately from app activity.</p>' : '<div class="progress-filters"><label class="study-label">Period<select class="inp" onchange="setProgressPeriod(this.value)">' + [['week','This ISO week'],['30d','Last 30 days'],['all','All time']].map(function(x) { return '<option value="' + x[0] + '"' + (period === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + sectionPicker() + '</div>';
+  var dataMenu = '<details class="progress-data"><summary>Data &amp; privacy</summary><div class="study-controls"><button class="btn bg" onclick="toggleActivityTracking()">' + (S.activityPaused ? 'Resume' : 'Pause') + ' usage logging</button><button class="btn bg" onclick="exportActivity()">Export activity JSON</button><button class="btn bg" onclick="exportBackup()">Export full backup</button><button class="btn bg" onclick="if(confirm(\'Reset legacy quiz analytics? Activity and cards are kept.\')){clearAnalyticsData();render()}">Reset legacy analytics</button></div><p class="mode-meta">Local usage records contain no duplicated note or answer text. Manage restore in Settings.</p></details>';
+  var head = '<div class="study-heading"><h1 class="ph">Progress</h1><p>Observed use and learning evidence, with their limits visible.</p></div><nav class="progress-tabs" aria-label="Progress views">' + tabs + '</nav>' + filters;
+  var warning = (S.activityError ? '<p role="alert" class="card">Usage could not be saved: ' + esc(S.activityError) + '</p>' : '') + (S.activityPaused ? '<p class="mode-meta">Usage logging is paused. New activity will not be recorded.</p>' : '');
+  var body = '';
+  if (view === 'overview') {
+    var pct = a.checked ? Math.round(100 * a.correct / a.checked) + '%' : 'Not measured';
+    body = '<div class="progress-tiles">' + _miniStat(Math.round(a.activeMs / 60000) + ' min','Active app time','var(--acc)') + _miniStat(String(a.sessions),'Recorded sessions','var(--tx)') + _miniStat(String(a.attempts),'Recorded attempts','var(--tx)') + _miniStat(pct,'Checked · n=' + a.checked,'var(--tx)') + '</div><p class="mode-meta">Active app time excludes idle, hidden and AI-waiting time; paper reasoning may be missed. It is never added to Pomodoro or Worklog time. Historical use before logging is unknown.</p>';
+    if (!a.sessions) body += '<p class="card">No usage recorded for this period and scope. Complete a study action to start gathering evidence.</p>';
+    var rec = recommendSession();
+    body += '<section class="card next-action"><p class="eyebrow">One next action</p><h2>' + esc(rec.cta) + '</h2><p>' + esc(rec.reason) + '</p><div class="study-controls"><button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + esc(rec.cta) + '</button><button class="btn bg" onclick="setTab(\'study\')">All study modes</button></div></section>';
+  } else if (view === 'activity') {
+    body = '<p class="mode-meta">Actual recorded sessions in the selected period and scope. Completion describes the session, not mastery.</p>' + renderActivityLog();
+  } else if (view === 'learning') {
+    body = '<section class="card"><h2>Observed attempts</h2><p>' + a.checked + ' checked attempts · ' + a.correct + ' correct · ' + a.selfRated + ' self-ratings · ' + a.assisted + ' assisted attempts · ' + a.delayed + ' delayed repeats.</p><p class="mode-meta">Self-ratings are not objective correctness. Automated checks and AI feedback have different limits. A delayed repeat alone does not establish unaided recall.</p><p>Proof quality and transfer: <strong>not measured</strong> by these totals.</p></section>'
+      + '<details class="card"><summary>Current card scheduling estimates · separate from observed outcomes</summary><p class="mode-meta">Current state for this scope, independent of the period filter. FSRS retention is an estimate, not a test score.</p><p>Estimated retention: ' + (fsrsAvgRetention(_cardsForScope()) === null ? 'not measured' : fsrsAvgRetention(_cardsForScope()) + '%') + '</p></details>'
+      + '<details class="card"><summary>Earlier quiz analytics · all time for this scope</summary><p class="mode-meta">Legacy records are shown separately and are not filtered by the period above. Some older records lack assistance provenance.</p>' + renderStats() + '</details>';
+  } else body = renderWorklogAnalytics() + renderWorklogOps();
+  return head + warning + body + dataMenu;
 }
 
-// ════════════════════════════════════════════
-// G1 — MOCK EXAM
-// ════════════════════════════════════════════
 function setExamConfig(key, val) {
   if (!S.examConfig) S.examConfig = { docName: null, sectionId: null, size: 10 };
   S.examConfig[key] = val || null;
@@ -7216,8 +7414,8 @@ function setExamConfig(key, val) {
 }
 
 function renderExamConfig() {
-  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Home</button>';
-  var header = '<p class="ph" style="margin:0 0 16px">Mock Exam</p>';
+  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Study modes</button>';
+  var header = '<p class="ph" style="margin:0 0 16px">Timed test</p>';
   if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
 
   var cfg = S.examConfig || {};
@@ -7281,6 +7479,7 @@ async function startMockExam() {
     if (doc) { scopeText = '### ' + doc.name + '\n' + doc.content; scopeLabel = doc.name; }
   }
   if (!scopeText) { var ctx = studyContext(); scopeText = ctx.text; scopeLabel = ctx.label; }
+  if (typeof activityStart === 'function') { activityEnd('interrupted'); activityStart('exam', cfg.sectionId || (cfg.docName ? 'doc:' + encodeURIComponent(cfg.docName) : undefined)); }
   showSpin('Building exam (' + size + ' questions)…');
   try {
     var bloomInstr = '\n\nInclude a mix of question levels: ~40% recall, ~35% apply (use the concept in context), ~25% analyze (multi-step or compare). Tag each with "level":"recall|apply|analyze".';
@@ -7338,7 +7537,7 @@ function renderMockExam() {
 
   var header = '<div class="rowsb" style="margin-bottom:14px">'
     + '<div>'
-    + '<p class="ph" style="margin:0">Mock Exam</p>'
+    + '<p class="ph" style="margin:0">Timed test</p>'
     + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:4px">' + esc(me.topic) + '</p>'
     + '</div>'
     + '<div style="text-align:right">'
@@ -7402,6 +7601,7 @@ function submitMockAnswer(skip) {
   var ta = document.getElementById('exam-ans');
   var ans = skip ? '' : (ta ? ta.value.trim() : '');
   if (!skip && !ans) { toast('Write an answer, or tap Skip.'); return; }
+  if (typeof _activityContext === 'function' && !me.questions[qi]._activityContext) me.questions[qi]._activityContext = _activityContext('exam', 'exam:' + qi, me.config && (me.config.sectionId || (me.config.docName ? 'doc:' + encodeURIComponent(me.config.docName) : undefined)));
   me.answers[qi] = { q: me.questions[qi], answer: ans, skipped: !!skip };
 
   // Advance to the next unanswered question (forward first, then wrap)
@@ -7446,6 +7646,7 @@ async function _scoreExam(me) {
     try {
       var r = _tryNumericGrade(a.q, a.answer);
       if (!r && a.q.type === 'cloze') r = gradeCloze(a.q, a.answer);
+      a.q._activityGrading = r ? 'deterministic' : 'ai';
       if (!r) {
         var raw = await streamGrade(a.q, a.answer, function() {});
         r = pj(raw);
@@ -7475,6 +7676,7 @@ async function _scoreExam(me) {
     _autoAddMissedCard(a.q, { score: 0 });
   });
   me.report = { items: results, byTopic: byTopic, score: totalScore, max: maxScore, loading: false };
+  if (typeof activityEnd === 'function') activityEnd('completed');
   render();
 }
 
@@ -7612,8 +7814,8 @@ function toggleExamItem(idx) {
 // ════════════════════════════════════════════
 function renderLearnNew() {
   var secs = studySections();
-  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Home</button>';
-  var header = '<p class="ph" style="margin:0 0 16px">Learn New</p>';
+  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Study modes</button>';
+  var header = '<p class="ph" style="margin:0 0 16px">Understand a section</p>';
 
   if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
 
@@ -7668,6 +7870,7 @@ async function genStudyGuide(sectionTitle) {
   var sec = secs.find(function(s) { return s.title === sectionTitle; });
   var text = sec ? sec.content : '';
   if (!text) { toast('Section content not found.'); return; }
+  var activityContext = typeof _activityContext === 'function' ? _activityContext('learn', 'guide:' + Date.now(), sec.id) : null;
   S.studyGuide = { sectionTitle: sectionTitle, content: '', loading: true };
   render();
   try {
@@ -7677,6 +7880,7 @@ async function genStudyGuide(sectionTitle) {
       1600, 0.4
     );
     S.studyGuide = { sectionTitle: sectionTitle, content: raw.trim(), loading: false };
+    if (typeof _activityRecord === 'function') _activityRecord(activityContext, {sourceDoc:sec.doc,sourceSection:sec.title,sourceSectionId:sec.id}, {kind:'resource',grading:'ai',assisted:true});
   } catch(e) {
     S.studyGuide = null;
     toast('Study guide failed: ' + e.message);
@@ -7707,8 +7911,8 @@ async function explainSection() {
 // G4 — EXPLAIN-BACK (gap analysis → cards)
 // ════════════════════════════════════════════
 function renderExplainBack() {
-  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Home</button>';
-  var header = '<p class="ph" style="margin:0 0 16px">Explain-back</p>';
+  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Study modes</button>';
+  var header = '<p class="ph" style="margin:0 0 16px">Explain from memory</p>';
 
   if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
 
@@ -7755,6 +7959,7 @@ async function analyzeExplanation() {
   var secs = studySections();
   var sec = secs.find(function(s) { return s.title === topic; });
   var sourceText = sec ? sec.content.slice(0, 5000) : '';
+  var activityContext = typeof _activityContext === 'function' ? _activityContext('explain', 'explain:' + Date.now(), sec ? sec.id : undefined) : null;
   S.explainBack = { topic: topic, userText: userText, loading: true, result: null };
   render();
   try {
@@ -7784,6 +7989,7 @@ async function analyzeExplanation() {
       _upsertReviewCard(card);
     });
     S.explainBack = { topic: topic, userText: userText, loading: false, result: raw.trim(), gaps: gaps };
+    if (typeof _activityRecord === 'function') _activityRecord(activityContext, {sourceDoc:sec ? sec.doc : '',sourceSection:topic,sourceSectionId:sec ? sec.id : '',question:topic}, {grading:'unverified',assisted:null});
   } catch(e) {
     S.explainBack = { topic: topic, userText: userText, loading: false, result: null };
     toast('Analysis failed: ' + e.message);
@@ -8499,6 +8705,7 @@ function rebuildTopbar() {
 }
 
 function render() {
+  _activityViewChanged();
   _mathTimers.forEach(clearTimeout); _mathTimers = [];
   updateMapSize();
   buildSidebar();
@@ -8566,7 +8773,16 @@ function _quantTeardown() {
   S.quant = null;
 }
 
+function confirmStudyNavigation() {
+  if (S.tab !== 'study') return true;
+  var typed = ['q-ans','typed-card-ans','today-q-ans','exam-ans','eb-text','solve-in','quant-input'].some(function(id) {
+    var el = document.getElementById(id); return el && String(el.value || '').trim();
+  });
+  var active = S.todayActive || S.todayBuilding || (S.mockExam && S.mockExam.active) || (S.quant && S.quant.active) || (S.queue && S.queue.length && !S.result) || S.solveBusy || (S.explainBack && S.explainBack.loading);
+  return !(typed || active || (S.ans && !S.result)) || confirm('Leave this study view? An in-progress answer or session may be interrupted.');
+}
 function setTab(id) {
+  if (id !== S.tab && !confirmStudyNavigation()) return;
   S.tab = id;
   if (id !== 'study') { S.studyIntent = null; _quantTeardown(); }
   var c = document.getElementById('content');
@@ -8574,10 +8790,13 @@ function setTab(id) {
   render();
 }
 function goStudyIntent(intent) {
+  if (intent !== S.studyIntent && !confirmStudyNavigation()) return;
   if (intent !== 'quant') _quantTeardown();
   S.studyIntent = intent;
   S.tab = 'study';
   if (!intent) {
+    S.todayActive = false;
+    if (S.mockExam) { S.mockExam.active = false; S.mockExam.finished = false; }
     // Clear per-session drill state so stale questions/results don't bleed into the next session
     S.queue = []; S.qi = 0; S.result = null; S.ans = '';
     S.missedQOffer = null; S.confidence = null; _hintShown = false;
@@ -8596,6 +8815,8 @@ function setLibrarySection(sec) {
   render();
 }
 function setSectionScope(id) {
+  if (!confirmStudyNavigation()) { render(); return; }
+  if (typeof activityEnd === 'function') activityEnd('interrupted');
   S.sectionScope = id || 'all';
   // If a subject scope is selected but subjects are stale, fall back to all
   if (S.sectionScope.startsWith('subj:') && activeSubjects().length === 0) {
@@ -8794,13 +9015,10 @@ async function _visionOcrPages(file, badPageNums) {
       } else {
         var resp2 = await fetch('/proxy/openai', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: model.id, max_tokens: 2000, temperature: 0,
-            messages: [{ role: 'user', content: [
+          body: JSON.stringify(openAIRequest(model.id, [{ role: 'user', content: [
               { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64 } },
               { type: 'text', text: 'Transcribe all text from this page. Preserve structure: headings on their own lines, equations in LaTeX. Output ONLY the transcribed text.' },
-            ]}],
-          }),
+            ]}], 2000, 0, false)),
           signal: _sig(),
         });
         if (resp2.ok) {
@@ -8894,6 +9112,8 @@ async function genQuiz() {
     toast('Add an API key in Settings first.');
     setTab('settings'); return;
   }
+  // Start the session only once it can actually run, so refusals never log empty sessions.
+  if (typeof activityStart === 'function') { activityEnd('interrupted'); activityStart('drill'); }
   var ctx = studyContext();
   var count = quizQuestionCount(ctx.text);
   startAnalyticsSession();
@@ -8942,7 +9162,9 @@ async function submitQ() {
   if (!a) return;
   S.ans = a;
   var q = S.queue[S.qi];
-  if (!q) return;
+  if (!q || S.result || _gradingStream) return;
+  if (!q._activityPos) q._activityPos = 'quiz:' + S.qi + ':' + Date.now();
+  if (typeof _activityContext === 'function') q._activityContext = _activityContext('drill', q._activityPos);
   // Fast JS path: cloze grading (no LLM needed)
   if (q.type === 'cloze') {
     var clozeResult = gradeCloze(q, a);
@@ -8958,6 +9180,7 @@ async function submitQ() {
   // Fast JS path for numeric answers
   var autoResult = _tryNumericGrade(q, a);
   if (autoResult) {
+    q._activityGrading = 'deterministic';
     _gradingStream = null;
     S.result = autoResult;
     _recordQuizAttempt(q, a, autoResult);
@@ -9027,7 +9250,7 @@ function skipQ() {
   else { toast('Last question — generate a new set to continue.'); }
 }
 
-function toggleHint() { _hintShown = !_hintShown; render(); }
+function toggleHint() { _hintShown = !_hintShown; if (_hintShown && S.queue[S.qi]) S.queue[S.qi]._activityHintSeen = true; render(); }
 
 // Deliberate practice: after a miss, generate ONE targeted question on the same
 // concept from a different angle and queue it for immediate attempt (desirable
@@ -9098,6 +9321,7 @@ function gradeCloze(q, answer) {
 async function genCloze() {
   if (!S.docs.length) return;
   if (!hasKey(getActiveModel().prov)) { toast('Add an API key in Settings first.'); setTab('settings'); return; }
+  if (typeof activityStart === 'function') { activityEnd('interrupted'); activityStart('drill'); }
   var ctx = studyContext();
   var count = Math.min(12, quizQuestionCount(ctx.text));
   showSpin('Generating cloze questions…');
@@ -9298,10 +9522,10 @@ function selectNode(id) {
 // ════════════════════════════════════════════
 // ACTIONS — BACKUP / EXPORT / IMPORT
 // ════════════════════════════════════════════
-var BACKUP_VERSION = 6;
+var BACKUP_VERSION = 7;
 var BACKUP_ARRAY_FIELDS = [
   'docs', 'cards', 'hist', 'subjects', 'extractWarnings', 'quantBanks', 'quantLog',
-  'quantThemeAcks', 'speedLog', 'checkpointLog', 'pomoLog', 'workLog',
+  'quantThemeAcks', 'speedLog', 'checkpointLog', 'pomoLog', 'workLog', 'activityLog',
 ];
 var BACKUP_OBJECT_FIELDS = ['coverage', 'quantItemStats', 'pomoCfg', 'streak', 'meta', 'profile', 'cfg', 'analytics', 'workExport'];
 
@@ -9316,7 +9540,9 @@ function _requireObjectItems(data, field, identityField) {
 }
 
 function _makeBackupData() {
+  if (typeof _activityTick === 'function') _activityTick();
   return {
+    activityLog: S.activityLog || [], activityPaused: !!S.activityPaused,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     docs: S.docs, cards: S.cards, cmap: S.cmap, hist: S.hist,
@@ -9334,7 +9560,7 @@ function _makeBackupData() {
 }
 
 function _normalizeBackupData(data) {
-  if (!_isPlainObject(data) || [3, 4, 5, BACKUP_VERSION].indexOf(data.version) < 0) {
+  if (!_isPlainObject(data) || [3, 4, 5, 6, BACKUP_VERSION].indexOf(data.version) < 0) {
     throw new Error('Unsupported or invalid Studium backup version');
   }
   var legacy = data.version === 3;
@@ -9348,7 +9574,7 @@ function _normalizeBackupData(data) {
     throw new Error('Backup field "cmap" must be an object or null');
   }
   if (!legacy) {
-    BACKUP_ARRAY_FIELDS.filter(function(field) { return data.version >= 5 || field !== 'workLog'; }).forEach(function(field) {
+    BACKUP_ARRAY_FIELDS.filter(function(field) { return (data.version >= 5 || field !== 'workLog') && (data.version >= 7 || field !== 'activityLog'); }).forEach(function(field) {
       if (!Array.isArray(data[field])) throw new Error('Backup field "' + field + '" must be an array');
     });
     BACKUP_OBJECT_FIELDS.filter(function(field) { return data.version >= 5 || field !== 'workExport'; }).forEach(function(field) {
@@ -9377,12 +9603,23 @@ function _normalizeBackupData(data) {
       throw new Error('Backup field "quantThemeAcks" must contain strings');
     }
   }
+  // Usage telemetry must never block restoring study data: invalid activity rows are
+  // dropped and counted, not allowed to reject the whole backup.
+  var activity = null;
+  if (data.version >= 7) {
+    if (!Array.isArray(data.activityLog)) throw new Error('Backup activityLog must be an array');
+    if (typeof data.activityPaused !== 'boolean') throw new Error('Backup activityPaused must be boolean');
+    activity = _activitySanitize(data.activityLog);
+  }
   var hist = data.hist.map(function(h, i) {
     if (!_isPlainObject(h)) throw new Error('History entries must be objects');
     return h.id ? h : Object.assign({ id: String(h.ts || Date.now()) + '_' + i }, h);
   });
   return {
     version: BACKUP_VERSION,
+    // null = this backup predates activity logging, so current activity is kept as-is.
+    activityLog: activity ? activity.valid : null, activityPaused: activity ? data.activityPaused : null,
+    activityDropped: activity ? activity.dropped : 0,
     docs: data.docs, cards: data.cards, cmap: data.cmap || null, hist: hist,
     subjects: Array.isArray(data.subjects) ? data.subjects : [],
     subjectDocKey: typeof data.subjectDocKey === 'string' ? data.subjectDocKey : '',
@@ -9446,7 +9683,10 @@ async function _applyBackupData(rawData) {
     openaiCompatibleBaseUrl: data.cfg.openaiCompatibleBaseUrl || '',
     usage: _isPlainObject(data.cfg.usage) ? data.cfg.usage : {},
   };
-  _writeLocalBatch([
+  var activityEntries = data.activityLog === null ? [] : [
+    ['sd_activity_manifest', {generation: 'restore_' + Date.now() + '_' + Math.random().toString(36).slice(2), records: data.activityLog}],
+    ['sd_activity_paused', data.activityPaused]];
+  _writeLocalBatch(activityEntries.concat([
     ['sd_subjects', data.subjects], ['sd_subjectDocKey', data.subjectDocKey],
     ['sd_extractWarnings', data.extractWarnings], ['sd_coverage', data.coverage],
     ['sd_quantbanks', data.quantBanks], ['sd_quantbankfile', data.quantBankFile],
@@ -9457,8 +9697,15 @@ async function _applyBackupData(rawData) {
     ['sd_worklog', data.workLog], ['sd_workdraft', data.workDraft], ['sd_workexport', data.workExport],
     ['sd_streak', data.streak], ['sd_meta', data.meta], ['sd_profile', data.profile],
     ['sd_cfg', safeCfg], ['sd_analytics', data.analytics],
-  ]);
+  ]));
 
+  if (data.activityLog !== null) {
+    if (typeof _activity !== 'undefined') _activity.current = null;
+    S.activityLog = data.activityLog; S.activityPaused = data.activityPaused;
+    if (typeof _activityRead === 'function') _activityRead();
+  }
+  S.activityImportNote = data.activityLog === null ? 'this backup has no usage log; current activity was kept'
+    : data.activityLog.length + ' activity sessions' + (data.activityDropped ? ' (' + data.activityDropped + ' invalid skipped)' : '');
   setDocs(data.docs);
   S.cards = data.cards; S.cmap = data.cmap; S.hist = data.hist;
   S.subjects = data.subjects; S.subjectDocKey = data.subjectDocKey; bumpSubjectsVersion();
@@ -9494,7 +9741,7 @@ async function importBackup(file) {
     var text = await file.text();
     var data = JSON.parse(text);
     await _applyBackupData(data);
-    toast('Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries');
+    toast('Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries · ' + (S.activityImportNote || ''));
     render();
   } catch(e) { toast('Import failed: ' + e.message); }
 }
@@ -9707,6 +9954,7 @@ document.addEventListener('DOMContentLoaded', async function() {
   // one F27 missed: even with pdf.min.js local, PDF import would still fail offline here.
   if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
   await loadState();
+  _initActivityRuntime();
   render();
   if ((S.workLog || []).some(function(record) { return record.export_state !== 'exported'; })) retryPendingWork();
   var _resizeTimer;

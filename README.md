@@ -1,6 +1,8 @@
 # Studium
 
-Local study app: upload notes, generate quizzes, flashcards, and concept maps with AI.
+Local, AI-optional study app for recall, understanding and application across subjects.
+Quant preparation is one supported workflow. Current direction: [GOALS.md](GOALS.md);
+proposed proof-aware and general study improvements: [study plan](docs/PLAN_Study.md).
 
 The top-bar Pomodoro can also be bound to a dispatched or ad-hoc task. Completed and abandoned
 focus sessions are kept locally, remain visible in Progress, and are exported idempotently to the
@@ -52,7 +54,7 @@ macOS Keychain, your Quant Prep files never leave the machine), no Docker, no da
 
 ### Which surface am I looking at?
 
-Two things in this folder are double-clickable and they do **not** run the same code.
+The source launcher and a generated app bundle run different copies of the code.
 Since 2026-08-30 each says which it is on its first line of output:
 
 | Surface | Runs | First-run line | Can it go stale? |
@@ -70,10 +72,9 @@ a machine without the repo is legitimate — it just says staleness could not be
 To run a stale bundle anyway, once: `STUDIUM_ALLOW_STALE=1 open /path/to/Studium.app`.
 To see a bundle's status without launching it: `./install_studium.sh --check --target <dir>`.
 
-> ⚠ The `Studium.app` sitting in this folder is a **2026-07-25 build** and is ignored by git.
-> It predates every fix in cycles 01–05. It is not deleted here — that is a pending human
-> decision — but `./install_studium.sh --check --here` reports it as `STALE`, and rebuilding
-> with `./install_studium.sh --here` replaces it with a current, self-verifying bundle.
+> The obsolete July bundle was moved intact to `.local-archive/2026-09-26/Studium.app`
+> during the September 26 cleanup. Use `Studium.command` for current source, or rebuild
+> with `./install_studium.sh --here`. The archived bundle is historical and should not be launched.
 
 ## Set up on another computer
 
@@ -108,16 +109,20 @@ it on a different Mac:
 1. Open **Settings** (gear icon).
 2. Paste API keys for the providers you use:
    - **Anthropic** — [console.anthropic.com](https://console.anthropic.com) (Claude models)
-   - **OpenAI** — [platform.openai.com](https://platform.openai.com) (GPT-4o)
+   - **OpenAI** — [platform.openai.com](https://platform.openai.com) (GPT-6 models)
    - **Google** — [aistudio.google.com](https://aistudio.google.com) (Gemini)
    - **OpenAI-compatible** — use a provider such as OpenRouter
 3. Click a model card to select it. Locked models unlock once their provider key is saved.
 
-### Best models for Studium workflows
-- **Claude Opus 4.5**, **GPT-4o**, **Gemini 2.5 Pro**: best for deep analytics, complex concept maps, high-quality question generation, and detailed study explanations.
-- **Claude Sonnet 4.6**: best all-round model for balanced quiz generation, flashcards, concept mapping, and general note analysis.
-- **Claude Haiku 4.5**, **GPT-4o Mini**, **Gemini 2.5 Flash**: best for fast summaries, quick review flashcards, and lightweight quizzes when speed or cost is more important than depth.
-- **GPT-OSS 120b**, **Gemma 3 27b**, **Qwen3.5 122b**: best free/OpenAI-compatible options for budget-friendly note summaries, flashcards, and draft quiz generation.
+### Models (catalog verified 2026-09-26; details in [docs/MODELS.md](docs/MODELS.md))
+- **Balanced defaults:** Claude Sonnet 5, GPT-6 Sol, Gemini 3.8 Flash — everyday explanations and feedback.
+- **Fast / lower cost:** Claude Haiku 4.5, GPT-6 Luna, Gemini 3.5 Flash-Lite — quick practice and summaries.
+- **Complex reasoning:** Claude Opus 5.5. Opt-in only (never picked by automatic fallback): Claude Fable 5.1,
+  GPT-6 Astra, Gemini 3.1 Pro (Preview). Gemini 2.5 Pro stays as a legacy choice for existing selections.
+- **OpenAI-compatible hosts:** GPT-OSS 120b, Gemma 3 27b, Qwen3.5 32b — pricing depends on the host.
+
+Older saved selections (Claude 4.x, GPT-4o/mini, Gemini 2.x Flash) migrate to the equivalent current model.
+Respect each course's AI policy; AI feedback is a model assessment, not ground truth.
 
 API keys are saved in **macOS Keychain** and reused automatically. The OpenAI-compatible base URL is stored locally in this browser.
 
@@ -157,5 +162,5 @@ are never reported as exported before the JSONL append is flushed.
 | `HANDOFF.md` | Current cycle state, active risks, and handoff facts |
 | `vendor/` | Vendored KaTeX (MIT), PDF.js (Apache-2.0), Atkinson Hyperlegible (OFL-1.1) + licences and `VENDOR.md` |
 | `tests/` | JS logic, Worklog, persistence, backup, diagnostics, launcher/package, bundle-freshness and offline tests; lint; Python security/export/path tests |
-| `TASK.md` | Current product direction (guided-session redesign) |
+| `TASK.md` | Private current task triage (gitignored); public direction in `GOALS.md` |
 | `docs/archive/` | Superseded design notes (kept for history) |

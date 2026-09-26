@@ -1,13 +1,12 @@
 # CLAUDE.md — Studium
 
-Local, single-file, AI-optional **quant-interview prep study app**. The headline
-surface is the **Quant Drill**, which is wired directly into the user's
-`Quant Prep` library (see that folder's `CLAUDE.md`). The goal is a **one-stop,
-self-contained prep**: roadmap, daily loop, drills, speed/live-game tracking,
-analytics, theme capture, and references to external resources — all in one place.
+Local, single-file, AI-optional study instrument across subjects. Quant Drill remains
+supported; it is not the product's exclusive identity. Read `GOALS.md`, `TASK.md`
+(private triage) and `docs/PLAN_Study.md` before proposing new study features.
+The 26F workflow lives at `../../System/26F_STUDY_WORKFLOW.md` and preserves
+independent attempts, manual recall and course-specific AI permissions.
 
-> Companion folder: `~/Academics/Professional Materials/Quant Prep` (the materials
-> this app drills and writes back into). Keep the two in sync.
+Quant integration materials remain at `~/Academics/Professional Materials/Quant Prep`.
 
 ## Architecture (deliberately tiny)
 
@@ -20,8 +19,8 @@ analytics, theme capture, and references to external resources — all in one pl
 | `Build Studium App.command` / `Studium.command` | Thin double-click entry points. |
 | `vendor/` | Vendored third-party assets (KaTeX, PDF.js, Atkinson Hyperlegible) + their licences, `SHA256SUMS` and `VENDOR.md`. Checked in on purpose; no package manager. |
 | `tests/` | JS unit tests + lint + Python server-security test. **Keep green.** |
-| `HANDOFF.md` | Quant Drill audit; follow-up tasks A–F done 2026-07-05 (G declined by design). Read it before non-trivial Quant Drill work. |
-| `TASK.md` | Product spec. The guided-session IA (intent-first, 3 surfaces + settings) it describes is **shipped** — status is "use, not build." Read before deciding whether a new feature belongs as a session intent or a hardening item. |
+| `HANDOFF.md` | Current state and remaining operational evidence; historical handoff is archived. |
+| `TASK.md` | Private reconciled task register: shipped capabilities, operational evidence and deferred work. Public study proposal: `docs/PLAN_Study.md`. |
 
 ## Run & test
 
@@ -29,11 +28,11 @@ analytics, theme capture, and references to external resources — all in one pl
 python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # or double-click Studium.command / Build Studium App.command
 
-# Counts below were re-derived from each suite's own output on 2026-08-30. Never
-# copy a total from a document; recount. 15 suites report a count and those sum to
-# 435; cache.test.js is green but reports no total, so it is not in the sum.
-# (2026-08-29 baseline was 354 across 13 suites; cycle 06 added bundle-freshness 36
-#  and offline 45. 354 + 36 + 45 = 435. No assertion was removed.)
+# Counts below were re-derived from each suite's own output on 2026-09-26. Never
+# copy a total from a document; recount. The 15 assertion-counting suites sum to
+# 439 (cycle 07 added one diagnostics and three backup checks: 435 → 439). cache.test.js and
+# study-ui.test.js are green but report no total; activity.test.js counts scenarios
+# and model-transport.test.js counts request fixtures — different units, not summed.
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
@@ -42,18 +41,22 @@ node tests/sections.test.js      # heading discipline — 34
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
 node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 9
-node tests/backup.test.js        # complete validated restore — 16
-node tests/diagnostics.test.js   # provider/grader truth states — 11
+node tests/backup.test.js        # complete validated restore — 19
+node tests/diagnostics.test.js   # provider/grader truth states — 12
 node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
 node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
 node tests/worklog-analytics.test.js  # W-C2 rollups, Quant join, timestamp zone — 17
 node tests/launch.test.js        # origin, lifecycle, package integrity — 18 (needs loopback bind)
 node tests/bundle-freshness.test.js  # stale-bundle refusal + surface identity — 36 (needs loopback bind)
 node tests/offline.test.js       # no CDN loads; vendored assets served + functional — 45
+node tests/activity.test.js      # usage logging: idle, tabs, restore, delayed repeats — 17 scenarios
+node tests/model-transport.test.js  # provider request bodies + saved-ID migration — 36 fixtures
+node tests/study-ui.test.js      # recommendations, mode labels, Progress, navigation — no count
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
 python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomic section
+python3 tests/test_quant_paths.py       # Quant themes path precedence without the symlink
 ruff check .                     # Python lint
 ./install_studium.sh --check     # verify an installed bundle without changing it
 ```
@@ -90,7 +93,7 @@ every element you query a matching `id`, and define every handler you reference.
 
 ## Quant Drill ↔ Quant Prep wiring (the integration — already built)
 
-This is the core of "tie Studium to Quant Prep." The map, all in `studium.html`
+This is the existing quant-specific integration, not a general study requirement. The map, all in `studium.html`
 unless noted:
 
 - **12-week trader roadmap** — `PREP_SCHEDULE` (mirrors
@@ -113,11 +116,9 @@ unless noted:
 - **Theme capture** — the drill reads `Quant_Themes.tex` (`/quant/themes` GET) to
   know which themes are written up; a bank topic that isn't there prompts the user to
   note it, which is **written back** into `Quant_Themes.tex` (`/quant/themes` POST).
-- **26X accountability tracker** — `/open-tracker` opens `26X_Tracker.xlsx` in
-  `Projects/26X-Planning`. **⚠ The xlsx was deprecated 2026-07-12** (frozen as Wk 1–5
-  history; canonical weekly actuals now `System/metrics/week-NN.md`) — the button is a
-  historical view. Retargeting `/open-tracker` to the week file is a W-C1-adjacent task
-  for the Worklog cycle (`docs/PLAN_Worklog.md`), not an ad-hoc edit.
+- **Canonical metrics action** — `/open-tracker` opens the current weekly metrics
+  file or metrics directory. `/open-historical-tracker` opens the frozen 26X workbook.
+  Retargeting shipped in cycle 05; it is not outstanding work.
 
 ### Server endpoints (`studium_server.py`)
 `/keychain/status`, `/keychain/keys`, `/models/*`, `/quant/problem-bank` (sandboxed

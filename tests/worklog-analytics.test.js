@@ -130,6 +130,9 @@ ok('refresh-recovered closeout retains the Quant join boundary', recoveredCloseo
 console.log('\nOperational analytics view');
 install('_worklogAnalyticsRange'); install('renderWorklogAnalytics');
 context.S.workLog = records;
+// Fixture rows are dated 2026-08; the default 'week' window follows the wall clock,
+// so pin the period or this check silently rots into the empty state.
+context.S.workAnalyticsPeriod = 'all';
 const rendered = context.renderWorklogAnalytics();
 ok('analytics leads with native output/hour and exposes filters', rendered.includes('problems')
   && rendered.includes('hours are denominators') && rendered.includes('All lanes'));

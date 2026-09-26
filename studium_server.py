@@ -888,7 +888,7 @@ class StudiumHandler(SimpleHTTPRequestHandler):
                 ids = [m["name"].split("/")[-1] for m in data.get("models", []) if "name" in m]
             else:
                 ids = [m["id"] for m in data.get("data", []) if "id" in m]
-            self._send_json(200, {"models": ids})
+            self._send_json(200, {"models": ids, "complete": not bool(data.get("has_more") or data.get("nextPageToken"))})
         except Exception as exc:
             self._send_json(502, {"error": str(exc)})
 
