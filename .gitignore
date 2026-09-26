@@ -14,3 +14,10 @@ Studium.app/
 # Private working state — never published (see .cycle/DECISIONS.md 2026-08-30)
 .cycle/
 docs/PRESSURE_TEST_*.md
+
+# Reversible local cleanup and tool caches
+.local-archive/
+.pytest_cache/
+.ruff_cache/
+# Private historical task brief
+docs/archive/2026-09-26/TASK.md

@@ -1,3 +1,7 @@
+> Implementation landed in cycles 04–05; representative-week acceptance remains open.
+> On 2026-09-26 the canonical default Worklog file is still absent. This is a historical
+> specification; current product direction is `../GOALS.md` and `PLAN_Study.md`.
+
 # Studium Worklog — Pomodoro + Work-Efficiency Module (cycle-ready plan)
 
 *Drafted 2026-07-12. This is the design spec for a delegated build via `project-cycle-loop`;

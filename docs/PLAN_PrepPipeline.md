@@ -1,3 +1,6 @@
+> Historical quant proposal; deferred as of 2026-09-26. Its dated action items
+> are not current dispatch. See `PLAN_Study.md` and `../TASK.md` for current priorities.
+
 # Studium Prep-Pipeline hardening — cycle-ready plan
 
 *Drafted 2026-07-14 out of a `/pressure-test` of the whole Quant Prep framework (findings

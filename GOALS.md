@@ -1,33 +1,43 @@
-# GOALS — Studium
+# Studium — goals
+
+Revised 2026-09-26 under David's instruction to realign Studium for broad study
+and the 26F workflow. Prior ratified wording: `docs/archive/2026-09-26/GOALS.md`.
+This revision does not imply approval of a future implementation cycle.
 
 ## Mission
 
-A local study app that turns notes into quizzes, flashcards and concept maps, and that
-**drills the Quant Prep library**. It is the FSRS engine behind the learning loop. Furthermore, it aids in recall, concept mapping and critical analysis of concepts within their broader contexts. The goal is to foster a deep understanding of a concept and effectively solve problems
+A local, single-user study instrument for understanding, retrieval and application
+across subjects. Start from the learner's notes and permitted sources; support
+precise definitions, proof reconstruction, arguments, models and problem solving.
+Quant preparation is one supported use case, not the organizing identity.
 
-## Done criteria
+## Outcomes
 
-- The Worklog module ships: hours by lane, output/hour, focus-by-hour, effort calibration.
-- Its exports feed `System/metrics/` one way, on a schedule, without hand-copying.
-- The card store question is settled and only one system holds cards.
+- Fit brief retrieval and delayed retests inside the existing 26F study blocks;
+  preserve independent attempts, sustained reasoning, feedback and rest.
+- Measure delayed unaided recall, reasoning quality and transfer separately, by
+  subject and source. Card counts, study hours and FSRS estimates alone do not
+  establish understanding or learning gains.
+- Keep one guided Study / Library / Progress experience. Reuse scheduling,
+  persistence and grading; add subject-specific criteria without separate apps.
+- Keep Studium the single card store (settled 2026-08-08). System owns tasks,
+  calendar planning, competency records and canonical weekly actuals.
+- Validate Worklog with a representative real week and one-way export into System.
+  Implementation and fixture tests alone do not satisfy operational completion.
 
-## Non-goals
+## Constraints
 
-- **Holding goals, plans, or canonical history.** Studium is an *instrument*. The System
-  store owns truth; Studium feeds it one way and never becomes a second source.
-- Re-implementing spaced repetition anywhere else once it owns cards.
+Local-first, AI-optional, stdlib server, vendored front-end assets, no build stack,
+accounts, cloud sync, embeddings or open-ended chatbot. No duplicated planner.
+Course permissions apply to generation and grading as well as submitted work.
+The 26F workflow currently prescribes self-authored recall, not AI-generated cards.
+Every metric must have provenance; missing evidence is "not measured".
 
-## Quality bars
+## Plan and completion criteria
 
-- Parses `System/tasks/TODAY.md` in its frozen format (PT-8) — do not restyle that file.
-- Analytics that cannot be traced to a file are not analytics.
-
-## Standing constraints
-
-- Plan of record: `docs/PLAN_Worklog.md`.
-- Rule 6: one canonical store per fact. Studium's numbers are telemetry, not history.
-
-> RATIFIED <2026-08-25> — David
-
-> Triage Meeting Notes w/ Sarah Olson dated 28-08-2026
-
+`docs/PLAN_Study.md` is the forward study proposal; `TASK.md` is the private task
+triage. `docs/PLAN_Worklog.md` remains the historical Worklog specification.
+A pilot succeeds only if checked delayed performance improves or remains useful
+without displacing substantive coursework; report results and uncertainty rather
+than claiming guaranteed improvement across subjects. Future product changes use
+bounded project cycles. No new product implementation is included in this cleanup.
