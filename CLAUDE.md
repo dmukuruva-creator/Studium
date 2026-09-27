@@ -65,6 +65,7 @@ python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
 python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomic section
 python3 tests/test_quant_paths.py       # Quant themes path precedence without the symlink
+python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), API no-store, 304 when unchanged
 ruff check .                     # Python lint
 ./install_studium.sh --check     # verify an installed bundle without changing it
 ```

@@ -599,7 +599,17 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 self._send_json(500, {"error": str(e)})
             return
+        self._static = True
         return super().do_GET()
+
+    def end_headers(self):
+        # Static files revalidate on every load (304 when unchanged). Without this the
+        # browser picks its own freshness window from Last-Modified and keeps showing an
+        # old build: Edge served a pre-cycle-07 studium.html for days (C14-T1).
+        if getattr(self, "_static", False):
+            self.send_header("Cache-Control", "no-cache")
+            self._static = False
+        super().end_headers()
 
     def _handle_today_tasks(self):
         """Return frozen TODAY dispatch bindings joined to canonical task metadata."""

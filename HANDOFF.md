@@ -5,8 +5,7 @@ Private triage: `TASK.md`. Cycle records: `.cycle/` (gitignored).
 
 ## Current state
 
-Cycles 01–12 are approved and committed on `main` (latest `7e4372a`). Cycle 13 (lean: dead code,
-stale docs) is in progress. Cycle 06's Gate 2 was never recorded; its work is committed.
+Cycles 01–14 are approved and committed on `main`. Cycle 06's Gate 2 was never recorded; its work is committed.
 
 What the recent cycles changed in use:
 
@@ -17,6 +16,13 @@ What the recent cycles changed in use:
 - **New cards follow a daily cap.** A card is new until its first rating.
 - **Data safety.** An unreadable store is never saved over. Interrupted restores are reported.
   The review journal is included in backups.
+
+## Seeing an old build?
+
+The Dock icon is an Edge web-app shortcut to `127.0.0.1:58743/studium.html`. It does not start the
+server (use `Studium.command`). Before cycle 14 the server sent no cache rule, so Edge kept showing
+a saved pre-cycle-07 page (Opus 4.8, no themes). The server now makes the browser revalidate
+every load. **Once**, press ⌘⇧R in the Edge app to drop the copy it already saved.
 
 ## Open — needs evidence, not code
 
