@@ -1,0 +1,50 @@
+'use strict';
+// Shared extractor: tests pull top-level functions out of studium.html and run them in `vm`.
+// grab(name) returns exactly one declaration, brace-matched (strings, templates, comments and
+// regex literals skipped), so no suite depends on whatever code happens to follow it.
+const fs = require('fs'), path = require('path');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
+
+function bodyEnd(src, i) {
+  let depth = 0, prev = '';
+  for (let k = i; k < src.length; k++) {
+    const c = src[k];
+    if (c === '/' && src[k + 1] === '/') { k = src.indexOf('\n', k); continue; }
+    if (c === '/' && src[k + 1] === '*') { k = src.indexOf('*/', k + 2) + 1; continue; }
+    if (c === '"' || c === "'") { for (k++; k < src.length && src[k] !== c; k++) if (src[k] === '\\') k++; prev = c; continue; }
+    if (c === '`') {
+      let open = 0;
+      for (k++; k < src.length; k++) {
+        if (src[k] === '\\') { k++; continue; }
+        if (src[k] === '`' && !open) break;
+        if (src[k] === '$' && src[k + 1] === '{') { open++; k++; } else if (src[k] === '}' && open) open--;
+      }
+      prev = '`'; continue;
+    }
+    if (c === '/' && (/[(,=:[!&|?{};+\-*%<>~^]/.test(prev) || /(?:^|[^\w$])(?:return|typeof|case|in|of|delete|void|throw|new|else|do|yield|await)\s*$/.test(src.slice(Math.max(0, k - 12), k)))) {
+      let cls = false;
+      for (k++; k < src.length; k++) {
+        if (src[k] === '\\') { k++; continue; }
+        if (src[k] === '[') cls = true; else if (src[k] === ']') cls = false; else if (src[k] === '/' && !cls) break;
+      }
+      while (/[a-z]/.test(src[k + 1])) k++;
+      prev = '/'; continue;
+    }
+    if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return k;
+    if (!/\s/.test(c)) prev = c;
+  }
+  throw new Error('unbalanced body');
+}
+
+function grab(name, src = SRC) {
+  const m = new RegExp('(^|\\n)((?:async )?function ' + name.replace(/[$]/g, '\\$&') + '\\s*\\([^)]*\\)\\s*\\{)').exec(src);
+  if (!m) throw new Error('Could not find function ' + name + ' in studium.html');
+  const start = m.index + m[1].length;
+  return src.slice(start, bodyEnd(src, start + m[2].length - 1) + 1) + '\n';
+}
+
+// Self-check: a regex literal after a keyword must not be read as division (cycle 13 audit).
+if (grab('f', 'function f(s) {\n  return /}/.test(s);\n}\n') !== 'function f(s) {\n  return /}/.test(s);\n}\n') throw new Error('_grab: regex after keyword mis-extracted');
+
+module.exports = { SRC, grab };

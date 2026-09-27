@@ -12,7 +12,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 
 | File | What it is |
 |------|------------|
-| `studium.html` | The **entire app** — one ~570 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js and Atkinson Hyperlegible are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
+| `studium.html` | The **entire app** — one ~650 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js and Atkinson Hyperlegible are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
 | `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
 | `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the browser closes. |
 | `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
@@ -28,16 +28,9 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # or double-click Studium.command / Build Studium App.command
 
-# Counts below were re-derived from each suite's own output on 2026-09-26. Never
-# copy a total from a document; recount. The 15 assertion-counting suites sum to
-# 506 (cycle 07: 435 → 439; cycle 08 incl. its audit fixes: sections +8, doc-identity 16,
-# ai-permission 21, self-cards 11, retry-policy 11: 439 → 506). cache.test.js and
-# study-ui.test.js are green but report no total; cycle 09 adds numeric-grading 47 and
-# session-integrity 18: 506 → 571; cycle 10 adds data-safety 25: 571 → 596; cycle 11 adds data-safety +10 and honest-surfaces 15: 596 → 621 across 19 counting suites.
-# RECOUNTED 2026-09-26 at cycle 12: the 621/19 figure matched no measured run. Measured on
-# 1d18eca: 602 across 23 counting suites (math 32, session-integrity 21, themes 14 were
-# undocumented). Cycle 12 adds presentation 71: 602 → 673 across 24. activity.test.js counts scenarios
-# and model-transport.test.js counts request fixtures — different units, not summed.
+# Counts are each suite's own output, measured 2026-09-27: 25 counting suites sum to 718.
+# cache and study-ui report no total; activity counts scenarios and model-transport counts
+# request fixtures (different units, not summed). Never copy a total from a doc; recount.
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count

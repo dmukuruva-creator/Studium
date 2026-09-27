@@ -4,12 +4,7 @@ const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert/strict');
 const source = fs.readFileSync('studium.html', 'utf8');
-function grab(name) {
-  const i = source.search(new RegExp('\\n(?:async )?function ' + name + '\\s*\\(')) + 1;
-  assert(i > 0, name);
-  const end = source.slice(i + 10).search(/\n(?:async )?function [A-Za-z_$]/);
-  return source.slice(i, i + 10 + end);
-}
+const { grab } = require('./_grab');
 let sent, selected;
 const ctx = { console, Set, AbortController, TextDecoder, Uint8Array,
   S: { cfg: { autoFallback:false, activeModel:'gpt-6-sol' } },

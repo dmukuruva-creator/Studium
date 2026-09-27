@@ -542,10 +542,6 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    # Alias kept for any call sites that use the old name
-    def send_json(self, status_code, payload, extra_headers=None):
-        self._send_json(status_code, payload)
-
     # ── HTTP verbs ────────────────────────────────────────────────────────────
 
     def do_OPTIONS(self):

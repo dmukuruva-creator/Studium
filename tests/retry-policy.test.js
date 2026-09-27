@@ -4,12 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const src = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-function grab(name) {
-  const at = src.search(new RegExp('\\n(async )?function ' + name + '\\('));
-  assert(at >= 0, 'missing ' + name);
-  const next = src.slice(at + 1).search(/\n(async )?function |\n\/\/ ═/);
-  return src.slice(at + 1, at + 1 + next);
-}
+const { grab } = require('./_grab');
 let passed = 0; const ok = (c, m) => { assert(c, m); passed++; console.log('  PASS ' + m); };
 
 let calls = [], behaviour = () => ({ text: '[]' });

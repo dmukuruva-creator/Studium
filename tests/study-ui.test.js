@@ -2,17 +2,13 @@
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const source = fs.readFileSync(require('path').join(__dirname, '../studium.html'), 'utf8');
-function grab(name) {
- const start = source.indexOf('function ' + name + '(');
- const end = source.indexOf('\nfunction ', start + 10);
- return source.slice(start, end);
-}
+const { grab } = require('./_grab');
 let cards = [], sections = [], keyed = false, days = null, weak = [], confirms = 0, aiOk = true;
 const ctx = {
  S: {tab:'study', studyIntent:'drill', docs:[], queue:[], ans:'', result:null},
  _cardsForScope:()=>cards, _sectionsForScope:()=>sections, fsrsIsDue:c=>c.due,
  hasKey:()=>keyed, _aiAllowedForScope:()=>aiOk, getActiveModel:()=>({prov:'test'}), examSchedulePlan:()=>({days}),
- getScopedAnalyticsInsights:()=>({weakTopics:weak}), esc:x=>String(x), _showMoreIntents:false,
+ getScopedAnalyticsInsights:()=>({weakTopics:weak}), esc:x=>String(x),
  sectionPicker:()=>'<select aria-label="Scope"></select>', render:()=>{},
  document:{getElementById:()=>null}, confirm:()=>{confirms++;return false;},
  _quantTeardown:()=>{}, _miniStat:(v,l)=>'<div class="metric">'+v+' '+l+'</div>',

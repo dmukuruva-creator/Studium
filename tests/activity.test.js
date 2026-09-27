@@ -108,8 +108,9 @@ function attempt(c,pos,details={},source={sourceDoc:'A',sourceSectionId:'sec-a',
    assert.equal(shared.getItem('sd_activity_initial_use_zz'),'{"truncated":','skipped row left untouched for recovery');
    shared.setItem('sd_activity_manifest','{');c._activityRead();
    assert(c.S.activityError.includes('could not be read'));assert.strictEqual(c.S.activityLog,old,'unreadable index keeps memory');
-   assert.throws(()=>c._activityValidateImport([{id:'bad'}]),/invalid/);
-   assert.throws(()=>c._activityValidateImport([old[0],old[0]]),/duplicate/);
+   // Restore admits activity through _activitySanitize: invalid and duplicate rows are dropped and counted.
+   let san=c._activitySanitize([{id:'bad'},old[0],old[0]]);
+   assert.equal(san.valid.length,1,'restore keeps one copy of a valid session');assert.equal(san.dropped,2,'invalid and duplicate rows are dropped');
  });
  await test('self-ratings distinct from AI and deterministic checked answers',()=>{
    const f=fixture(),c=f.c;

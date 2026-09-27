@@ -9,11 +9,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
 const block = html.split('// ACTIVITY TELEMETRY BEGIN')[1].split('// ACTIVITY TELEMETRY END')[0];
 const code = block.slice(block.indexOf('\n'));
-function grab(name) {
-  const a = html.search(new RegExp('\\n(?:async )?function ' + name + '\\(')) + 1;
-  const b = html.slice(a + 10).search(/\n(?:async )?function /);
-  return html.slice(a, a + 10 + b);
-}
+const { grab } = require('./_grab');
 let serial = 0, passed = 0;
 function storage() {
   const map = new Map();

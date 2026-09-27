@@ -6,12 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-function grab(name) {
-  const a = SRC.search(new RegExp('\\n(?:async )?function ' + name + '\\(')) + 1;
-  if (a <= 0) return '';
-  const b = SRC.slice(a + 10).search(/\n(?:async )?function /);
-  return SRC.slice(a, a + 10 + b);
-}
+const { grab } = require('./_grab');
 let passed = 0, failed = 0;
 function t(name, fn) {
   try { fn(); passed++; console.log('  PASS ' + name); }
@@ -128,9 +123,11 @@ t('rephrasing records the acknowledgement at the current lapse count', () => {
   const body = grab('rephraseLeechCard');
   assert(/leechAckLapses:\s*fsrsLapses\(c\)/.test(body), 'rephrase does not record leechAckLapses');
 });
-t('rating uses the same predicate for the leech flag', () => {
-  const body = grab('rateCard');
-  assert(/_leechLapses\(updated\)\s*>=\s*4/.test(body) && !/fsrsLapses\(updated\)\s*>=\s*4/.test(body), 'rateCard still uses raw lapses');
+// Cycle 13 removed the write-only card.leech flag: leech status now derives only from _leechLapses.
+t('rating stores no separate leech flag and never uses raw lapses', () => {
+  const writes = /\.leech\s*=|[{,]\s*leech\s*:/;
+  assert(!writes.test(grab('rateCard')) && !writes.test(grab('rephraseLeechCard')), 'a leech flag is written');
+  assert(!/fsrsLapses\(updated\)\s*>=\s*4/.test(grab('rateCard')), 'rateCard uses raw lapses');
 });
 
 console.log('\nhonest-surfaces.test.js: ' + passed + ' passed, ' + failed + ' failed');

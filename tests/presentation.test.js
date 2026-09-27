@@ -6,14 +6,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const src = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-function grab(name) {
-  const re = new RegExp('\\n(?:async )?function ' + name + '\\s*\\(');
-  const i = src.search(re);
-  if (i < 0) throw new Error('Could not find function ' + name + ' in studium.html');
-  const from = i + 1, rest = src.slice(from + 10);
-  const nxt = rest.search(/\n(?:async )?function [A-Za-z_$]|\n\/\/ ═/);
-  return src.slice(from, nxt < 0 ? src.length : from + 10 + nxt);
-}
+const { grab } = require('./_grab');
 function tryGrab(ctx, name) { try { vm.runInContext(grab(name), ctx); return true; } catch (e) { return false; } }
 
 let pass = 0, fail = 0;

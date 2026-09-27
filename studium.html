@@ -110,13 +110,10 @@ input.inp{height:42px}
 .bp:hover:not(:disabled){background:var(--acc-strong);box-shadow:0 6px 18px rgba(10,122,72,0.20)}
 .bg{background:var(--card);color:var(--tx);border:1px solid var(--brd)}
 .bg:hover:not(:disabled){background:var(--surf);border-color:var(--acc-b);filter:none;box-shadow:var(--shadow-sm)}
-.bok{background:var(--ok);color:#fff}
 .bno{background:var(--warn);color:#fff}
 .btn-sm{padding:5px 12px;font-size:12.5px}
 /* Badge */
 .bdg{display:inline-block;padding:2px 9px;border-radius:20px;font-family:var(--sans);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
-.bdg-done{background:var(--acc-t);color:var(--acc-strong);border:1px solid var(--acc-b)}
-.bdg-open{background:var(--warn-t);color:var(--warn);border:1px solid rgba(180,83,9,0.2)}
 .bdg-neutral{background:var(--surf);color:var(--dim);border:1px solid var(--brd)}
 /* Attention layer — global urgency for pending tasks/TODOs */
 .nb-badge{position:absolute;top:1px;right:1px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;font-family:var(--sans);font-size:9.5px;font-weight:800;line-height:15px;text-align:center;color:#fff;background:var(--acc);box-shadow:0 0 0 1.5px var(--bg)}
@@ -559,7 +556,6 @@ const S = {
   examConfig: null,        // {docName, sectionId, size} — pending exam setup
   studyGuide: null,        // {sectionTitle, content, loading}
   explainBack: null,       // {topic, sourceText, userText, result, loading}
-  studyPlan: null,         // {subject, days, plan, loading}
   confidence: null,        // per-question confidence: 'sure'|'unsure'|'guess'
   examExpandedIdx: null,   // index of expanded question row in exam report
   quant: null,             // active quant-drill session
@@ -630,12 +626,6 @@ function _activityValid(record) {
       && (e.assisted === null || typeof e.assisted === 'boolean')
       && ['sourceDoc','sourceSection','sourceSectionId'].every(function(k) { return typeof e[k] === 'string'; });
   });
-}
-function _activityValidateImport(records) {
-  if (!Array.isArray(records) || !records.every(_activityValid)) throw new Error('Backup contains invalid activity records');
-  var ids = new Set();
-  records.forEach(function(r) { if (ids.has(r.id)) throw new Error('Backup contains duplicate activity sessions'); ids.add(r.id); });
-  return records;
 }
 // Keeps every valid record and counts the rest. One unreadable row must never hide
 // the others; skipped rows stay untouched in storage for manual recovery.
@@ -1372,7 +1362,6 @@ function _personaSys() {
 }
 function bumpSubjectsVersion() { S.subjectsVersion = (S.subjectsVersion || 0) + 1; _studyContextCache.version = -1; }
 function saveSubjects()    { bumpSubjectsVersion(); lsSet('sd_subjects',     S.subjects);       }
-function saveSubjectDocKey(){ lsSet('sd_subjectDocKey', S.subjectDocKey); }
 
 function bumpDocsVersion() {
   S.docsVersion = (S.docsVersion || 0) + 1;
@@ -2515,8 +2504,8 @@ function getModelPriority(model, task) {
     // Everything goes to frontier
     score = role === 'frontier' ? 0 : 2;
   } else {
-    // Hybrid: local for bulk generation, frontier for grading/insight
-    if (task === 'grading' || task === 'analysis' || task === 'insight') {
+    // Hybrid: local first for generation fallbacks, frontier first for grading/analysis
+    if (task === 'grading' || task === 'analysis') {
       score = role === 'frontier' ? 0 : 1;
     } else {
       score = role === 'local' ? 0 : 1;
@@ -3151,7 +3140,6 @@ async function rateCard(cardId, ratingNum) {
     var out = f.next(fsrsCard, new Date(), ratingMap[ratingNum]);
     S.cards = S.cards.map(function(c) {
       var updated = c.id === cardId ? Object.assign({}, c, { fsrs: out.card }, _isNewCard(c) ? { introducedAt: new Date().toISOString() } : {}) : c;
-      if (updated.id === cardId && _leechLapses(updated) >= 4) updated.leech = true;
       return updated;
     });
     var review = {
@@ -3203,7 +3191,7 @@ async function rephraseLeechCard(cardId) {
     if (!result || !result.front || !result.back) throw new Error('No valid rephrase returned');
     S.cards = S.cards.map(function(c) {
       if (c.id !== cardId) return c;
-      return Object.assign({}, c, { front: result.front, back: result.back, note: result.note || c.note, leech: false, leechAckLapses: fsrsLapses(c) });
+      return Object.assign({}, c, { front: result.front, back: result.back, note: result.note || c.note, leechAckLapses: fsrsLapses(c) });
     });
     saveCards();
     toast('Card rephrased. Review the new wording.');
@@ -3885,8 +3873,6 @@ function _mathNormalize(raw) {
 }
 var _activeAbort = null;
 var _abortTimeout = null;
-var _showMoreIntents = false;
-function toggleMoreIntents() { _showMoreIntents = !_showMoreIntents; render(); }
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg; el.style.display = 'block'; el.style.opacity = '1';
@@ -5153,9 +5139,9 @@ function renderStats() {
     }).join('')
     + '</div>' : '';
 
-  var studyPlanHTML = '';
+  var practiceTopicsHTML = '';
   if (insights.weakTopics.length && S.docs.length) {
-    studyPlanHTML = '<div class="card" style="margin-bottom:16px">'
+    practiceTopicsHTML = '<div class="card" style="margin-bottom:16px">'
       + '<p class="sh">Suggested practice topics</p>'
       + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">Targeted practice for your weak areas</p>'
       + insights.weakTopics.slice(0, 3).map(function(item) {
@@ -5194,7 +5180,7 @@ function renderStats() {
   return header + grid + masteryProvenance + redoBtn
     + '<div class="card" style="margin-bottom:16px"><p class="sh">Score timeline &middot; last 20</p>' + tlHTML + '</div>'
     + topicHTML
-    + studyPlanHTML
+    + practiceTopicsHTML
     + weakHTML
     + inconsistencyHTML
     + sessionHTML;
@@ -5672,7 +5658,7 @@ function renderStudyHome() {
     + '<p class="mode-meta">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>' + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
     + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : rec.id === 'reload' ? 'Reload Studium first' : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
     + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + rec.cta + '</button></section>'
-    + '<details class="mode-chooser"' + (_showMoreIntents ? ' open' : '') + '><summary>Choose a different mode · 7 options</summary><div class="mode-grid">' + modes + '</div></details>';
+    + '<details class="mode-chooser"><summary>Choose a different mode · 7 options</summary><div class="mode-grid">' + modes + '</div></details>';
 }
 
 function _miniStat(val, lbl, col) {
@@ -8617,33 +8603,6 @@ function _confidenceRow() {
     + '</div>';
 }
 
-// ════════════════════════════════════════════
-// G7 — TERM-SCALE STUDY PLANNER
-// ════════════════════════════════════════════
-async function genStudyPlan() {
-  var plan = examSchedulePlan();
-  if (plan.days === null) { toast('Set an exam date first.'); return; }
-  var secs = _sectionsForScope();
-  if (!secs.length) { toast('Upload study material first.'); return; }
-  S.studyPlan = { loading: true };
-  render();
-  try {
-    var topics = secs.slice(0, 20).map(function(s) { return s.title; }).join(', ');
-    var insights = getScopedAnalyticsInsights();
-    var weak = insights.weakTopics.slice(0, 5).map(function(w) { return w.topic + ' (' + w.accuracy + '%)'; }).join(', ');
-    var raw = await callAI(
-      'Create a realistic day-by-day study plan. Each line: "Day N: [topic/task]". Be specific. Front-load weak topics. Leave the last 1-2 days for full review. Reply ONLY with lines in that format, no preamble.',
-      'Days until exam: ' + plan.days + '\nTopics to cover: ' + topics + (weak ? '\nWeak areas (prioritize): ' + weak : ''),
-      600, 0.5
-    );
-    S.studyPlan = { loading: false, plan: raw.trim(), days: plan.days };
-  } catch(e) {
-    S.studyPlan = null;
-    toast('Plan generation failed: ' + e.message);
-  }
-  render();
-}
-
 // ── Attention layer: aggregate pending tasks/TODOs into one urgency list ──────
 // Defensive (every source guarded) so a bad slice never breaks the shell. Each
 // item: {key, label, short, urgency:'now'|'soon'|'info', tab}. Sorted urgent-first.
@@ -10089,10 +10048,6 @@ async function rateLibraryCard(ratingNum) {
   return true;
 }
 
-// Legacy keyboard/API aliases retain their meaning without writing the obsolete flag.
-function markCard(val) {
-  return rateLibraryCard(val ? 3 : 1);
-}
 
 // ════════════════════════════════════════════
 // ACTIONS — MAP

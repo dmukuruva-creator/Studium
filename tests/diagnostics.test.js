@@ -7,15 +7,7 @@ const vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
 const SERVER_SRC = fs.readFileSync(path.join(__dirname, '..', 'studium_server.py'), 'utf8');
 
-function grab(name) {
-  const re = new RegExp('\\n(?:async )?function ' + name + '\\s*\\(');
-  const i = SRC.search(re);
-  if (i < 0) throw new Error('Could not find function ' + name);
-  const from = i + 1;
-  const rest = SRC.slice(from + 10);
-  const next = rest.search(/\n(?:async )?function [A-Za-z_$]/);
-  return SRC.slice(from, next < 0 ? SRC.length : from + 10 + next);
-}
+const { grab } = require('./_grab');
 
 let passed = 0;
 let failed = 0;

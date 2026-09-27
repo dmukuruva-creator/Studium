@@ -13,12 +13,7 @@ function between(from, to) {
   if (a < 0 || b < 0) throw new Error('Could not extract ' + from);
   return SRC.slice(a, b);
 }
-function grab(name) {
-  const a = SRC.search(new RegExp('\\n(?:async )?function ' + name + '\\(')) + 1;
-  if (a <= 0) return '';
-  const b = SRC.slice(a + 10).search(/\n(?:async )?function |\nconst |\nvar /);
-  return SRC.slice(a, a + 10 + b);
-}
+const { grab } = require('./_grab');
 
 const seed = () => ({
   docs: [{ name: 'notes', content: 'x' }], cards: [{ id: 'c1', front: 'q', sourceDoc: 'notes', sourceSection: 'Intro', sourceSectionId: 'sec-x' }], cmap: { nodes: [] },

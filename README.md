@@ -14,8 +14,7 @@ Studium must be served over HTTP (not opened as `file://`) so PDF.js and API cal
 
 **It needs no internet connection.** KaTeX, PDF.js and the Atkinson Hyperlegible font are
 vendored under `vendor/` and loaded by relative path, so math rendering and PDF import work
-offline, behind a captive portal, and during a CDN outage. Before 2026-08-30 all three came
-from external CDNs and failed silently without a network. See `vendor/VENDOR.md` for versions,
+offline, behind a captive portal, and during a CDN outage. See `vendor/VENDOR.md` for versions,
 licences and checksums. The only outbound traffic is HTTPS to the AI provider you configure,
 and only when you use an AI feature.
 
@@ -54,8 +53,8 @@ macOS Keychain, your Quant Prep files never leave the machine), no Docker, no da
 
 ### Which surface am I looking at?
 
-The source launcher and a generated app bundle run different copies of the code.
-Since 2026-08-30 each says which it is on its first line of output:
+The source launcher and a generated app bundle run different copies of the code; each says
+which it is on its first line of output:
 
 | Surface | Runs | First-run line | Can it go stale? |
 |---|---|---|---|
@@ -64,17 +63,15 @@ Since 2026-08-30 each says which it is on its first line of output:
 
 A packaged bundle records the source directory and file hashes it was built from. At launch
 it re-checks them and **refuses to start** if the source has changed since, naming what
-changed and how to rebuild. This is deliberate: a bundle built 2026-07-25 kept running for
-five cycles' worth of fixes, including a scheduler bug that corrupted the card store on every
-lapse. A bundle whose source tree is no longer present is *not* blocked — an installed app on
-a machine without the repo is legitimate — it just says staleness could not be checked.
+changed and how to rebuild. A bundle whose source tree is no longer present is *not* blocked
+(an installed app on a machine without the repo is legitimate); it says staleness could not be
+checked.
 
 To run a stale bundle anyway, once: `STUDIUM_ALLOW_STALE=1 open /path/to/Studium.app`.
 To see a bundle's status without launching it: `./install_studium.sh --check --target <dir>`.
 
-> The obsolete July bundle was moved intact to `.local-archive/2026-09-26/Studium.app`
-> during the September 26 cleanup. Use `Studium.command` for current source, or rebuild
-> with `./install_studium.sh --here`. The archived bundle is historical and should not be launched.
+> `.local-archive/2026-09-26/Studium.app` is an obsolete July bundle kept for David's deletion
+> decision. Do not launch it.
 
 ## Set up on another computer
 
@@ -113,6 +110,11 @@ it on a different Mac:
    - **Google** — [aistudio.google.com](https://aistudio.google.com) (Gemini)
    - **OpenAI-compatible** — use a provider such as OpenRouter
 3. Click a model card to select it. Locked models unlock once their provider key is saved.
+
+Your chosen model always answers first when it has a key. With auto-fallback on, a failure tries
+another keyed model at the same or a lower cost tier (a local model falls back only to local
+ones), and a notice names which model answered and why. The routing setting orders those
+fallbacks only.
 
 ### Models (catalog verified 2026-09-26; details in [docs/MODELS.md](docs/MODELS.md))
 - **Balanced defaults:** Claude Sonnet 5, GPT-6 Sol, Gemini 3.8 Flash — everyday explanations and feedback.
@@ -180,4 +182,4 @@ are never reported as exported before the JSONL append is flushed.
 | `vendor/` | Vendored KaTeX (MIT), PDF.js (Apache-2.0), Atkinson Hyperlegible (OFL-1.1) + licences and `VENDOR.md` |
 | `tests/` | JS logic, Worklog, persistence, backup, diagnostics, launcher/package, bundle-freshness and offline tests; lint; Python security/export/path tests |
 | `TASK.md` | Private current task triage (gitignored); public direction in `GOALS.md` |
-| `docs/archive/` | Superseded design notes (kept for history) |
+| `docs/` | `PLAN_Study.md` (study proposal), `PLAN_Worklog.md` (Worklog spec), `MODELS.md` (catalog), `PLAN_MockInterview.md` / `PLAN_PrepPipeline.md` (deferred quant proposals, still cited by System tasks), `archive/` (pre-realignment GOALS) |
