@@ -6,6 +6,7 @@ import io
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 from datetime import datetime
@@ -227,5 +228,29 @@ assert query_activitywatch_active_seconds(
     datetime.fromisoformat("2026-08-31T00:00:00-04:00"),
     base_url="https://activitywatch.example",
 ) is None
+
+# C11-T4: a missing worklog is still a hard failure (exit 1, no artifact), reported as one
+# sentence naming the path rather than a raw traceback.
+with tempfile.TemporaryDirectory() as tmp:
+    week = pathlib.Path(tmp) / "week-35.md"
+    run = subprocess.run(
+        [sys.executable, str(ROOT / "worklog_week.py"), "--metrics-root", tmp,
+         "--worklog", str(pathlib.Path(tmp) / "worklog.jsonl"), "--week-file", str(week), "--week-start", "2026-08-24", "--activitywatch", "off"],
+        capture_output=True, text=True,
+    )
+    assert run.returncode == 1, run.returncode
+    assert "Traceback" not in run.stderr, run.stderr
+    assert "worklog.jsonl" in run.stderr and "not found" in run.stderr.lower(), run.stderr
+    assert not week.exists()
+
+# audit11-7: other operator errors (bad zone) also fail with one line, not a traceback.
+with tempfile.TemporaryDirectory() as tmp:
+    run = subprocess.run(
+        [sys.executable, str(ROOT / "worklog_week.py"), "--metrics-root", tmp,
+         "--worklog", str(pathlib.Path(tmp) / "worklog.jsonl"), "--week-file", str(pathlib.Path(tmp) / "w.md"),
+         "--week-start", "2026-08-24", "--activitywatch", "off", "--timezone", "Not/AZone"],
+        capture_output=True, text=True,
+    )
+    assert run.returncode == 1 and "Traceback" not in run.stderr and "timezone" in run.stderr.lower(), run.stderr
 
 print("ALL CHECKS PASSED ✓ (weekly Worklog rollup + atomic section + reconciliation)")

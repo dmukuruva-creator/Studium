@@ -72,7 +72,7 @@ function reviewedCard(overrides) {
 (async function () {
   console.log('\nExplicit mastery boundaries');
   context.MASTERY_RULE = { minReviews: 4, minStabilityDays: 21, maxLapseRatio: 0.25, minRetentionPct: 90 };
-  ['isCardSuspended', 'fsrsLapses', 'isLeechCard', 'fsrsRetentionPct', 'fsrsIsDue', 'fsrsIsMastered'].forEach(install);
+  ['isCardSuspended', 'fsrsLapses', '_leechLapses', 'isLeechCard', 'fsrsRetentionPct', 'fsrsIsDue', 'fsrsIsMastered'].forEach(install);
   ok('the approved threshold is mastered', context.fsrsIsMastered(reviewedCard()) === true);
   ok('one fresh Good is not mastered', context.fsrsIsMastered(reviewedCard({ fsrs: { reps: 1 } })) === false);
   ok('stability below 21 days is not mastered', context.fsrsIsMastered(reviewedCard({ fsrs: { stability: 20 } })) === false);

@@ -80,5 +80,18 @@ t('\\par -> double <br>', _mathNormalize('a \\par b').indexOf('<br><br>') !== -1
 t('\\% -> %', _mathNormalize('50\\% sure') === '50% sure');
 t('~ -> space (LaTeX hard space)', _mathNormalize('a~b') === 'a b');
 
+
+// Full environments and literal text must survive normalization intact.
+t('aligned environment retains row separators', _mathNormalize(String.raw`\begin{align*}x&=1\\y&=2\end{align*}`) === String.raw`\[\begin{align*}x&amp;=1\\y&amp;=2\end{align*}\]`);
+t('escaped currency inside math stays TeX', _mathNormalize(String.raw`$\text{cost \$5}+x$`) === String.raw`$\text{cost \$5}+x$`);
+t('inline code remains literal', _mathNormalize('`$x$ <b>`') === '<code>$x$ &lt;b&gt;</code>');
+t('fenced code remains literal', _mathNormalize('```tex\n$y$\n```') === '<code class="math-code-block">$y$\n</code>');
+t('displaymath becomes display delimiter', _mathNormalize(String.raw`\begin{displaymath}x^2\end{displaymath}`) === String.raw`\[x^2\]`);
+t('unmatched delimiter stays visible', _mathNormalize('unclosed $x') === 'unclosed $x');
+t('sentinel input cannot forge protected HTML', _mathNormalize('\x010\x01<script>') === '0&lt;script&gt;');
+
+t('nested bare fraction stays intact', _mathNormalize(String.raw`\frac{\sqrt{1+x}}{1+\frac{a}{b}}`) === String.raw`\(\frac{\sqrt{1+x}}{1+\frac{a}{b}}\)`);
+t('indexed bare root stays intact', _mathNormalize(String.raw`\sqrt[3]{x}`) === String.raw`\(\sqrt[3]{x}\)`);
+
 console.log('\nmath.test.js: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import tempfile
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -439,16 +440,22 @@ def main() -> int:
     start_day = date.fromisoformat(args.week_start)
     if start_day.weekday() != 0:
         parser.error("week-start must be an ISO Monday")
-    zone = worklog_zone(args.timezone)
-    activity_seconds = None
-    if args.activitywatch == "auto":
-        # F18: the ActivityWatch window must be the same local week the rollup bins by,
-        # not the machine's own zone, or the cross-check compares different weeks.
-        start_dt = datetime.combine(start_day, time.min, tzinfo=zone)
-        activity_seconds = query_activitywatch_active_seconds(start_dt, start_dt + timedelta(days=7))
-    result = write_weekly_metrics(
-        worklog, week_file, start_day.isoformat(), activity_seconds, tz_name=str(zone)
-    )
+    # Operator errors stay hard failures with no artifact written (weekly-review reports
+    # `not measured`); only the surface changes, from a traceback to one sentence.
+    try:
+        zone = worklog_zone(args.timezone)
+        activity_seconds = None
+        if args.activitywatch == "auto":
+            # F18: the ActivityWatch window must be the same local week the rollup bins by,
+            # not the machine's own zone, or the cross-check compares different weeks.
+            start_dt = datetime.combine(start_day, time.min, tzinfo=zone)
+            activity_seconds = query_activitywatch_active_seconds(start_dt, start_dt + timedelta(days=7))
+        result = write_weekly_metrics(
+            worklog, week_file, start_day.isoformat(), activity_seconds, tz_name=str(zone)
+        )
+    except (ValueError, OSError) as exc:
+        print(f"worklog_week: {exc}", file=sys.stderr)
+        return 1
     print(json.dumps({
         "ok": True, "path": result["path"], "completed": result["rollup"]["completed"],
         "activitywatch": result["reconciliation"]["status"], "timezone": str(zone),

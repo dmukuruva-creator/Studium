@@ -101,14 +101,14 @@ function test(name, fn) { return Promise.resolve().then(fn).then(() => { passed+
     const f = fixture(undefined, { finalizeCurrentSession() {}, _hintShown: false });
     f.c.genQuiz = () => { f.c.activityEnd('interrupted'); f.c.activityStart('drill'); };  // mirrors genQuiz's entry
     vm.runInContext(grab('nextQ'), f.c);
-    Object.assign(f.c.S, { queue: new Array(queueLength).fill({}), qi: queueLength - 1, ans: '', result: null, missedQOffer: null });
+    Object.assign(f.c.S, { queue: Array.from({ length: queueLength }, () => ({})), qi: queueLength - 1, ans: '', result: null, missedQOffer: null });
     return f;
   }
   await test('A3 answering the last question completes the batch', () => {
     const f = drillFixture(3), c = f.c;
     const batch = c.activityStart('drill');
-    c.S.result = { score: 3 };
-    c.nextQ();
+    c.S.qi = 0;
+    for (let i = 0; i < 3; i++) { c.S.result = { score: 3 }; c.nextQ(); }
     assert.equal(status(c, batch.id), 'completed');
     assert.notEqual(c._activity.current.id, batch.id, 'the next batch is a new session');
   });
@@ -123,6 +123,15 @@ function test(name, fn) { return Promise.resolve().then(fn).then(() => { passed+
     const batch = c.activityStart('drill');
     c.S.qi = 0; c.S.result = { score: 3 }; c.nextQ();
     assert.equal(c._activity.current.id, batch.id); assert.equal(status(c, batch.id), 'active');
+  });
+
+  await test('A3 a skipped earlier question prevents a completed batch claim', () => {
+    const f = drillFixture(2), c = f.c;
+    vm.runInContext(grab('skipQ'), c);
+    c.S.queue = [{}, {}]; c.S.qi = 0;
+    const batch = c.activityStart('drill');
+    c.skipQ(); c.S.result = { score: 3 }; c.nextQ();
+    assert.equal(status(c, batch.id), 'interrupted');
   });
 
   // ── A4: writing/revealing starts a session; viewing does not ──
@@ -213,6 +222,21 @@ function test(name, fn) { return Promise.resolve().then(fn).then(() => { passed+
     const f = fixture(store), c = f.c;
     c.toggleActivityTracking();
     assert.match(c.S.activityError, /unreadable/);
+  });
+
+  await test('A5 enumeration failures retain memory and show a persistent warning', () => {
+    const f = fixture(), c = f.c;
+    c.activityStart('drill'); const id = c.S.activityLog[0].id;
+    f.store.key = () => { throw Error('storage unavailable'); };
+    assert.doesNotThrow(() => c._activityRead());
+    assert.equal(c.S.activityLog[0].id, id);
+    assert.match(c.S.activityError, /could not be read/);
+    c._activityTick(); assert.match(c.S.activityError, /could not be read/);
+  });
+  await test('A5 invalid manifest record collection cannot masquerade as empty history', () => {
+    const f = fixture(), c = f.c;
+    f.store.setItem('sd_activity_manifest', JSON.stringify({ generation:'initial', records:{} }));
+    c._activityRead(); assert.match(c.S.activityError, /could not be read/);
   });
 
   console.log('session-integrity.test.js: ' + passed + ' passed, 0 failed');

@@ -139,6 +139,7 @@ function ok(name, condition, detail) {
     fsrs: () => ({ next: () => ({ card: { reps: 2, lapses: 0, state: 2 } }) }),
   });
   context.fsrsLapses = () => 0;
+  context._leechLapses = () => 0;
   context._dbAddReview = async () => { throw new Error('review store unavailable'); };
   context.saveCards = async () => { cardSaved = true; return { ok: true }; };
   context.recordStreak = () => {};

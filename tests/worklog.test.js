@@ -37,6 +37,7 @@ const context = {
   localStorage: {
     setItem: (key, value) => writes.set(key, value),
     getItem: key => writes.get(key) || null,
+    removeItem: key => writes.delete(key),
   },
   lsSet: (key, value) => { writes.set(key, JSON.stringify(value)); return true; },
   renderPomoCalls: 0, renderCalls: 0,
@@ -58,7 +59,7 @@ function ok(name, condition, detail) {
 
 (async function () {
   console.log('\nWork record validation');
-  ['_normalizeWorkOutput', '_normalizeWorkRecord', '_validateWorkRecord', '_validateWorkDraft', '_restoreWorkDraft', '_reconcileWorkDraft', '_quantLogId', '_quantOutputDelta', '_saveWorkState', '_pomoTick'].forEach(install);
+  ['_normalizeWorkOutput', '_normalizeWorkRecord', '_validateWorkRecord', '_validateWorkDraft', '_restoreWorkDraft', '_reconcileWorkDraft', '_quantLogId', '_quantOutputDelta', '_saveWorkState', '_pomoTick', '_writeLocalBatch'].forEach(install);
   const valid = {
     id: 'wl_123', kind: 'pomodoro', status: 'completed',
     ts_start: '2026-08-27T11:30:00.000Z', ts_end: '2026-08-27T12:00:00.000Z',
@@ -125,10 +126,11 @@ function ok(name, condition, detail) {
   const once = context._finalizeWorkRecord(valid);
   const twice = context._finalizeWorkRecord(valid);
   ok('one session id enters the local log once', once && !twice && context.S.workLog.length === 1);
-  const workingLsSet = context.lsSet;
-  context.lsSet = (key, value) => key === 'sd_worklog' ? false : workingLsSet(key, value);
+  // Worklog state is written as one batch (C11-T3), so the failure is injected at storage level.
+  const workingSetItem = context.localStorage.setItem;
+  context.localStorage.setItem = (key, value) => { if (key === 'sd_worklog') throw new Error('quota'); workingSetItem(key, value); };
   const failedSave = context._finalizeWorkRecord({ ...valid, id: 'wl_storage_failure' });
-  context.lsSet = workingLsSet;
+  context.localStorage.setItem = workingSetItem;
   ok('failed local persistence cannot report a finalized session', !failedSave && context.S.workLog.length === 1);
   context.fetch = async () => { throw new Error('disk unavailable'); };
   install('_workExportPayload'); install('exportWorkRecord');

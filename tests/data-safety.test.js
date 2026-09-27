@@ -97,7 +97,7 @@ function world(opts = {}) {
   vm.createContext(c);
   vm.runInContext(between('// ACTIVITY TELEMETRY BEGIN', '// ACTIVITY TELEMETRY END'), c);
   vm.runInContext(between('function lsGet(', 'const KEYCHAIN_FIELDS'), c);
-  ['loadState', 'saveDocs', 'saveCards', 'saveCmap', 'saveHist', 'nextQ', '_storageNoticeSync', '_storageNoticeHtml'].forEach(n => { const g = grab(n); if (g) vm.runInContext(g, c); });
+  ['loadState', 'saveDocs', 'saveCards', 'saveCmap', 'saveHist', 'nextQ', '_storageNoticeSync', '_storageNoticeHtml', '_onStorageEvent'].forEach(n => { const g = grab(n); if (g) vm.runInContext(g, c); });
   vm.runInContext(between('var BACKUP_VERSION =', '// ════════════════════════════════════════════\n// ACTIONS — MISTAKE REDO'), c);
   return { c, stores, local, fail, downloads, db };
 }
@@ -338,6 +338,89 @@ const notice = c => String(c.S.storageNotice || '');
     Object.assign(w.c.S, { queue: [{}, {}], qi: 1, result: { score: 3 } });
     w.c.nextQ();
     assert(w.c.generated === 'quiz');
+  });
+
+  console.log('\nC11-T2 — other tabs see restore state change');
+  await t('another tab starting a restore pauses saving here, with its own message', async () => {
+    const w = world({ idb: { cards: [{ id: 'c1' }] } });
+    await w.c.loadState();
+    w.local.set('sd_restore_pending', JSON.stringify({ at: 1 }));
+    w.c._onStorageEvent({ key: 'sd_restore_pending', newValue: '{"at":1}' });
+    assert(/another studium tab/i.test(notice(w.c)), notice(w.c));
+    w.c.S.cards = [{ id: 'stale' }];
+    assert((await w.c.saveCards()).ok === false && w.stores.cards.has('c1'), 'stale tab overwrote restored data');
+  });
+  await t('the other tab finishing clears "did not finish" but keeps saving paused until reload', async () => {
+    const w = world();
+    await w.c.loadState();
+    w.local.set('sd_restore_pending', JSON.stringify({ at: 1 }));
+    w.c._onStorageEvent({ key: 'sd_restore_pending', newValue: '{"at":1}' });
+    w.local.delete('sd_restore_pending');
+    w.c._onStorageEvent({ key: 'sd_restore_pending', newValue: null });
+    assert(!/did not finish/i.test(notice(w.c)) && /another studium tab/i.test(notice(w.c)), notice(w.c));
+  });
+  await t('unrelated storage events change nothing', async () => {
+    const w = world();
+    await w.c.loadState();
+    w.c._onStorageEvent({ key: 'sd_cfg', newValue: '{}' });
+    assert(notice(w.c) === '' && (await w.c.saveCards()).ok);
+  });
+
+  await t('audit11-1: a stale tab cannot write restore-owned local keys (Worklog, quant, settings)', async () => {
+    const w = world();
+    await w.c.loadState();
+    w.local.set('sd_worklog', JSON.stringify(['RESTORED']));
+    w.c._onStorageEvent({ key: 'sd_restore_pending', newValue: '{"at":1}' });
+    assert(w.c.lsSet('sd_quantlog', [{ stale: 1 }]) === false && !w.local.has('sd_quantlog'), 'lsSet wrote a restore-owned key');
+    assert(w.c.lsSet('sd_theme_pref_unrelated', 1) === true, 'unrelated keys must still save');
+  });
+  await t('audit11-1: after a partial restore the same keys are protected in the restoring tab', async () => {
+    const w = world();
+    await w.c.loadState();
+    const b = w.c._makeBackupData();
+    w.fail.localKey = 'sd_subjects';
+    try { await w.c._applyBackupData(b); } catch (e) {}
+    w.fail.localKey = null;
+    assert(w.c.lsSet('sd_cfg', { stale: 1 }) === false);
+  });
+
+  console.log('\nC11-T6 — the review journal is in backups');
+  const REV = [{ id: 'r1', cardId: 'c1', rating: 3, ts: '2026-09-01T10:00:00.000Z', state: 2 }];
+  await t('export includes review rows', async () => {
+    const w = world({ idb: { reviews: REV } });
+    await w.c.loadState();
+    await w.c.exportBackup();
+    const out = JSON.parse(w.downloads[0] || '{}');
+    assert(Array.isArray(out.reviews) && out.reviews.length === 1 && out.reviews[0].id === 'r1', JSON.stringify(out.reviews));
+  });
+  await t('restore replaces the journal with the backup rows', async () => {
+    const w = world({ idb: { reviews: [{ id: 'old', cardId: 'c1', rating: 1, ts: '2026-08-01T10:00:00.000Z', state: 1 }] } });
+    await w.c.loadState();
+    const b = w.c._makeBackupData(); b.reviews = REV;
+    await w.c._applyBackupData(b);
+    assert(w.stores.reviews.size === 1 && w.stores.reviews.has('r1'));
+  });
+  await t('a backup without reviews keeps the current journal', async () => {
+    const w = world({ idb: { reviews: REV } });
+    await w.c.loadState();
+    const b = w.c._makeBackupData(); delete b.reviews;
+    await w.c._applyBackupData(b);
+    assert(w.stores.reviews.has('r1'));
+  });
+  await t('malformed review rows reject the backup before any write', async () => {
+    const w = world({ idb: { cards: [{ id: 'c1' }], reviews: REV } });
+    await w.c.loadState();
+    const b = w.c._makeBackupData(); b.cards = []; b.reviews = [{ id: 'bad', rating: 9 }];
+    let threw = false;
+    try { await w.c._applyBackupData(b); } catch (e) { threw = true; }
+    assert(threw && w.stores.cards.size === 1 && !w.local.has('sd_restore_pending'), 'wrote before rejecting');
+  });
+  await t('a profile without a database restores study data and skips the journal', async () => {
+    const w = world({ fail: { open: true } });
+    await w.c.loadState();
+    const b = w.c._makeBackupData(); b.reviews = REV; b.cards = [{ id: 'x1', front: 'f' }];
+    await w.c._applyBackupData(b);
+    assert(JSON.parse(w.local.get('sd_cards'))[0].id === 'x1');
   });
 
   console.log('\ndata-safety.test.js: ' + passed + ' passed, ' + failed + ' failed');

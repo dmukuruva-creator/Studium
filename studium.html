@@ -4,6 +4,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Studium</title>
+<script id="studium-theme">
+// Apply appearance before styles paint; a blocked preference store must not stop study.
+var _themePreference = 'paper';
+var _themeMedia = null;
+try { _themePreference = localStorage.getItem('sd_theme') || 'paper'; } catch (e) {}
+if (['paper', 'slate', 'system'].indexOf(_themePreference) < 0) _themePreference = 'paper';
+try { _themeMedia = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) {}
+function applyTheme() {
+  var dark = _themePreference === 'slate' || (_themePreference === 'system' && _themeMedia && _themeMedia.matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'slate' : 'paper');
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+}
+function setTheme(value) {
+  if (['paper', 'slate', 'system'].indexOf(value) < 0) return;
+  _themePreference = value;
+  applyTheme();
+  var saved = true;
+  try { localStorage.setItem('sd_theme', value); } catch (e) { saved = false; }
+  var status = document.getElementById('theme-status');
+  if (status) status.textContent = saved ? 'Appearance saved on this device.' : 'Appearance applied for this visit. This browser could not save the preference.';
+}
+applyTheme();
+if (_themeMedia) {
+  if (_themeMedia.addEventListener) _themeMedia.addEventListener('change', applyTheme);
+  else if (_themeMedia.addListener) _themeMedia.addListener(applyTheme);
+}
+</script>
+
 <!-- Vendored locally: this app is offline-first by brief (TASK.md: "never exposed to
      the internet"). Until 2026-08-30 these came from fonts.googleapis.com and jsdelivr,
      so offline there was no math rendering and no PDF import. See vendor/VENDOR.md for
@@ -16,7 +44,8 @@
   --bg:#FFFEFA;--surf:#FBF5EA;--card:#FBF5EA;--card2:#F9F3E6;
   --brd:#EDE3D0;--brd2:#E0D4BE;
   --acc:#0A7A48;--acc-strong:#00693E;--acc-t:#E3F6EC;--acc-b:#ACE0C6;
-  --warn:#B45309;--warn-t:#FEF3E2;
+  --warn:#B45309;--warn-t:#FEF3E2;--gold:#85600C;--on-acc:#fff;
+  --topbar:rgba(255,254,250,.94);--veil:rgba(255,254,250,.85);
   --hl:#D4FF00;--ok:#00693E;
   --tx:#181815;--mut:#45423B;--dim:#555149;
   --dark:#141410;--dark-s:#1E1E1A;--dark-br:#2E2E2A;--dark-m:#9A9690;
@@ -27,9 +56,25 @@
   --shadow-lg:0 6px 18px rgba(60,45,25,0.10), 0 24px 56px rgba(60,45,25,0.13);
   --radius-sm:10px;--radius:14px;--radius-lg:20px;
 }
+/* Themes share semantic tokens, including native form controls. */
+:root[data-theme="slate"]{
+  --bg:#151C25;--surf:#202B37;--card:#202B37;--card2:#263340;
+  --brd:#3D4D5F;--brd2:#566B80;
+  --acc:#80DDB5;--acc-strong:#A7EFD0;--acc-t:#193C31;--acc-b:#467E68;--on-acc:#102A20;
+  --warn:#F3BB77;--warn-t:#3C2F23;--gold:#EAC46F;--ok:#267554;
+  --tx:#EDF2F7;--mut:#C1CCD8;--dim:#AEBECC;
+  --topbar:rgba(21,28,37,.94);--veil:rgba(21,28,37,.85);
+  --shadow-sm:0 2px 6px rgba(0,0,0,.16);--shadow:0 5px 22px rgba(0,0,0,.22);--shadow-lg:0 8px 32px rgba(0,0,0,.28);
+}
+:root[data-theme="slate"] .bno{color:#24190D}
+:root[data-theme="slate"] .rb-again{color:#F08F8F}
+:root[data-theme="slate"] .rb-hard{color:#E9C16D}
+:root[data-theme="slate"] .rb-good{color:#80DDB5}
+:root[data-theme="slate"] .rb-easy{color:#9BB9FF}
+.theme-control{max-width:340px}.theme-control label{display:block;font-weight:700;margin-bottom:8px}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(20,33,61,0.12);border-radius:3px}
-::-webkit-scrollbar-thumb:hover{background:rgba(20,33,61,0.25)}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--dim)}
 #app{position:relative;z-index:1;height:100%;display:flex}
 /* Sidebar */
 #sidebar{width:58px;flex-shrink:0;background:var(--bg);border-right:1px solid var(--brd);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:2px;z-index:10}
@@ -44,7 +89,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 .sb-div{width:24px;height:1px;background:var(--brd);margin:6px 0}
 /* Main */
 #main{flex:1;display:flex;flex-direction:column;overflow:hidden}
-#topbar{height:48px;flex-shrink:0;background:rgba(255,254,250,0.94);border-bottom:1px solid var(--brd);backdrop-filter:blur(14px);display:flex;align-items:center;padding:0 28px;gap:12px;z-index:5}
+#topbar{height:48px;flex-shrink:0;background:var(--topbar);border-bottom:1px solid var(--brd);backdrop-filter:blur(14px);display:flex;align-items:center;padding:0 28px;gap:12px;z-index:5}
 #topbar-title{font-family:var(--sans);font-size:14px;color:var(--tx);flex:1;letter-spacing:.01em;font-weight:700}
 #content{flex:1;overflow-y:auto;padding:32px}
 #view{max-width:820px;margin:0 auto}
@@ -61,7 +106,7 @@ input.inp{height:42px}
 .btn:hover:not(:disabled){filter:brightness(0.96);transform:translateY(-1px)}
 .btn:active:not(:disabled){transform:translateY(0.5px) scale(0.99)}
 .btn:disabled{opacity:.32;cursor:not-allowed;filter:none}
-.bp{background:var(--acc);color:#fff;box-shadow:0 2px 6px rgba(10,122,72,0.20)}
+.bp{background:var(--acc);color:var(--on-acc);box-shadow:0 2px 6px rgba(10,122,72,0.20)}
 .bp:hover:not(:disabled){background:var(--acc-strong);box-shadow:0 6px 18px rgba(10,122,72,0.20)}
 .bg{background:var(--card);color:var(--tx);border:1px solid var(--brd)}
 .bg:hover:not(:disabled){background:var(--surf);border-color:var(--acc-b);filter:none;box-shadow:var(--shadow-sm)}
@@ -148,7 +193,7 @@ input.inp{height:42px}
 .sv{font-family:var(--sans);font-size:24px;font-weight:700;line-height:1;letter-spacing:-.01em}
 .sl{font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:5px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
 /* Spinner */
-#spinner{position:fixed;inset:0;background:rgba(255,254,250,.85);z-index:1000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+#spinner{position:fixed;inset:0;background:var(--veil);z-index:1000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
 .spin-box{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:36px 60px;text-align:center;box-shadow:var(--shadow-lg)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .spin{width:30px;height:30px;border:2px solid var(--brd);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
@@ -206,9 +251,19 @@ input.inp{height:42px}
 /* Source citation */
 .src-cite{display:inline-block;font-family:var(--sans);font-size:11px;color:var(--mut);background:var(--surf);border:1px solid var(--brd);border-radius:20px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 /* KaTeX math rendering */
-.math-rich .katex{font-size:1em}
-.math-rich .katex-display{overflow-x:auto;overflow-y:hidden;margin:.5em 0;white-space:normal}
-.math-rich .katex-html{white-space:normal}
+.math-rich{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.math-rich[data-math-error]::after{content:"Some notation could not be typeset; original notation is shown.";display:block;color:var(--warn);font-size:12px;font-family:var(--sans);margin-top:8px}
+.math-rich .katex{font-size:1.05em;overflow-wrap:normal;word-break:normal;text-indent:0;font-style:normal}
+.math-rich .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.3em .15em .5em;margin:.65em 0;white-space:nowrap;overscroll-behavior-x:contain}
+.math-rich .katex-display>.katex{display:block;width:max-content;min-width:100%;text-align:center}
+.math-rich .math-overflow{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.2em .1em .35em;vertical-align:middle;white-space:nowrap;overscroll-behavior-x:contain}
+.math-rich .katex-error{color:var(--warn)!important;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--sans);font-size:.9em}
+.math-rich .math-code-block{display:block;max-width:100%;overflow-x:auto;white-space:pre;padding:12px;background:var(--bg);border:1px solid var(--brd);border-radius:8px}
+.math-rich code{font-size:.9em;white-space:pre-wrap}
+.math-rich .math-code-block{white-space:pre}
+.math-rich [tabindex="0"]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#main,#view,.fc-front,.fc-back{min-width:0}
+.fc-front>.math-rich,.fc-back>.math-rich{width:100%;flex-shrink:0}
 
 /* Cycle 07: clear hierarchy and keyboard-accessible study navigation. */
 .study-heading {margin-bottom:24px}.study-heading p,.next-action p,.mode-card p {color:var(--mut);line-height:1.65;margin:10px 0;font-family:var(--sans)}
@@ -590,31 +645,31 @@ function _activitySanitize(records) {
   return { valid: valid, dropped: dropped };
 }
 function _activityRead() {
-  var manifest;
-  try { manifest = JSON.parse(localStorage.getItem('sd_activity_manifest') || '{"generation":"initial","records":[]}'); }
-  catch (e) { manifest = null; }
-  if (!manifest || typeof manifest.generation !== 'string') {
-    _activity.readWarning = 'The activity index could not be read, so no stored activity is shown. Stored data was not changed.';
-    _activitySyncError();
-    return;
+  try {
+    var manifest = JSON.parse(localStorage.getItem('sd_activity_manifest') || '{"generation":"initial","records":[]}');
+    if (!manifest || typeof manifest.generation !== 'string' || !Array.isArray(manifest.records)) throw new Error('Invalid activity index');
+    var base = _activitySanitize(manifest.records), rows = base.valid, skipped = base.dropped;
+    var prefix = 'sd_activity_' + manifest.generation + '_';
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (!key || key.indexOf(prefix) !== 0) continue;
+      var row = null;
+      try { row = JSON.parse(localStorage.getItem(key)); } catch (e) { row = null; }
+      if (!_activityValid(row)) { skipped++; continue; }
+      var at = rows.findIndex(function(r) { return r.id === row.id; });
+      if (at >= 0) rows[at] = row; else rows.push(row);
+    }
+    S.activityLog = rows.sort(function(a,b) { return a.startedAt - b.startedAt; });
+    _activity.generation = manifest.generation;
+    try { S.activityPaused = localStorage.getItem('sd_activity_paused') === 'true'; } catch (e) {}
+    _activity.readWarning = skipped ? skipped + ' stored activity record' + (skipped === 1 ? ' was' : 's were') + ' unreadable and skipped; the rest loaded. Skipped rows were left in storage unchanged.' : '';
+  } catch (e) {
+    // A failed read must not replace known in-memory evidence with an empty log.
+    _activity.readWarning = 'Stored activity could not be read. Previously loaded records were kept; stored data was not changed.';
   }
-  var base = _activitySanitize(manifest.records), rows = base.valid, skipped = base.dropped;
-  var prefix = 'sd_activity_' + manifest.generation + '_';
-  for (var i = 0; i < localStorage.length; i++) {
-    var key = localStorage.key(i);
-    if (!key || key.indexOf(prefix) !== 0) continue;
-    var row = null;
-    try { row = JSON.parse(localStorage.getItem(key)); } catch (e) { row = null; }
-    if (!_activityValid(row)) { skipped++; continue; }
-    var at = rows.findIndex(function(r) { return r.id === row.id; });
-    if (at >= 0) rows[at] = row; else rows.push(row);
-  }
-  S.activityLog = rows.sort(function(a,b) { return a.startedAt - b.startedAt; });
-  _activity.generation = manifest.generation;
-  try { S.activityPaused = localStorage.getItem('sd_activity_paused') === 'true'; } catch (e) {}
-  _activity.readWarning = skipped ? skipped + ' stored activity record' + (skipped === 1 ? ' was' : 's were') + ' unreadable and skipped; the rest loaded. Skipped rows were left in storage unchanged.' : '';
   _activitySyncError();
 }
+
 function _activityPersist(record) {
   record.updatedAt = Math.max(record.updatedAt, Date.now());
   var index = S.activityLog.findIndex(function(r) { return r.id === record.id; });
@@ -873,7 +928,19 @@ function _initActivityRuntime() {
 
 function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } }
 var _lsWarned = 0;
+// localStorage keys a backup restore owns (the _applyBackupData batch). While a restore is
+// incomplete here, or another tab has restored, memory is stale: writing these would revert
+// restored data, so they are refused like the four database stores.
+var BACKUP_LOCAL_KEYS = ['sd_subjects', 'sd_subjectDocKey', 'sd_extractWarnings', 'sd_coverage', 'sd_quantbanks',
+  'sd_quantbankfile', 'sd_quantlog', 'sd_quantitemstats', 'sd_quantthemeacks', 'sd_nextinterview', 'sd_speedlog',
+  'sd_checkpointlog', 'sd_pomolog', 'sd_pomocfg', 'sd_worklog', 'sd_workdraft', 'sd_workexport', 'sd_streak',
+  'sd_meta', 'sd_profile', 'sd_cfg', 'sd_analytics'];
+function _localRestoreProtected(k) {
+  if (typeof _idbUnavailable === 'undefined' || BACKUP_LOCAL_KEYS.indexOf(k) < 0) return false;
+  return Object.keys(_idbUnavailable).some(function(s) { return _idbUnavailable[s] === 'restore' || _idbUnavailable[s] === 'other-tab'; });
+}
 function lsSet(k, v) {
+  if (_localRestoreProtected(k)) return false;
   try { localStorage.setItem(k, JSON.stringify(v)); return true; }
   catch (e) {
     // Surface storage-quota failures instead of silently losing data.
@@ -1018,6 +1085,13 @@ function _idbSaveCmap(value) {
     return snapshot ? _dbPutCmap(snapshot) : _dbClear('cmap');
   });
 }
+// Replaces the review journal. A profile without a database has nowhere to keep it, so the
+// journal is skipped there rather than failing the whole restore.
+function _idbSaveReviews(rows) {
+  if (!_db) return Promise.resolve({ skipped: true });
+  var snapshot = _storageSnapshot(rows);
+  return _queueIdbWrite('reviews', function() { return _dbReplaceAll('reviews', snapshot); }).then(function() { return { skipped: false }; });
+}
 function _idbSaveHist(items) {
   var snapshot = _storageSnapshot(items == null ? S.hist : items);
   return _queueIdbWrite('hist', function() { return _dbReplaceAll('hist', snapshot); });
@@ -1047,8 +1121,10 @@ function _saveWithFallback(store, localKey, value, idbSave, opts) {
 // One persistent banner for storage states the user must know about before trusting
 // what they see: unreadable stores (T1) and a restore that did not finish (T2).
 var RESTORE_MARKER = 'sd_restore_pending';
-function _unavailableStoreNames() {
-  return Object.keys(_idbUnavailable).map(function(k) { return STORE_LABELS[k] || k; });
+// Labels of stores no routine save may write this page load (optionally just one store).
+function _protectedStoreNames(only) {
+  return Object.keys(_idbUnavailable).filter(function(k) { return _idbUnavailable[k] && (!only || k === only); })
+    .map(function(k) { return STORE_LABELS[k] || k; });
 }
 function _storageNoticeSync() {
   var parts = [];
@@ -1056,11 +1132,22 @@ function _storageNoticeSync() {
   if (bad.length) parts.push('Some saved data could not be read from the browser database: ' + bad.join(', ')
     + '. It is not shown here and nothing is saved over it; changes to it in this session are not kept, and backup export is paused. Reload Studium to try again.');
   var pending = lsGet(RESTORE_MARKER);
-  if (pending) parts.push('A backup restore did not finish' + (pending.at ? ' (started ' + new Date(pending.at).toLocaleString() + ')' : '')
+  var otherTab = Object.keys(_idbUnavailable).some(function(k) { return _idbUnavailable[k] === 'other-tab'; });
+  if (otherTab) parts.push('A backup is being or was restored in another Studium tab. Reload this tab before continuing — saving study data, Worklog, quant and settings here is paused so it cannot overwrite the restored data.');
+  else if (pending) parts.push('A backup restore did not finish' + (pending.at ? ' (started ' + new Date(pending.at).toLocaleString() + ')' : '')
     + '; stored data may be a mix of old and restored. Import the same backup file again to complete it.'
     + (Object.keys(_idbUnavailable).some(function(k) { return _idbUnavailable[k] === 'restore'; })
       ? ' Until then, saving documents, cards, the concept map and answer history is paused so nothing overwrites what was restored.' : ''));
   S.storageNotice = parts.join(' ');
+}
+// Another tab writing the restore marker means this tab's memory is about to be stale:
+// protect every store here until reload (a save would revert the restore). Returns true
+// when the event was handled, so the caller re-renders.
+function _onStorageEvent(e) {
+  if (!e || e.key !== RESTORE_MARKER) return false;
+  if (e.newValue) ['docs', 'cards', 'cmap', 'hist'].forEach(function(k) { if (!_idbUnavailable[k]) _idbUnavailable[k] = 'other-tab'; });
+  _storageNoticeSync();
+  return true;
 }
 function _storageNoticeHtml() {
   return S.storageNotice ? '<p role="alert" class="card" style="border-color:var(--warn);color:var(--tx)">' + esc(S.storageNotice) + '</p>' : '';
@@ -1496,8 +1583,13 @@ function fsrsLapses(card) {
   return Number(card && card.fsrs && card.fsrs.lapses) || 0;
 }
 
+// Lapses since the last remediation. Rephrasing a leech acknowledges it (David, 2026-09-26):
+// history is kept, and it becomes a leech again only after 4 new lapses.
+function _leechLapses(card) {
+  return Math.max(0, fsrsLapses(card) - (Number(card && card.leechAckLapses) || 0));
+}
 function isLeechCard(card) {
-  return !isCardSuspended(card) && fsrsLapses(card) >= 4;
+  return !isCardSuspended(card) && _leechLapses(card) >= 4;
 }
 
 function activeSubjects() {
@@ -3011,7 +3103,7 @@ async function rateCard(cardId, ratingNum) {
     var out = f.next(fsrsCard, new Date(), ratingMap[ratingNum]);
     S.cards = S.cards.map(function(c) {
       var updated = c.id === cardId ? Object.assign({}, c, { fsrs: out.card }) : c;
-      if (updated.id === cardId && fsrsLapses(updated) >= 4) updated.leech = true;
+      if (updated.id === cardId && _leechLapses(updated) >= 4) updated.leech = true;
       return updated;
     });
     var review = {
@@ -3021,7 +3113,8 @@ async function rateCard(cardId, ratingNum) {
     };
     await Promise.all([
       saveCards(),
-      _dbAddReview(review).catch(function(error) {
+      // A rating the card store refuses must not enter the journal either.
+      (typeof _idbUnavailable !== 'undefined' && _idbUnavailable.cards ? Promise.resolve() : _dbAddReview(review)).catch(function(error) {
         console.warn('[studium] review event was not saved:', error && error.message);
       }),
     ]);
@@ -3062,7 +3155,7 @@ async function rephraseLeechCard(cardId) {
     if (!result || !result.front || !result.back) throw new Error('No valid rephrase returned');
     S.cards = S.cards.map(function(c) {
       if (c.id !== cardId) return c;
-      return Object.assign({}, c, { front: result.front, back: result.back, note: result.note || c.note, leech: false });
+      return Object.assign({}, c, { front: result.front, back: result.back, note: result.note || c.note, leech: false, leechAckLapses: fsrsLapses(c) });
     });
     saveCards();
     toast('Card rephrased. Review the new wording.');
@@ -3338,7 +3431,7 @@ async function todaySubmitQ() {
         el.innerHTML = _mathNormalize(extractStreamFeedback(full) || '•••');
         clearTimeout(_mathStreamTimer);
         _mathStreamTimer = setTimeout(function() {
-          if (window.renderMathInElement && el.parentNode) { try { renderMathInElement(el, _katexOpts); } catch(e) {} }
+          if (window.renderMathInElement && el.parentNode) { try { renderStudyMath(el); } catch(e) {} }
         }, 120);
       }
     });
@@ -3515,11 +3608,46 @@ function quizQuestionCount(text) {
   return Math.max(5, Math.min(16, 5 + score));
 }
 
+function _mathLayout(el) {
+  el.querySelectorAll('.katex-display, .katex:not(.katex-display > .katex)').forEach(function(node) {
+    var display = node.classList.contains('katex-display');
+    if (!display) {
+      node.classList.remove('math-overflow');
+      var host = node.parentElement;
+      var available = Math.min(el.clientWidth, host && host.clientWidth ? host.clientWidth : el.clientWidth);
+      if (available > 0 && node.getBoundingClientRect().width > available) node.classList.add('math-overflow');
+    }
+    var wide = node.scrollWidth > node.clientWidth + 1 && (display || node.classList.contains('math-overflow'));
+    if (wide) {
+      node.setAttribute('tabindex', '0');
+      node.setAttribute('role', 'region');
+      node.setAttribute('aria-label', 'Wide equation; scroll horizontally to read');
+    } else {
+      node.removeAttribute('tabindex'); node.removeAttribute('role'); node.removeAttribute('aria-label');
+    }
+  });
+}
+function renderStudyMath(el) {
+  if (!el || !window.renderMathInElement) return;
+  // Isolate macro definitions between renders and keep untrusted TeX sandboxed.
+  var opts = Object.assign({}, _katexOpts, {macros:Object.assign({}, _katexOpts.macros)});
+  el.removeAttribute('data-math-error');
+  try { window.renderMathInElement(el, opts); } catch(e) {
+    el.setAttribute('data-math-error', 'true');
+    el.setAttribute('title', 'Some notation could not be typeset. Original notation is shown.');
+  }
+  _mathLayout(el);
+  if (typeof ResizeObserver !== 'undefined') {
+    if (!_mathResizeObserver) _mathResizeObserver = new ResizeObserver(function(entries) {
+      entries.forEach(function(entry) { _mathLayout(entry.target); });
+    });
+    _mathResizeObserver.observe(el);
+  }
+}
 function renderMathInView() {
   if (!window.renderMathInElement) return;
-  document.querySelectorAll('#view .math-rich').forEach(function(el) {
-    try { window.renderMathInElement(el, _katexOpts); } catch(e) {}
-  });
+  if (_mathResizeObserver) _mathResizeObserver.disconnect();
+  document.querySelectorAll('#view .math-rich').forEach(renderStudyMath);
 }
 function scoreColor(s) { return s >= 2 ? '#49c47e' : s === 1 ? '#c49a3a' : '#d05555'; }
 
@@ -3562,6 +3690,7 @@ var _keyTimers = {};
 var _gradingStream = null;
 var _hintShown = false;
 var _mathStreamTimer = null;
+var _mathResizeObserver = null;
 var _katexOpts = {
   delimiters: [
     { left: '$$',   right: '$$',   display: true  },
@@ -3570,6 +3699,9 @@ var _katexOpts = {
     { left: '$',    right: '$',    display: false },
   ],
   throwOnError: false,
+  trust: false,
+  maxSize: 20,
+  maxExpand: 1000,
   ignoredTags: ['script','noscript','style','textarea','pre','code','input','select'],
   ignoredClasses: ['tex-literal'],   // literal $ emitted by _mathNormalize must not become a delimiter
   macros: {
@@ -3591,17 +3723,25 @@ var _katexOpts = {
 // any other .math-rich consumer that may receive full LaTeX.
 function _mathNormalize(raw) {
   if (raw == null) return '';
-  var s = String(raw);
+  var s = String(raw).replace(/[\x01\x02\x03]/g, '');
   var MO = String.fromCharCode(1), DOL = String.fromCharCode(2);   // collision-proof sentinels
 
-  // 1) Escaped dollar -> sentinel, so it is never mistaken for a math delimiter.
-  s = s.replace(/\\\$/g, DOL);
-
-  // 2) Protect already-delimited math so the HTML transforms below don't touch it.
+  // Protect literal code before recognizing delimiters or document commands.
+  var code = [];
+  s = s.replace(/```[^\n]*\n[\s\S]*?```|`[^`\n]+`/g, function(m) {
+    var fenced = m.slice(0, 3) === '```';
+    var body = fenced ? m.replace(/^```[^\n]*\n/, '').slice(0, -3) : m.slice(1, -1);
+    return String.fromCharCode(3) + (code.push((fenced ? '<code class="math-code-block">' : '<code>') + esc(body) + '</code>') - 1) + String.fromCharCode(3);
+  });
+  // Protect complete math first: escaped dollars inside \text must remain TeX.
   var math = [];
-  s = s.replace(/\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$[^$\n]+?\$/g, function(m) {
+  s = s.replace(/(?<!\\)\$\$[\s\S]*?(?<!\\)\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$(?:\\.|[^$\n\\])+?(?<!\\)\$|\\begin\{(equation\*?|align\*?|alignat\*?|gather\*?|multline\*?|displaymath)\}[\s\S]*?\\end\{\1\}/g, function(m) {
+    // Normalize displaymath, which KaTeX's auto-render does not recognize itself.
+    if (m.indexOf('\\begin{displaymath}') === 0) m = '\\[' + m.slice(19, -17) + '\\]';
+    else if (m.indexOf('\\begin{') === 0) m = '\\[' + m + '\\]';
     return MO + (math.push(m) - 1) + MO;
   });
+  s = s.replace(/\\\$/g, DOL);
 
   // 3) Escape HTML in the remaining (non-math) text.
   s = esc(s);
@@ -3625,9 +3765,31 @@ function _mathNormalize(raw) {
   // 5) Wrap bare math (outside delimiters) so KaTeX picks it up. Negative
   //    lookahead (not \b) so a digit right after the macro still counts
   //    (e.g. \frac23) while a longer command name (\fraction) does not.
-  s = s.replace(/\\(?:frac|sqrt|sum|prod|int|binom|cdot|times|div|leq|geq|neq|approx|alpha|beta|gamma|delta|theta|lambda|mu|sigma|pi|infty)(?![a-zA-Z])(?:\{[^{}]*\}|\^\S|_\S|[0-9])*/g, function(m) {
-    return '\\(' + m + '\\)';
-  });
+  var bare = /\\(?:frac|sqrt|sum|prod|int|binom|cdot|times|div|leq|geq|neq|approx|alpha|beta|gamma|delta|theta|lambda|mu|sigma|pi|infty)(?![a-zA-Z])/g;
+  var parts = [], cursor = 0, match;
+  while ((match = bare.exec(s))) {
+    var end = bare.lastIndex;
+    // Balanced arguments keep nested fractions/roots intact; never wrap half a group.
+    while (end < s.length) {
+      var start = end, opener = s[end];
+      if (opener === '{' || (opener === '[' && match[0] === '\\sqrt')) {
+        var closer = opener === '{' ? '}' : ']', depth = 1;
+        end++;
+        while (end < s.length && depth) {
+          if (s[end] === '\\') { end += 2; continue; }
+          if (s[end] === opener) depth++;
+          if (s[end] === closer) depth--;
+          end++;
+        }
+        if (depth) { end = start; break; }
+      } else if (/[0-9]/.test(opener)) end++;
+      else if ((opener === '^' || opener === '_') && end + 1 < s.length && s[end + 1] !== '{') end += 2;
+      else break;
+    }
+    parts.push(s.slice(cursor, match.index), '\\(' + s.slice(match.index, end) + '\\)');
+    cursor = end; bare.lastIndex = end;
+  }
+  parts.push(s.slice(cursor)); s = parts.join('');
 
   // 6) Restore protected math with its <, >, & entity-escaped. renderMathInElement
   //    typesets from the DOM text node (entities already decoded back to literals),
@@ -3637,7 +3799,8 @@ function _mathNormalize(raw) {
   s = s.replace(new RegExp(MO + '(\\d+)' + MO, 'g'), function(_, i) {
     return math[+i].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   });
-  return s.split(DOL).join('<span class="tex-literal">$</span>');
+  s = s.split(DOL).join('<span class="tex-literal">$</span>');
+  return s.replace(/\x03(\d+)\x03/g, function(_, i) { return code[+i]; });
 }
 var _activeAbort = null;
 var _abortTimeout = null;
@@ -4743,7 +4906,7 @@ function renderToday() {
   if (!fc) { S.todayIdx++; render(); return ''; }
   var leechHTML = isLeechCard(fc) ? '<div class="card" style="border-left:3px solid var(--warn);margin-bottom:14px">'
     + '<div class="rowsb"><div><p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--warn)">Leech card</p>'
-    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:2px">' + fsrsLapses(fc) + ' lapses — it keeps slipping. Rephrase it, edit it, or suspend it.</p></div>'
+    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:2px">' + _leechLapses(fc) + ' lapses' + (fc.leechAckLapses ? ' since it was last rephrased' : '') + ' — it keeps slipping. Rephrase it, edit it, or suspend it.</p></div>'
     + '<div class="row" style="gap:6px;flex-wrap:wrap">'
     + '<button class="btn bg btn-sm" style="color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button>'
     + '<button class="btn bg btn-sm" onclick="editCardStart(' + fc.id + ');setTab(\'cards\')">Edit</button>'
@@ -5105,6 +5268,13 @@ function renderSettings() {
 
   return '<div style="margin-bottom:24px"><p class="ph" style="margin:0">Settings</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
 
+    + '<section class="card" aria-labelledby="appearance-heading"><h2 id="appearance-heading" class="sh">Appearance</h2>'
+    + '<div class="theme-control"><label for="theme-choice">Theme</label><select class="inp" id="theme-choice" aria-describedby="theme-status" onchange="setTheme(this.value)">'
+    + [['paper','Paper · light'],['slate','Slate · dark'],['system','Follow system']].map(function(t) {
+        return '<option value="' + t[0] + '"' + (_themePreference === t[0] ? ' selected' : '') + '>' + t[1] + '</option>';
+      }).join('') + '</select></div>'
+    + '<p id="theme-status" class="mode-meta" role="status">Saved on this device. Follow system adapts to your device’s light or dark appearance.</p></section>'
+
     + '<div class="card" style="margin-bottom:16px;border-left:3px solid ' + am.col + '">'
     + '<div class="rowsb"><div><p class="sh" style="margin-bottom:4px">Active model</p>'
     + '<p style="font-family:var(--sans);font-weight:600;font-size:15px;color:' + am.col + '">' + esc(am.name) + '</p></div>'
@@ -5352,6 +5522,7 @@ function renderStudy() {
 
 function _intentOnclick(id) {
   if (id === 'library') return "setTab('library')";
+  if (id === 'reload') return 'reloadStudium()';
   return id === 'review' ? "startTodaySession(S.studySize || 'standard')" : "goStudyIntent('" + id + "')";
 }
 function studyModeDefinitions() {
@@ -5377,7 +5548,10 @@ function studyModeAvailable(id) {
   return docs && aiOk;
 }
 
+function reloadStudium() { location.reload(); }
 function recommendSession() {
+  var protectedStores = typeof _protectedStoreNames === 'function' ? _protectedStoreNames() : [];
+  if (protectedStores.length) return { id: 'reload', reason: 'Your saved ' + protectedStores.join(', ') + ' are not loaded correctly in this session, so new work in them would not be kept. Reload Studium first — see the notice above.', cta: 'Reload Studium' };
   var cards = _cardsForScope();
   var due = cards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); }).length;
   var plan = examSchedulePlan();
@@ -5409,7 +5583,7 @@ function renderStudyHome() {
   }).join('');
   return '<div class="study-heading"><h1 class="ph">Study</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
     + '<p class="mode-meta">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>' + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
-    + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
+    + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : rec.id === 'reload' ? 'Reload Studium first' : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
     + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + rec.cta + '</button></section>'
     + '<details class="mode-chooser"' + (_showMoreIntents ? ' open' : '') + '><summary>Choose a different mode · 7 options</summary><div class="mode-grid">' + modes + '</div></details>';
 }
@@ -7016,7 +7190,7 @@ async function quantAIExplain() {
         el.innerHTML = _quantMdLite(full);
         clearTimeout(_mathStreamTimer);
         _mathStreamTimer = setTimeout(function() {
-          if (window.renderMathInElement && el.parentNode) { try { renderMathInElement(el, _katexOpts); } catch (e) {} }
+          if (window.renderMathInElement && el.parentNode) { try { renderStudyMath(el); } catch (e) {} }
         }, 120);
       }
     });
@@ -8577,12 +8751,22 @@ function _captureQuantOutput(draft, quantLog) {
   return draft;
 }
 function _saveWorkState() {
-  var logSaved = lsSet('sd_worklog', S.workLog || []);
-  var draftSaved = lsSet('sd_workdraft', S.workDraft || null);
+  if (typeof _localRestoreProtected === 'function' && _localRestoreProtected('sd_worklog')) return false;
   S.workExport = S.workExport || { pending: 0, lastError: '' };
   S.workExport.pending = (S.workLog || []).filter(function(record) { return record.export_state !== 'exported'; }).length;
-  var exportSaved = lsSet('sd_workexport', S.workExport);
-  return logSaved && draftSaved && exportSaved;
+  // All three keys or none: a quota failure part-way must not leave log, draft and export
+  // status disagreeing. _writeLocalBatch restores the previous values on failure.
+  try {
+    _writeLocalBatch([['sd_worklog', S.workLog || []], ['sd_workdraft', S.workDraft || null], ['sd_workexport', S.workExport]]);
+    return true;
+  } catch (e) {
+    // Same 60-second throttle as lsSet: the running timer retries every minute.
+    if (typeof toast === 'function' && (typeof _lsWarned === 'undefined' || Date.now() - _lsWarned > 60000)) {
+      if (typeof _lsWarned !== 'undefined') _lsWarned = Date.now();
+      toast('Storage full — the Worklog was not saved. Export a backup (Settings) and clear old documents.');
+    }
+    return false;
+  }
 }
 function _resumeWorkDraft() {
   S.pomo.running = false;
@@ -9191,6 +9375,9 @@ function removeDoc(name) {
 }
 
 function addPaste() {
+  if (typeof _protectedStoreNames === 'function' && _protectedStoreNames('docs').length) {
+    toast('Documents are protected until Studium reloads, so a pasted document would not be kept — see the notice at the top.'); return;
+  }
   var n = (document.getElementById('paste-name').value || '').trim();
   var t = (document.getElementById('paste-text').value || '').trim();
   if (!n || !t) { toast('Please enter both a title and some text.'); return; }
@@ -9423,6 +9610,9 @@ function _applyDocImports(docs, incomingList) {
 }
 
 async function handleFiles(files) {
+  if (typeof _protectedStoreNames === 'function' && _protectedStoreNames('docs').length) {
+    toast('Documents are protected until Studium reloads, so an import would not be kept — see the notice at the top.'); return;
+  }
   var warnings = [];
   var results = await Promise.all(Array.from(files).map(async function(f) {
     var text = '';
@@ -9577,7 +9767,7 @@ async function submitQ() {
         el.innerHTML = _mathNormalize(preview || '•••');
         clearTimeout(_mathStreamTimer);
         _mathStreamTimer = setTimeout(function() {
-          if (window.renderMathInElement && el.parentNode) { try { renderMathInElement(el, _katexOpts); } catch(e) {} }
+          if (window.renderMathInElement && el.parentNode) { try { renderStudyMath(el); } catch(e) {} }
         }, 120);
       }
     });
@@ -9615,13 +9805,15 @@ async function submitQ() {
 }
 function nextQ() {
   var answeredLast = !!S.result;
+  if (answeredLast && S.queue[S.qi]) S.queue[S.qi]._activityAnswered = true;
+  var completedBatch = S.queue.length > 0 && S.queue.every(function(q) { return q._activityAnswered === true; });
   S.ans = ''; S.result = null; S.missedQOffer = null; _hintShown = false;
   if (S.qi < S.queue.length - 1) { S.qi++; render(); }
   else {
     S.qi = 0; finalizeCurrentSession();
-    // Every item was reached and the last one answered: close this batch as completed
-    // before genQuiz opens the next one (which would otherwise mark it interrupted).
-    if (answeredLast && typeof activityFinish === 'function') activityFinish(_activityCurrentId('drill'), 'completed');
+    // Reaching the last item does not mean skipped earlier questions were answered.
+    // Close only a fully answered batch before the next generator opens a session.
+    if (completedBatch && typeof activityFinish === 'function') activityFinish(_activityCurrentId('drill'), 'completed');
     // Continue with the generator that made this batch (follow-ups are only inserted later).
     if (S.queue[0] && S.queue[0].type === 'cloze') genCloze(); else genQuiz();
   }
@@ -9993,6 +10185,18 @@ function _normalizeBackupData(data) {
     if (typeof data.activityPaused !== 'boolean') throw new Error('Backup activityPaused must be boolean');
     activity = _activitySanitize(data.activityLog);
   }
+  // Review journal (C11-T6): optional in v7. Absent = keep the current journal; present rows
+  // must all be well-formed, or the backup is rejected before any write.
+  var reviews = null;
+  if (data.reviews !== undefined) {
+    if (!Array.isArray(data.reviews)) throw new Error('Backup field "reviews" must be an array');
+    data.reviews.forEach(function(r) {
+      if (!_isPlainObject(r) || typeof r.id !== 'string' || !r.id || r.cardId == null || [1, 2, 3, 4].indexOf(r.rating) < 0 || typeof r.ts !== 'string') {
+        throw new Error('Backup contains an invalid review record');
+      }
+    });
+    reviews = data.reviews;
+  }
   var hist = data.hist.map(function(h, i) {
     if (!_isPlainObject(h)) throw new Error('History entries must be objects');
     return h.id ? h : Object.assign({ id: String(h.ts || Date.now()) + '_' + i }, h);
@@ -10001,7 +10205,7 @@ function _normalizeBackupData(data) {
     version: BACKUP_VERSION,
     // null = this backup predates activity logging, so current activity is kept as-is.
     activityLog: activity ? activity.valid : null, activityPaused: activity ? data.activityPaused : null,
-    activityDropped: activity ? activity.dropped : 0,
+    activityDropped: activity ? activity.dropped : 0, reviews: reviews,
     docs: data.docs, cards: data.cards, cmap: data.cmap || null, hist: hist,
     subjects: Array.isArray(data.subjects) ? data.subjects : [],
     subjectDocKey: typeof data.subjectDocKey === 'string' ? data.subjectDocKey : '',
@@ -10059,6 +10263,9 @@ async function _applyBackupData(rawData) {
       _saveWithFallback('cards', 'sd_cards', data.cards, _idbSaveCards, replace),
       _saveWithFallback('cmap', 'sd_cmap', data.cmap, _idbSaveCmap, replace),
       _saveWithFallback('hist', 'sd_hist', data.hist, _idbSaveHist, replace),
+      data.reviews && typeof _idbSaveReviews === 'function'
+        ? _idbSaveReviews(data.reviews).then(function() { return { ok: true }; }, function() { return { ok: false }; })
+        : Promise.resolve({ ok: true }),
     ]);
     if (idbResults.some(function(result) { return !result.ok; })) {
       throw new Error('Could not persist the complete backup');
@@ -10125,10 +10332,15 @@ async function _applyBackupData(rawData) {
   return data;
 }
 
-function exportBackup() {
-  var unreadable = typeof _unavailableStoreNames === 'function' ? _unavailableStoreNames() : [];
+async function exportBackup() {
+  var unreadable = typeof _protectedStoreNames === 'function' ? _protectedStoreNames() : [];
   if (unreadable.length) { toast('Backup paused: ' + unreadable.join(', ') + ' are not loaded correctly in this session, so a backup now would be incomplete. Reload Studium first.'); return; }
-  var data = JSON.stringify(_makeBackupData(), null, 2);
+  var backup = _makeBackupData();
+  var hasDb = typeof _db !== 'undefined' && !!_db && typeof _dbAll === 'function';
+  var reviews = hasDb ? await _dbAll('reviews') : { ok: false };
+  if (reviews.ok) backup.reviews = reviews.value;
+  else if (hasDb) toast('The review journal could not be read, so this backup leaves it out; restoring it keeps your current journal.');
+  var data = JSON.stringify(backup, null, 2);
   var blob = new Blob([data], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -10178,7 +10390,12 @@ async function redoMistakes() {
 // ACTIONS — EDIT / DELETE ITEMS
 // ════════════════════════════════════════════
 // ── Self-authored cards (C08-T2): no AI involved; the only route for manual-only courses ──
-function openNewCard() { S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus(); }
+function _cardsProtectedToast() {
+  if (typeof _protectedStoreNames !== 'function' || !_protectedStoreNames('cards').length) return false;
+  toast('Cards are protected until Studium reloads, so a new card would not be kept — see the notice at the top.');
+  return true;
+}
+function openNewCard() { if (_cardsProtectedToast()) return; S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus(); }
 function closeNewCard() { S.newCardOpen = false; render(); }
 function renderNewCardForm() {
   var scope = _scopeInfo(), scopedCourse = scope.type === 'subject' ? scope.scope.slice(5) : '';
@@ -10187,7 +10404,7 @@ function renderNewCardForm() {
   var label = function(t) { return '<p class="sh" style="margin-bottom:4px">' + t + '</p>'; };
   return '<div class="card" id="new-card-form" style="margin-bottom:16px">'
     + '<p class="sh" style="margin-bottom:6px">New card — written by you</p>'
-    + '<p class="mode-meta" style="margin-bottom:10px">Use $…$ or $$…$$ for maths. Nothing here is sent to AI.</p>'
+    + '<p class="mode-meta" style="margin-bottom:10px">Use $…$ for inline maths and $$…$$ for a separate equation. Wide equations scroll horizontally. Nothing here is sent to AI.</p>'
     + label('Front') + '<textarea class="inp" id="new-front" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. State Lagrange\'s theorem."></textarea>'
     + label('Back') + '<textarea class="inp" id="new-back" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()"></textarea>'
     + label('Note (optional)') + '<input class="inp" id="new-note" style="margin-bottom:8px">'
@@ -10202,7 +10419,7 @@ function updateNewCardPreview() {
   var el = document.getElementById('new-preview'); if (!el) return;
   var front = (document.getElementById('new-front') || {}).value || '', back = (document.getElementById('new-back') || {}).value || '';
   el.innerHTML = '<p><strong>Front:</strong> ' + _mathNormalize(front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(back) + '</p>';
-  if (window.renderMathInElement) { try { window.renderMathInElement(el, _katexOpts); } catch (e) {} }
+  if (window.renderMathInElement) { try { renderStudyMath(el); } catch (e) {} }
 }
 function _newSelfCard(fields, now) {
   var doc = fields.doc || '', course = doc ? _docCourse(doc) : null;
@@ -10217,6 +10434,7 @@ function _selfCardDuplicate(cards, front) {
   return cards.some(function(c) { return same(c.front) === same(front); });
 }
 function saveNewCard() {
+  if (_cardsProtectedToast()) return;
   var v = function(id) { return ((document.getElementById(id) || {}).value || ''); };
   if (!v('new-front').trim() || !v('new-back').trim()) { toast('Front and back are required.'); return; }
   var card = _newSelfCard({ front: v('new-front'), back: v('new-back'), note: v('new-note'), doc: v('new-doc'), course: v('new-course'), locator: v('new-locator') }, Date.now());
@@ -10409,7 +10627,11 @@ document.addEventListener('DOMContentLoaded', async function() {
   // Vendored worker (C06-T3). A CDN workerSrc was the fifth network dependency and the
   // one F27 missed: even with pdf.min.js local, PDF import would still fail offline here.
   if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
+  // Registered before loading, so a restore another tab starts meanwhile is not missed.
+  var _loaded = false;
+  window.addEventListener('storage', function(e) { if (_onStorageEvent(e) && _loaded) render(); });
   await loadState();
+  _loaded = true;
   _initActivityRuntime();
   _installAiGuard();
   render();
