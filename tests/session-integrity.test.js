@@ -172,7 +172,7 @@ function test(name, fn) { return Promise.resolve().then(fn).then(() => { passed+
   });
   await test('A4 revealing a library card opens a review session', () => {
     const f = fixture(), c = f.c;
-    vm.runInContext('function flipCard() {' + html.split('function flipCard() {')[1].split('\n')[0], c);
+    vm.runInContext(grab('flipCard'), c);
     c.S.fcFlipped = false; c.flipCard();
     assert.equal(c._activity.current.mode, 'review');
     const id = c._activity.current.id; c.flipCard(); c.flipCard();

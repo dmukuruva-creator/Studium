@@ -17,7 +17,7 @@ const ctx = {
  fsrsAvgRetention:()=>null, renderWorklogAnalytics:()=>'<p>worklog</p>',renderWorklogOps:()=>'',
 };
 vm.createContext(ctx);
-['_isNewCard','_isReviewDue','_newCardsIntroducedToday','_newCapRemaining','studyModeDefinitions','studyModeAvailable','recommendSession','_intentOnclick','renderStudyHome','renderProgress','setProgressView','setProgressPeriod','confirmStudyNavigation','setTab'].forEach(n=>vm.runInContext(grab(n),ctx));
+['_isNewCard','_isReviewDue','_newCardsIntroducedToday','_newCapRemaining','studyModeDefinitions','studyModeAvailable','studyModeUnavailableReason','recommendSession','_intentOnclick','renderStudyHome','renderProgress','setProgressView','setProgressPeriod','confirmStudyNavigation','setTab'].forEach(n=>vm.runInContext(grab(n),ctx));
 assert.equal(ctx.recommendSession().id,'library','cold start points to reachable Library');
 cards=[{fsrs:{reps:1,due:true}}];
 assert.equal(ctx.recommendSession().id,'review','card-only due review needs no documents or key');
@@ -33,7 +33,12 @@ keyed=true; days=null; aiOk=false;
 assert.equal(ctx.studyModeAvailable('drill'),false,'manual-only course: AI recall is unavailable even with a key');
 assert.equal(ctx.recommendSession().id,'library','manual-only course: recommend self-authored review, not an AI mode');
 assert(ctx.recommendSession().reason.includes('manual only'),'manual-only reason names the course setting');
-aiOk=true;
+assert(ctx.studyModeUnavailableReason('drill').includes('AI is off'));
+aiOk=true; keyed=false;
+assert(ctx.studyModeUnavailableReason('drill').includes('Settings'));
+keyed=true; sections=[];
+assert(ctx.studyModeUnavailableReason('drill').includes('notes'));
+sections=[{id:'a'}];
 weak=[{topic:'Proof assumptions',accuracy:20}];
 assert(ctx.recommendSession().reason.includes('Recorded attempts'));
 let home=ctx.renderStudyHome();

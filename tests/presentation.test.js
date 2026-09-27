@@ -220,7 +220,7 @@ t('T4 the note reader routes through the shared pass', /math-rich[^\n]*_mathNorm
   ctx.examSchedulePlan = () => ({ days: null, cap: 12 });
   t('CR1 with allowance left, new cards are offered again', ctx.recommendSession().id === 'review');
 }
-t('CR2 Settings warns when local-first fallbacks are set but the chosen model is cloud', /localFirstCloudWarn|keep notes on this machine/.test(src) && /cur === 'offline' && modelRole\(am\) !== 'local'/.test(src));
+t('CR2 Settings warns when local-first fallbacks are set but the chosen model is cloud', /localFirstCloudWarn|Endpoint-first only changes the fallback order/.test(src) && /cur === 'offline' && modelRole\(am\) !== 'local'/.test(src));
 t('CR3 getPreferredModel does not announce a substitute before any request', !/toast\(/.test(grab('getPreferredModel')));
 t('CR3 a route note never claims an answer before one arrived', !/answered by/.test(grab('_routeNote')) && /using/.test(grab('_routeNote')));
 t('CR3 callAI skips a model already marked unavailable', /isModelDead\(model\)/.test(grab('callAI')));

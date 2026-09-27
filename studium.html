@@ -41,36 +41,41 @@ if (_themeMedia) {
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --bg:#FFFEFA;--surf:#FBF5EA;--card:#FBF5EA;--card2:#F9F3E6;
-  --brd:#EDE3D0;--brd2:#E0D4BE;
-  --acc:#0A7A48;--acc-strong:#00693E;--acc-t:#E3F6EC;--acc-b:#ACE0C6;
-  --warn:#B45309;--warn-t:#FEF3E2;--gold:#85600C;--on-acc:#fff;
-  --topbar:rgba(255,254,250,.94);--veil:rgba(255,254,250,.85);
-  --hl:#D4FF00;--ok:#00693E;
-  --tx:#181815;--mut:#45423B;--dim:#555149;
+  /* Paper: soft paper page, white cards, hairline borders, forest-green accent. */
+  --bg:#FAF8F3;--surf:#F3F0E8;--card:#FFFFFF;--card2:#FBFAF6;
+  --brd:#E9E4D8;--brd2:#D9D2C2;
+  --acc:#0B7A4B;--acc-strong:#086640;--acc-fill:#0B7A4B;--acc-fill-h:#086640;--on-acc:#fff;
+  --acc-t:#E8F4ED;--acc-b:#B7DEC8;--ring:rgba(11,122,75,.24);
+  --warn:#A34B08;--warn-t:#FDF2E3;--gold:#825C0C;--ok:#086640;--on-status:#fff;
+  --bad:#BD3838;--good:#17744A;--teal:#0C7163;--partial:#855C0B;--info:#2F5FD0;--violet:#6A4BCF;--warm:#A0500E;
+  --topbar:rgba(250,248,243,.86);--veil:rgba(250,248,243,.86);
+  --hl:#D4FF00;
+  --tx:#1B1A17;--mut:#4A463F;--dim:#5B574F;
   --dark:#141410;--dark-s:#1E1E1A;--dark-br:#2E2E2A;--dark-m:#9A9690;
   --sans:'Atkinson Hyperlegible',system-ui,sans-serif;
   --rule:1px solid var(--brd);
-  --shadow-sm:0 1px 2px rgba(60,45,25,0.05), 0 2px 6px rgba(60,45,25,0.06);
-  --shadow:0 2px 8px rgba(60,45,25,0.07), 0 12px 30px rgba(60,45,25,0.09);
-  --shadow-lg:0 6px 18px rgba(60,45,25,0.10), 0 24px 56px rgba(60,45,25,0.13);
+  --shadow-sm:0 1px 2px rgba(40,32,20,.05);
+  --shadow:0 1px 2px rgba(40,32,20,.04),0 8px 24px rgba(40,32,20,.06);
+  --shadow-lg:0 4px 12px rgba(40,32,20,.06),0 18px 40px rgba(40,32,20,.09);
   --radius-sm:10px;--radius:14px;--radius-lg:20px;
 }
-/* Themes share semantic tokens, including native form controls. */
+/* Night (id "slate", kept so saved preferences survive): deep ink base, elevation by lighter
+   layers, emerald used sparingly. Filled buttons are a rich green with white text, not an
+   inverted mint; status colours are re-tuned for a dark ground rather than reused. */
 :root[data-theme="slate"]{
-  --bg:#151C25;--surf:#202B37;--card:#202B37;--card2:#263340;
-  --brd:#3D4D5F;--brd2:#566B80;
-  --acc:#80DDB5;--acc-strong:#A7EFD0;--acc-t:#193C31;--acc-b:#467E68;--on-acc:#102A20;
-  --warn:#F3BB77;--warn-t:#3C2F23;--gold:#EAC46F;--ok:#267554;
-  --tx:#EDF2F7;--mut:#C1CCD8;--dim:#AEBECC;
-  --topbar:rgba(21,28,37,.94);--veil:rgba(21,28,37,.85);
-  --shadow-sm:0 2px 6px rgba(0,0,0,.16);--shadow:0 5px 22px rgba(0,0,0,.22);--shadow-lg:0 8px 32px rgba(0,0,0,.28);
+  --bg:#14181B;--surf:#191E22;--card:#1D2227;--card2:#232A30;
+  --brd:#2C343B;--brd2:#3D4852;
+  --acc:#52D49C;--acc-strong:#7FE2B8;--acc-fill:#16875A;--acc-fill-h:#11744D;--on-acc:#fff;
+  --acc-t:rgba(82,212,156,.12);--acc-b:rgba(82,212,156,.34);--ring:rgba(82,212,156,.30);
+  --warn:#F0A95B;--warn-t:rgba(240,169,91,.12);--gold:#E3B45E;--ok:#2FAE72;--on-status:#101416;
+  --bad:#F2837C;--good:#5DD49E;--teal:#4CC9B5;--partial:#E3B45E;--info:#8EAEFF;--violet:#B9A4FF;--warm:#F2A65A;
+  --tx:#E9E7E2;--mut:#B5B9BB;--dim:#9AA1A6;
+  --topbar:rgba(20,24,27,.82);--veil:rgba(20,24,27,.86);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+  --shadow:inset 0 1px 0 rgba(255,255,255,.03),0 8px 24px rgba(0,0,0,.32);
+  --shadow-lg:inset 0 1px 0 rgba(255,255,255,.04),0 16px 40px rgba(0,0,0,.45);
 }
 :root[data-theme="slate"] .bno{color:#24190D}
-:root[data-theme="slate"] .rb-again{color:#F08F8F}
-:root[data-theme="slate"] .rb-hard{color:#E9C16D}
-:root[data-theme="slate"] .rb-good{color:#80DDB5}
-:root[data-theme="slate"] .rb-easy{color:#9BB9FF}
 .theme-control{max-width:340px}.theme-control label{display:block;font-weight:700;margin-bottom:8px}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:3px}
@@ -81,7 +86,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 .sb-logo{font-family:var(--sans);font-size:15px;color:var(--acc);padding:6px 0 16px;letter-spacing:.05em;font-weight:700}
 .nb{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);cursor:pointer;border:none;background:transparent;transition:background .15s,color .15s;color:var(--mut)}
 .nb:hover{background:var(--brd);color:var(--tx)}
-.nb.act{background:rgba(10,122,72,0.08);color:var(--acc);box-shadow:inset 0 0 0 1px rgba(10,122,72,0.22)}
+.nb.act{background:var(--acc-t);color:var(--acc);box-shadow:inset 0 0 0 1px var(--ring)}
 .nb svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .nb .tt{position:absolute;left:calc(100% + 10px);background:var(--card);border:1px solid var(--brd);color:var(--tx);font-family:var(--sans);font-size:12px;padding:4px 10px;border-radius:var(--radius-sm);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;z-index:200;box-shadow:var(--shadow-sm)}
 .nb:hover .tt{opacity:1}
@@ -96,18 +101,18 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 /* Cards */
 .card{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:22px;margin-bottom:14px;box-shadow:var(--shadow-sm);transition:border-color .2s,box-shadow .2s,transform .2s}
 .card:hover{border-color:var(--acc-b);box-shadow:var(--shadow-lg);transform:translateY(-2px)}
-.card-hi{border-color:var(--acc)!important;box-shadow:0 0 0 1px rgba(10,122,72,0.22),var(--shadow-lg)}
+.card-hi{border-color:var(--acc)!important;box-shadow:0 0 0 1px var(--ring),var(--shadow-lg)}
 /* Inputs */
 .inp{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--brd);border-radius:var(--radius);color:var(--tx);font-family:var(--sans);font-size:15px;outline:none;transition:border-color .18s,box-shadow .18s;resize:none;font-weight:400}
-.inp:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(10,122,72,0.22)}
+.inp:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
 input.inp{height:42px}
 /* Buttons */
 .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:none;border-radius:999px;cursor:pointer;font-family:var(--sans);font-size:13.5px;font-weight:700;transition:filter .15s,opacity .15s,transform .12s;white-space:nowrap;line-height:1}
 .btn:hover:not(:disabled){filter:brightness(0.96);transform:translateY(-1px)}
 .btn:active:not(:disabled){transform:translateY(0.5px) scale(0.99)}
 .btn:disabled{opacity:.32;cursor:not-allowed;filter:none}
-.bp{background:var(--acc);color:var(--on-acc);box-shadow:0 2px 6px rgba(10,122,72,0.20)}
-.bp:hover:not(:disabled){background:var(--acc-strong);box-shadow:0 6px 18px rgba(10,122,72,0.20)}
+.bp{background:var(--acc-fill);color:var(--on-acc);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.bp:hover:not(:disabled){background:var(--acc-fill-h);box-shadow:0 4px 14px var(--ring)}
 .bg{background:var(--card);color:var(--tx);border:1px solid var(--brd)}
 .bg:hover:not(:disabled){background:var(--surf);border-color:var(--acc-b);filter:none;box-shadow:var(--shadow-sm)}
 .bno{background:var(--warn);color:#fff}
@@ -116,15 +121,15 @@ input.inp{height:42px}
 .bdg{display:inline-block;padding:2px 9px;border-radius:20px;font-family:var(--sans);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .bdg-neutral{background:var(--surf);color:var(--dim);border:1px solid var(--brd)}
 /* Attention layer — global urgency for pending tasks/TODOs */
-.nb-badge{position:absolute;top:1px;right:1px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;font-family:var(--sans);font-size:9.5px;font-weight:800;line-height:15px;text-align:center;color:#fff;background:var(--acc);box-shadow:0 0 0 1.5px var(--bg)}
-.nb-badge-now{background:#d05555}
-.nb-badge-soon{background:var(--gold);color:#3a2d00}
+.nb-badge{position:absolute;top:1px;right:1px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;font-family:var(--sans);font-size:9.5px;font-weight:800;line-height:15px;text-align:center;color:var(--on-acc);background:var(--acc-fill);box-shadow:0 0 0 1.5px var(--bg)}
+.nb-badge-now{background:var(--bad);color:var(--on-status)}
+.nb-badge-soon{background:var(--gold);color:var(--on-status)}
 .attn-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:20px;border:1px solid var(--brd);background:var(--card);font-family:var(--sans);font-size:12px;font-weight:700;color:var(--tx);cursor:pointer;transition:filter .15s,transform .12s;max-width:340px}
 .attn-chip:hover{filter:brightness(.97);transform:translateY(-1px);box-shadow:var(--shadow-sm)}
 .attn-chip .attn-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attn-dot{width:7px;height:7px;border-radius:50%;background:var(--acc);flex-shrink:0}
-.attn-now{border-color:rgba(208,85,85,0.45)}
-.attn-now .attn-dot{background:#d05555;box-shadow:0 0 7px rgba(208,85,85,0.6);animation:attnPulse 1.6s ease-in-out infinite}
+.attn-now{border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.attn-now .attn-dot{background:var(--bad);box-shadow:0 0 7px color-mix(in srgb,var(--bad) 60%,transparent);animation:attnPulse 1.6s ease-in-out infinite}
 .attn-soon{border-color:var(--gold)}
 .attn-soon .attn-dot{background:var(--gold)}
 .attn-info .attn-dot{background:var(--acc)}
@@ -178,7 +183,8 @@ input.inp{height:42px}
 .fc-stage{position:absolute;inset:0;perspective:1400px;cursor:pointer}
 .fc-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .52s cubic-bezier(.4,0,.2,1)}
 .fc-inner.flip{transform:rotateY(180deg)}
-.fc-front,.fc-back{position:absolute;inset:0;border-radius:var(--radius-lg);backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px 36px;overflow-y:auto}
+.fc-front,.fc-back{position:absolute;inset:0;border-radius:var(--radius-lg);backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;justify-content:safe center;padding:22px 36px;overflow-y:auto}
+.fc-front>*,.fc-back>*{flex-shrink:0}
 .fc-front{background:var(--card);border:1px solid var(--brd);box-shadow:var(--shadow-sm)}
 .fc-back{background:var(--card2);border:1px solid var(--acc-b);box-shadow:var(--shadow-sm);transform:rotateY(180deg)}
 /* Stat grid */
@@ -202,7 +208,7 @@ input.inp{height:42px}
 /* Empty */
 .empty{text-align:center;padding:56px 24px;border:1px solid var(--brd);border-radius:10px;margin-bottom:14px;background:var(--card)}
 /* No-key warning */
-.nokey{background:rgba(201,164,74,.07);border:1px solid rgba(201,164,74,.22);border-left:3px solid var(--gold);border-radius:7px;padding:11px 15px;font-family:var(--sans);font-size:13px;color:var(--gold);margin-bottom:14px}
+.nokey{background:color-mix(in srgb,var(--gold) 8%,transparent);border:1px solid color-mix(in srgb,var(--gold) 25%,transparent);border-left:3px solid var(--gold);border-radius:7px;padding:11px 15px;font-family:var(--sans);font-size:13px;color:var(--gold);margin-bottom:14px}
 /* Model cards */
 .mc{flex:1 1 calc(50% - 6px);min-width:0;background:var(--card);border:1px solid var(--brd);border-radius:9px;padding:14px;cursor:pointer;position:relative;transition:border-color .2s,opacity .2s}
 .mc:hover:not(.locked){border-color:var(--brd2)}
@@ -224,7 +230,7 @@ input.inp{height:42px}
 .key{display:inline-block;padding:2px 6px;background:var(--brd);border:1px solid var(--brd2);border-radius:4px;font-family:var(--sans);font-size:11px;color:var(--mut);line-height:1.5}
 .kh-sep{color:var(--dim);font-family:var(--sans);font-size:12px}
 /* Streak */
-.streak-dot{width:8px;height:8px;border-radius:50%;background:#f4a24a;box-shadow:0 0 6px #f4a24a;flex-shrink:0}
+.streak-dot{width:8px;height:8px;border-radius:50%;background:var(--warm);box-shadow:0 0 6px var(--warm);flex-shrink:0}
 /* Pip animation */
 @keyframes pipIn{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
 .pip-fill{animation:pipIn .35s ease both}
@@ -239,10 +245,10 @@ input.inp{height:42px}
 /* FSRS rating buttons */
 .rating-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1.5px solid var(--brd);border-radius:var(--radius);cursor:pointer;background:var(--card);transition:all .15s;font-family:var(--sans);outline:none}
 .rating-btn:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
-.rb-again{color:#d05555;border-color:rgba(208,85,85,.35)}.rb-again:hover{background:rgba(208,85,85,.06)}
-.rb-hard{color:#c49a3a;border-color:rgba(196,154,58,.35)}.rb-hard:hover{background:rgba(196,154,58,.06)}
-.rb-good{color:#35b59b;border-color:rgba(53,181,155,.35)}.rb-good:hover{background:rgba(53,181,155,.06)}
-.rb-easy{color:#4c79f2;border-color:rgba(76,121,242,.35)}.rb-easy:hover{background:rgba(76,121,242,.06)}
+.rb-again{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 38%,transparent)}.rb-again:hover{background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.rb-hard{color:var(--partial);border-color:color-mix(in srgb,var(--partial) 38%,transparent)}.rb-hard:hover{background:color-mix(in srgb,var(--partial) 9%,transparent)}
+.rb-good{color:var(--teal);border-color:color-mix(in srgb,var(--teal) 38%,transparent)}.rb-good:hover{background:color-mix(in srgb,var(--teal) 9%,transparent)}
+.rb-easy{color:var(--info);border-color:color-mix(in srgb,var(--info) 38%,transparent)}.rb-easy:hover{background:color-mix(in srgb,var(--info) 9%,transparent)}
 .rb-label{font-size:13px;font-weight:700;line-height:1}
 .rb-due{font-size:11px;color:var(--dim);margin-top:1px}
 /* Source citation */
@@ -260,6 +266,9 @@ input.inp{height:42px}
 .math-rich .md-li{display:block;margin:.2em 0}
 .math-rich .md-mk{color:var(--acc);font-weight:700;margin-right:.45em}
 .math-rich .math-code-block{white-space:pre}
+.math-rich [tabindex="0"]{scrollbar-width:thin;scrollbar-color:var(--mut) var(--surf)}
+.math-rich [tabindex="0"]::-webkit-scrollbar{height:6px}
+.math-rich [tabindex="0"]::-webkit-scrollbar-thumb{background:var(--mut);border-radius:3px}
 .math-rich [tabindex="0"]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #main,#view,.fc-front,.fc-back{min-width:0}
 .fc-front>.math-rich,.fc-back>.math-rich{width:100%;flex-shrink:0}
@@ -271,7 +280,7 @@ input.inp{height:42px}
 .next-action {border-left:3px solid var(--acc);margin:20px 0}.next-action h2,.mode-card h3 {font-family:var(--sans);font-size:18px;margin:8px 0;color:var(--tx)}.eyebrow {text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}.mode-meta {font:12px/1.7 var(--sans);color:var(--mut);margin:12px 0}
 .mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:13px}.mode-card .mode-meta {font-size:12px}
 .progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0!important;padding:16px 8px!important}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:4px}.btn:disabled {opacity:.55;cursor:not-allowed}
-@media(max-width:600px){.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
+@media(max-width:600px){#content{padding:18px 14px}#topbar{padding:0 14px;gap:8px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 </style>
@@ -1785,6 +1794,7 @@ function _filteredCards(filter, scope) {
   var scoped = S.cards.filter(function(card) { return _cardInScope(card, scope); });
   if (filter === 'suspended') return scoped.filter(isCardSuspended);
   var eligible = scoped.filter(function(card) { return !isCardSuspended(card); });
+  if (filter === 'due') return eligible.filter(function(card) { return _isReviewDue(card) || _isNewCard(card); });
   if (filter === 'active') return eligible.filter(function(card) { return !fsrsIsMastered(card); });
   if (filter === 'mastered') return eligible.filter(fsrsIsMastered);
   if (filter === 'leeches') return eligible.filter(isLeechCard);
@@ -2505,7 +2515,7 @@ function getModelPriority(model, task) {
     score = role === 'frontier' ? 0 : 2;
   } else {
     // Hybrid: local first for generation fallbacks, frontier first for grading/analysis
-    if (task === 'grading' || task === 'analysis') {
+    if (task === 'grading' || task === 'analysis' || task === 'insight') {
       score = role === 'frontier' ? 0 : 1;
     } else {
       score = role === 'local' ? 0 : 1;
@@ -2521,7 +2531,7 @@ function _tierRank(m) { var r = { Free: 0, Fast: 1, Balanced: 2, Powerful: 3 }[m
 
 // The chosen model is always tried first; routing mode only orders the fallbacks, which run
 // only after it fails (Gate 1 ruling 1a). A local chosen model falls back only to local ones,
-// so notes never leave the machine unless the user picks a cloud model (ruling 2).
+// so compatible-endpoint selection never crosses to another provider. The endpoint itself may be remote.
 // Models allowed to stand in for `active`, in catalogue order. Also used by the dead-model
 // auto-switch, so no path can move the user to a dearer or cloud model on its own.
 function _fallbackCandidates(active) {
@@ -2728,6 +2738,7 @@ async function streamGrade(q, answer, onChunk) {
   const max = payload.max;
   const model = getPreferredModel('grading');
 
+  if (isModelDead(model)) throw new Error(model.name + ' is unavailable. Choose another model in Settings.');
   if (!hasKey(model.prov)) throw new Error('No API key configured for ' + model.name + '. Add one in Settings.');
 
   if (model.prov === 'google') {
@@ -2740,7 +2751,7 @@ async function streamGrade(q, answer, onChunk) {
   async function fallbackToCallAI(originalError) {
     if (originalError.name === 'AbortError') throw originalError;
     if (isFatal(originalError.message)) throw originalError;
-    if (!S.cfg.autoFallback) throw originalError;
+    if (!S.cfg.autoFallback || !shouldFallback(originalError.message)) throw originalError;
     var raw = await callAI(sys, user, max, 0, undefined, 'grading');
     if (onChunk) onChunk(raw);
     return raw;
@@ -2787,6 +2798,7 @@ async function streamGrade(q, answer, onChunk) {
 async function streamGenerate(sys, user, max, onChunk, schema) {
   if (schema) return callAI(sys, user, max, 0.7, schema, 'generation');
   const model = getPreferredModel('generation');
+  if (isModelDead(model)) throw new Error(model.name + ' is unavailable. Choose another model in Settings.');
   if (!hasKey(model.prov)) throw new Error('No API key configured. Add one in Settings.');
   if (model.prov === 'google') return callAI(sys, user, max, 0.7, undefined, 'generation');
   _announceRoute('generation', model);
@@ -2826,7 +2838,7 @@ async function streamGenerate(sys, user, max, onChunk, schema) {
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     if (isFatal(e.message)) throw e;
-    if (!S.cfg.autoFallback) throw e;
+    if (!S.cfg.autoFallback || !shouldFallback(e.message)) throw e;
     var raw = await callAI(sys, user, max, 0.7, undefined, 'generation');
     if (onChunk) onChunk(raw);
     return raw;
@@ -2994,10 +3006,10 @@ async function validateModels() {
     var live = _liveModelIds[m.prov];
     if (live && !live.has(m.id) && !(m.availabilityIds || []).some(function(id) { return live.has(id); })) _deadModels.add(m.id);
   });
-  // Auto-switch away from a dead active model
+  // Only automatic routing may replace a dead active model; explicit selection survives validation.
   // Same cost ceiling as fallbacks (C12 audit): same provider first, then the closest tier;
   // never a dearer, Powerful, opt-in or (from a local model) cloud model.
-  if (_deadModels.has(S.cfg.activeModel)) {
+  if (S.cfg.autoFallback && _deadModels.has(S.cfg.activeModel)) {
     var deadActive = getActiveModel();
     var fallback = _fallbackCandidates(deadActive).filter(function(m) { return !_deadModels.has(m.id); })
       .sort(function(a, b) { return ((a.prov === deadActive.prov ? 0 : 1) - (b.prov === deadActive.prov ? 0 : 1)) || (_tierRank(b) - _tierRank(a)); })[0];
@@ -3357,7 +3369,7 @@ function renderSessionSummary() {
   var nQuiz = st.quiz.length;
   var correct = st.quiz.filter(function(x) { return (x.score || 0) >= 2; }).length;
   var acc = nQuiz ? Math.round(correct / nQuiz * 100) : null;
-  var accCol = acc === null ? 'var(--dim)' : acc >= 70 ? '#49c47e' : acc >= 40 ? '#c49a3a' : '#d05555';
+  var accCol = acc === null ? 'var(--dim)' : acc >= 70 ? 'var(--good)' : acc >= 40 ? 'var(--partial)' : 'var(--bad)';
 
   var improved = [], stillWeak = [];
   Object.keys(st.byTopic).forEach(function(t) { (st.byTopic[t].last >= 2 ? improved : stillWeak).push(t); });
@@ -3380,7 +3392,7 @@ function renderSessionSummary() {
     return '<div class="today-stat"><p class="today-sv" style="color:' + (col || 'var(--tx)') + '">' + val + '</p><p class="today-sl">' + label + '</p></div>';
   };
   var chips = function(arr, col) {
-    return arr.map(function(t) { return '<span style="display:inline-block;font-family:var(--sans);font-size:12px;color:' + col + ';background:var(--card);border:1px solid ' + col + '33;border-radius:12px;padding:3px 10px;margin:3px 4px 0 0">' + esc(t) + '</span>'; }).join('');
+    return arr.map(function(t) { return '<span style="display:inline-block;font-family:var(--sans);font-size:12px;color:' + col + ';background:var(--card);border:1px solid ' + _tint(col, 20) + ';border-radius:12px;padding:3px 10px;margin:3px 4px 0 0">' + esc(t) + '</span>'; }).join('');
   };
 
   var html = '<div class="card" style="text-align:center;padding:34px 24px 26px">'
@@ -3389,16 +3401,16 @@ function renderSessionSummary() {
     + '</div>';
 
   html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0">'
-    + statCell(st.cards, 'Cards reviewed', '#4c79f2')
+    + statCell(st.cards, 'Cards reviewed', 'var(--info)')
     + statCell(nQuiz, 'Questions', 'var(--gold)')
     + statCell(acc === null ? '—' : acc + '%', 'Accuracy', accCol)
     + '</div>';
 
   if (improved.length || stillWeak.length) {
     html += '<div class="card" style="margin-bottom:12px">'
-      + (improved.length ? '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:#49c47e;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Solid this session</p>' + chips(improved, '#49c47e') : '')
+      + (improved.length ? '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--good);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Solid this session</p>' + chips(improved, 'var(--good)') : '')
       + (improved.length && stillWeak.length ? '<div style="height:12px"></div>' : '')
-      + (stillWeak.length ? '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:#d05555;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Still shaky</p>' + chips(stillWeak, '#d05555') : '')
+      + (stillWeak.length ? '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--bad);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Still shaky</p>' + chips(stillWeak, 'var(--bad)') : '')
       + '</div>';
   }
 
@@ -3657,7 +3669,9 @@ function _mathLayout(el) {
     if (!display) {
       node.classList.remove('math-overflow');
       var host = node.parentElement;
-      var available = Math.min(el.clientWidth, host && host.clientWidth ? host.clientWidth : el.clientWidth);
+      while (host && !host.clientWidth) host = host.parentElement;
+      var style = host ? window.getComputedStyle(host) : null;
+      var available = host ? host.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0) : 0;
       if (available > 0 && node.getBoundingClientRect().width > available) node.classList.add('math-overflow');
     }
     var wide = node.scrollWidth > node.clientWidth + 1 && (display || node.classList.contains('math-overflow'));
@@ -3674,6 +3688,7 @@ function renderStudyMath(el) {
   if (!el || !window.renderMathInElement) return;
   // Isolate macro definitions between renders and keep untrusted TeX sandboxed.
   var opts = Object.assign({}, _katexOpts, {macros:Object.assign({}, _katexOpts.macros)});
+  if (el.hasAttribute('data-math-error')) el.removeAttribute('title');
   el.removeAttribute('data-math-error');
   try { window.renderMathInElement(el, opts); } catch(e) {
     el.setAttribute('data-math-error', 'true');
@@ -3692,10 +3707,13 @@ function renderMathInView() {
   if (_mathResizeObserver) _mathResizeObserver.disconnect();
   document.querySelectorAll('#view .math-rich').forEach(renderStudyMath);
 }
-function scoreColor(s) { return s >= 2 ? '#49c47e' : s === 1 ? '#c49a3a' : '#d05555'; }
+function scoreColor(s) { return s >= 2 ? 'var(--good)' : s === 1 ? 'var(--partial)' : 'var(--bad)'; }
 
+// A translucent tint of any colour, hex or theme token (C15-T1): replaces hex+alpha string
+// concatenation, which cannot work once colours come from var(--…).
+function _tint(col, pct) { return 'color-mix(in srgb,' + col + ' ' + pct + '%,transparent)'; }
 function badge(label, col) {
-  return '<span class="bdg" style="background:' + col + '1a;color:' + col + ';border:1px solid ' + col + '30">' + esc(label) + '</span>';
+  return '<span class="bdg" style="background:' + _tint(col, 11) + ';color:' + col + ';border:1px solid ' + _tint(col, 22) + '">' + esc(label) + '</span>';
 }
 
 function empty(icon, title, sub) {
@@ -3928,6 +3946,25 @@ function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
+function refreshStudyLayout() {
+  updateMapSize();
+  document.querySelectorAll('#view .math-rich').forEach(_mathLayout);
+  lmResize();
+}
+function lmResize() {
+  var container = document.getElementById('cmap-live');
+  if (!container || !LM.canvas || LM.canvas.parentNode !== container) return;
+  var width = Math.max(1, container.clientWidth), height = Math.max(Math.round(width * 0.66), 420);
+  var dpr = window.devicePixelRatio || 1;
+  if (width === LM.W && height === LM.H && dpr === LM.dpr) return;
+  var sx = width / (LM.W || width), sy = height / (LM.H || height);
+  LM.nodes.forEach(function(node) { node.x *= sx; node.y *= sy; });
+  LM.W = width; LM.H = height; LM.dpr = dpr;
+  LM.canvas.width = Math.round(width * dpr); LM.canvas.height = Math.round(height * dpr);
+  LM.canvas.style.height = height + 'px';
+  LM.ctx = LM.canvas.getContext('2d'); LM.ctx.scale(dpr, dpr);
+  lmDraw();
+}
 function updateMapSize() {
   var view = document.getElementById('view');
   if (!view) return;
@@ -4093,7 +4130,7 @@ function renderQuiz() {
   var levelBadge = q.level && q.level !== 'recall' ? ' <span class="bdg bdg-neutral">' + esc(q.level) + '</span>' : '';
   var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
     + '<div class="rowsb" style="margin-bottom:' + (q.topic || q.sourceSection ? '10px' : '0') + '">'
-    + '<div>' + (q.topic ? badge(q.topic, '#6b8ef5') : '') + (q.sourceSection ? _srcCiteLink(q.sourceSection, q.sourceDoc, q.sourceSectionId) : '') + levelBadge + '</div>'
+    + '<div>' + (q.topic ? badge(q.topic, 'var(--info)') : '') + (q.sourceSection ? _srcCiteLink(q.sourceSection, q.sourceDoc, q.sourceSectionId) : '') + levelBadge + '</div>'
     + (!S.result && !_gradingStream ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--dim)" title="Remove this question" onclick="deleteQ()">Remove</button>' : '')
     + '</div>'
     + questionDisplay
@@ -4146,7 +4183,7 @@ function renderQuiz() {
       + '<div style="flex:1"></div>'
       + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);align-self:center">Override:</span>'
       + [0,1,2,3].map(function(s) {
-          var cols = ['#d05555','#c49a3a','#35b59b','#49c47e'];
+          var cols = ['var(--bad)','var(--partial)','var(--teal)','var(--good)'];
           var lbls = ['0','1','2','3'];
           var isAct = S.result && S.result.score === s;
           return '<button class="btn btn-sm" style="padding:5px 10px;background:' + (isAct ? cols[s] : 'var(--card)') + ';color:' + (isAct ? '#fff' : cols[s]) + ';border:1.5px solid ' + cols[s] + '" onclick="overrideScore(' + s + ')" title="Override score to ' + s + '/3">' + lbls[s] + '</button>';
@@ -4200,9 +4237,8 @@ function renderQuiz() {
 // RENDER — FLASHCARDS
 // ════════════════════════════════════════════
 function renderCards() {
-  if (!S.docs.length) return empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in the Library tab');
 
-  var warn = !hasKey(getActiveModel().prov) ? noKeyWarn() : '';
+  var warn = ''; // Writing and reviewing your own cards needs no AI key.
   var picker = sectionPicker();
 
   var filtered = _filteredCards(S.fcFilt);
@@ -4218,7 +4254,7 @@ function renderCards() {
     return '<button class="btn btn-sm ' + (active ? 'bp' : 'bg') + '" onclick="setFcFilt(\'' + f + '\')">' + lbl + ' ' + n + '</button>';
   }
 
-  var header = '<div class="rowsb" style="margin-bottom:20px">'
+  var header = '<div class="rowsb card-heading" style="margin-bottom:20px">'
     + '<div><p class="ph" style="margin:0">Flashcards</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
     + '<div class="row" style="gap:8px"><button class="btn bp" onclick="openNewCard()">New card</button>'
     + (_aiAllowedForScope() && hasKey(getActiveModel().prov) ? '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate with AI') + '</button>' : '')
@@ -4226,6 +4262,7 @@ function renderCards() {
 
   var filters = scopedAll.length ? '<div class="row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px">'
     + fBtn('all', 'All', eligible.length)
+    + fBtn('due', 'Due / new', eligible.filter(function(c) { return _isReviewDue(c) || _isNewCard(c); }).length)
     + fBtn('active', 'Active', Math.max(0, eligible.length - mastered))
     + fBtn('mastered', 'Mastered', mastered)
     + (leeches ? fBtn('leeches', 'Leeches', leeches) : '')
@@ -4236,8 +4273,9 @@ function renderCards() {
     + '</div>'
     + '<p style="flex-basis:100%;font-family:var(--sans);font-size:11.5px;color:var(--mut);margin-top:2px">'
     + mastered + ' / ' + eligible.length + ' mastered in ' + esc(_scopeInfo().label) + ' · ' + esc(masteryRuleText())
-    + '</p></div>' : '';
+    + '</p>' : '';
 
+  S.fcIdx = Math.max(0, Math.min(S.fcIdx, filtered.length - 1));
   var fc = filtered[S.fcIdx];
   if (!fc) {
     return warn + header + picker + filters + empty(SVG_ICONS.cards, S.cards.length ? 'No cards in this filter' : 'No cards yet', S.cards.length ? '' : 'Write your own with New card' + (_aiAllowedForScope() ? ', or generate from AI-allowed notes' : ''));
@@ -4262,12 +4300,12 @@ function renderCards() {
     card = '<div class="fc-wrap">'
       + '<div class="fc-ghost" style="inset:14px 10px -14px;opacity:.28;transform:scale(.964);transform-origin:center bottom"></div>'
       + '<div class="fc-ghost" style="inset:7px 5px -7px;opacity:.4;transform:scale(.982);transform-origin:center bottom"></div>'
-      + '<div class="fc-stage" onclick="flipCard()">'
+      + '<div class="fc-stage" onclick="flipCard(event)">'
       + '<div class="fc-inner' + (S.fcFlipped ? ' flip' : '') + '">'
       + '<div class="fc-front">'
-      + (fc.topic ? badge(fc.topic, '#4c79f2') : '')
-      + (isLeechCard(fc) ? badge('Leech', '#B45309') : '')
-      + (isCardSuspended(fc) ? badge('Suspended', '#555149') : '')
+      + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
+      + (isLeechCard(fc) ? badge('Leech', 'var(--warn)') : '')
+      + (isCardSuspended(fc) ? badge('Suspended', 'var(--dim)') : '')
       + '<p class="math-rich" style="font-family:var(--serif);font-size:20px;font-style:italic;text-align:center;line-height:1.6;margin:14px 0 0;max-width:480px">' + _mathNormalize(fc.front) + '</p>'
       + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
       + '</div>'
@@ -4281,7 +4319,7 @@ function renderCards() {
   }
 
   var dis = S.fcFlipped && !isCardSuspended(fc) ? '' : ' disabled';
-  var controls = (!S.editingCardId ? '<div class="row" style="justify-content:center;gap:10px;margin-bottom:8px">'
+  var controls = (!S.editingCardId ? '<div class="row card-controls" style="justify-content:center;gap:10px;margin-bottom:8px">'
     + '<button class="btn bg" style="padding:8px 14px" title="Previous (←)" onclick="fcGo(-1)">&larr;</button>'
     + '<button class="rating-btn rb-again"' + dis + ' title="Again (1)" onclick="rateLibraryCard(1)"><span class="rb-label">Again</span></button>'
     + '<button class="rating-btn rb-hard"' + dis + ' title="Hard (2)" onclick="rateLibraryCard(2)"><span class="rb-label">Hard</span></button>'
@@ -4308,12 +4346,12 @@ function renderCards() {
 // Aegean / "Guide of Greece" palette: sea-blue, olive, terracotta, Greek gold.
 var CAT_COL = { core:'#1C6E8C', method:'#6E8B5B', example:'#C66B3D', theorem:'#C9A24B' };
 // Light tint of a category hex (mixed toward whitewashed limestone) for node fills.
-function lmTint(hex, mix) {
+function lmTint(hex, mix, to) {
   var h = String(hex || '#cccccc').replace('#',''); if (h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
   var r=parseInt(h.slice(0,2),16), g=parseInt(h.slice(2,4),16), b=parseInt(h.slice(4,6),16);
   if (isNaN(r)) return '#F4F1EA';
-  var m = mix==null ? 0.86 : mix;
-  return 'rgb('+Math.round(r+(255-r)*m)+','+Math.round(g+(255-g)*m)+','+Math.round(b+(255-b)*m)+')';
+  var m = mix==null ? 0.86 : mix, T = to==null ? 255 : to;
+  return 'rgb('+Math.round(r+(T-r)*m)+','+Math.round(g+(T-g)*m)+','+Math.round(b+(T-b)*m)+')';
 }
 
 function renderMap() {
@@ -4359,7 +4397,7 @@ function renderMapDetail() {
   var nodeList = LM.nodes.length ? LM.nodes : S.cmap.nodes;
   var selNode = nodeList.find(function(n){ return n.id === selId; });
   if (!selNode) return '';
-  var selCol = CAT_COL[selNode.category] || '#c49a3a';
+  var selCol = CAT_COL[selNode.category] || 'var(--partial)';
 
   var connEdges = S.cmap.edges.filter(function(e){ return e.source===selId||e.target===selId; });
   var nbrs = connEdges.map(function(e) {
@@ -4377,7 +4415,7 @@ function renderMapDetail() {
         var arrow = nb.out ? '→' : '←';
         return '<button onclick="selectNode(\'' + esc(jsEsc(nb.node.id)) + '\')" '
              + 'style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;border-radius:20px;'
-             + 'border:1px solid ' + nc + '30;background:' + nc + '0d;cursor:pointer;font-family:var(--sans);'
+             + 'border:1px solid ' + _tint(nc, 19) + ';background:' + _tint(nc, 5) + ';cursor:pointer;font-family:var(--sans);'
              + 'font-size:12px;color:var(--tx);transition:background .15s">'
              + '<span style="color:var(--mut);font-size:10px">' + esc(arrow) + ' ' + esc(nb.label) + '</span>'
              + '<span style="width:6px;height:6px;border-radius:50%;background:' + nc + ';flex-shrink:0"></span>'
@@ -4431,7 +4469,7 @@ function lmInit() {
   var container = document.getElementById('cmap-live');
   if (!container || !S.cmap || !S.cmap.nodes.length) return;
   var dpr = LM.dpr = window.devicePixelRatio || 1;
-  var W = LM.W = Math.max(container.clientWidth || 600, 320);
+  var W = LM.W = Math.max(container.clientWidth || 600, 1);
   var H = LM.H = Math.max(Math.round(W * 0.66), 420);  // taller canvas = more breathing room
 
   // Create or reuse canvas
@@ -4544,8 +4582,17 @@ function lmPhysics() {
   LM.alpha *= 0.974;
 }
 
+// Canvas cannot read CSS variables, so the map carries its own palette per theme (C15).
+function _mapPalette() {
+  var dark = document.documentElement.getAttribute('data-theme') === 'slate';
+  return dark ? { bg0:'#1C2126', bg1:'#161A1E', grid:'rgba(150,175,190,0.07)', edge:'rgba(150,172,186,0.42)', hi:'#E3B45E',
+      pill:'rgba(29,34,39,0.96)', pillBrd:'rgba(227,180,94,0.5)', pillTx:'#E3B45E', core:'#303941', mix:0.25, mixTo:24, label:'#E9E7E2', labelDim:'rgba(233,231,226,0.45)', sub:'rgba(170,190,200,0.72)', sub2:'rgba(170,190,200,0.6)' }
+    : { bg0:'#FBFAF6', bg1:'#E7EFF1', grid:'rgba(120,150,165,0.09)', edge:'rgba(92,120,138,0.6)', hi:'#C9A24B',
+      pill:'rgba(255,255,255,0.96)', pillBrd:'rgba(201,162,75,0.55)', pillTx:'#9A7A2E', core:'#FFFFFF', mix:0.86, mixTo:255, label:'#2A3B45', labelDim:'rgba(42,59,69,0.5)', sub:'rgba(92,120,138,0.7)', sub2:'rgba(120,150,165,0.65)' };
+}
 function lmDraw() {
   var ctx=LM.ctx; if (!ctx) return;
+  var P=_mapPalette();
   var W=LM.W, H=LM.H, N=LM.nodes, E=LM.edges;
   var sel=LM.sel, hov=LM.hover, t=LM.time;
   var zx=LM.zoom.x, zy=LM.zoom.y, zk=LM.zoom.k;
@@ -4553,11 +4600,11 @@ function lmDraw() {
   ctx.clearRect(0,0,W,H);
   // Whitewashed Aegean wash — sunlit limestone fading to a faint sea haze.
   var bg=ctx.createLinearGradient(0,0,0,H);
-  bg.addColorStop(0,'#FBFAF6'); bg.addColorStop(1,'#E7EFF1');
+  bg.addColorStop(0,P.bg0); bg.addColorStop(1,P.bg1);
   ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
 
   // Faint, sparse dot grid — gentle structure without clutter (airy).
-  ctx.fillStyle='rgba(120,150,165,0.09)';
+  ctx.fillStyle=P.grid;
   for (var gi=0;gi<Math.ceil(W/64)+1;gi++) for (var gj=0;gj<Math.ceil(H/64)+1;gj++) {
     ctx.beginPath(); ctx.arc(gi*64+12,gj*64+16,1,0,Math.PI*2); ctx.fill();
   }
@@ -4588,7 +4635,7 @@ function lmDraw() {
 
     ctx.beginPath(); ctx.moveTo(sx,sy); ctx.quadraticCurveTo(cpx,cpy,ex,ey);
     ctx.lineCap='round';
-    ctx.strokeStyle=isHi?'#C9A24B':'rgba(92,120,138,0.6)';
+    ctx.strokeStyle=isHi?P.hi:P.edge;
     ctx.lineWidth=isHi?1.7+str*.5:1+str*.3;
     ctx.stroke(); ctx.lineCap='butt';
 
@@ -4597,7 +4644,7 @@ function lmDraw() {
     ctx.beginPath(); ctx.moveTo(ex,ey);
     ctx.lineTo(ex-al*Math.cos(aa-.45),ey-al*Math.sin(aa-.45));
     ctx.lineTo(ex-al*Math.cos(aa+.45),ey-al*Math.sin(aa+.45));
-    ctx.closePath(); ctx.fillStyle=isHi?'#C9A24B':'rgba(92,120,138,0.6)'; ctx.fill();
+    ctx.closePath(); ctx.fillStyle=isHi?P.hi:P.edge; ctx.fill();
 
     // Edge label on highlighted — serif on a soft whitewashed chip.
     if (e.label && isHi) {
@@ -4605,10 +4652,10 @@ function lmDraw() {
       ctx.font='500 10.5px Georgia,"Times New Roman",serif';
       var lab=e.label.length>16?e.label.slice(0,14)+'…':e.label;
       var tw=ctx.measureText(lab).width, pad=8, rH=19;
-      ctx.fillStyle='rgba(255,255,255,0.96)';
+      ctx.fillStyle=P.pill;
       lmRRect(ctx,lx-tw/2-pad,ly-rH/2,tw+pad*2,rH,4); ctx.fill();
-      ctx.strokeStyle='rgba(201,162,75,0.55)'; ctx.lineWidth=0.8; ctx.stroke();
-      ctx.fillStyle='#9A7A2E'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.strokeStyle=P.pillBrd; ctx.lineWidth=0.8; ctx.stroke();
+      ctx.fillStyle=P.pillTx; ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.fillText(lab,lx,ly);
     }
     ctx.globalAlpha=1;
@@ -4634,7 +4681,7 @@ function lmDraw() {
     ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
     ctx.shadowColor='rgba(40,72,92,0.20)'; ctx.shadowBlur=(isSel||isHov)?16:9; ctx.shadowOffsetY=3;
     var rg=ctx.createRadialGradient(n.x-n.r*.4,n.y-n.r*.5,n.r*0.1,n.x,n.y,n.r);
-    rg.addColorStop(0,'#FFFFFF'); rg.addColorStop(1,lmTint(n.col));
+    rg.addColorStop(0,P.core); rg.addColorStop(1,lmTint(n.col, P.mix, P.mixTo));
     ctx.fillStyle=rg; ctx.fill();
     ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
 
@@ -4645,7 +4692,7 @@ function lmDraw() {
     ctx.globalAlpha=isDim?0.3:1;
 
     // label — elegant serif in dark slate, on the white disc
-    ctx.fillStyle=isDim?'rgba(42,59,69,0.5)':'#2A3B45';
+    ctx.fillStyle=isDim?P.labelDim:P.label;
     ctx.font=(isSel?'600':'500')+' '+(n.r>24?'12':'11')+'px Georgia,"Times New Roman",serif';
     ctx.textAlign='center'; ctx.textBaseline='middle';
     lmDrawLabel(ctx, n.label, n.x, n.y, n.r*1.7);
@@ -4656,12 +4703,12 @@ function lmDraw() {
 
   // Overlays (muted slate, serif)
   if (zk>1.12) {
-    ctx.fillStyle='rgba(92,120,138,0.7)'; ctx.font='11px Georgia,serif';
+    ctx.fillStyle=P.sub; ctx.font='11px Georgia,serif';
     ctx.textAlign='right'; ctx.textBaseline='top';
     ctx.fillText('click background to zoom out', W-12, 12);
   }
   if (LM.alpha>0.06&&!LM.paused) {
-    ctx.fillStyle='rgba(120,150,165,0.65)'; ctx.font='10px Georgia,serif';
+    ctx.fillStyle=P.sub2; ctx.font='10px Georgia,serif';
     ctx.textAlign='left'; ctx.textBaseline='top';
     ctx.fillText('• settling…', 12, 12);
   }
@@ -4790,13 +4837,13 @@ function renderToday() {
 
   if (!S.todayActive) {
     // ── Overview ───────────────────────────────────────────────────────────
-    var retCol = retention !== null ? (retention >= 80 ? '#49c47e' : retention >= 60 ? '#c49a3a' : '#d05555') : 'var(--dim)';
+    var retCol = retention !== null ? (retention >= 80 ? 'var(--good)' : retention >= 60 ? 'var(--partial)' : 'var(--bad)') : 'var(--dim)';
     var retLabel = retention !== null ? retention + '%' : '—';
     var retSub = retention !== null ? 'Retention' : 'Retention (need ≥5)';
     var readiness = (plan.days !== null) ? computeReadiness() : null;
     var readinessHTML = readiness
       ? (function() {
-          var col = readiness.pct >= 80 ? '#49c47e' : readiness.pct >= 55 ? '#c49a3a' : '#d05555';
+          var col = readiness.pct >= 80 ? 'var(--good)' : readiness.pct >= 55 ? 'var(--partial)' : 'var(--bad)';
           var gapText = readiness.gaps.length
             ? '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin-top:6px">Untested: ' + readiness.gaps.map(function(g) { return esc(g); }).join(' · ') + '</p>'
             : '';
@@ -4822,14 +4869,14 @@ function renderToday() {
       : '';
     var statsGrid = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">'
       + '<div class="today-stat"><p class="today-sv" style="color:var(--warn)">' + dueCount + '</p><p class="today-sl">Due</p></div>'
-      + '<div class="today-stat"><p class="today-sv" style="color:#4c79f2">' + newCount + '</p><p class="today-sl">New</p></div>'
+      + '<div class="today-stat"><p class="today-sv" style="color:var(--info)">' + newCount + '</p><p class="today-sl">New</p></div>'
       + '<div class="today-stat"><p class="today-sv" style="color:' + retCol + '">' + retLabel + '</p><p class="today-sl" style="font-size:9px">' + retSub + '</p></div>'
       + '</div>';
 
     var weakStr = insights.weakTopics.length
       ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:20px">Weakest: '
         + insights.weakTopics.slice(0, 3).map(function(w) {
-            return '<strong style="color:#d05555">' + esc(w.topic) + '</strong> ' + w.accuracy + '%';
+            return '<strong style="color:var(--bad)">' + esc(w.topic) + '</strong> ' + w.accuracy + '%';
           }).join(' · ')
         + '</p>'
       : '';
@@ -4837,7 +4884,7 @@ function renderToday() {
     var streakBar = S.streak.count >= 2
       ? '<div class="card" style="margin-bottom:14px;display:flex;align-items:center;gap:10px">'
         + '<div class="streak-dot"></div>'
-        + '<p style="font-family:var(--sans);font-size:14px;font-weight:600;color:#f4a24a">' + S.streak.count + '-day streak</p>'
+        + '<p style="font-family:var(--sans);font-size:14px;font-weight:600;color:var(--warm)">' + S.streak.count + '-day streak</p>'
         + '</div>'
       : '';
 
@@ -4849,8 +4896,8 @@ function renderToday() {
       : '';
 
     var startArea;
-    if (!S.docs.length) {
-      startArea = empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in the Library tab to get started');
+    if (!S.docs.length && !S.cards.length) {
+      startArea = empty(SVG_ICONS.book, 'Add your study material', 'Write your own cards or add notes in Library to get started');
     } else if (total > 0 || insights.weakTopics.length) {
       var sessionDesc = (dueCount + newCount > 0 ? dueCount + ' due + ' + newCount + ' new' : '')
         + (insights.weakTopics.length ? (dueCount + newCount > 0 ? ' · ' : '') + insights.weakTopics.length + ' weak-topic Q' + (insights.weakTopics.length > 1 ? 's' : '') : '');
@@ -4885,7 +4932,7 @@ function renderToday() {
 
   var progress = Math.round((S.todayIdx / S.todayQ.length) * 100);
   var phase = _todayPhaseLabel();
-  var phaseCol = phase === 'Warm-up' ? '#4c79f2' : phase === 'Consolidate' ? '#d05555' : 'var(--acc)';
+  var phaseCol = phase === 'Warm-up' ? 'var(--info)' : phase === 'Consolidate' ? 'var(--bad)' : 'var(--acc)';
   var progressBar = '<div class="rowsb" style="margin-bottom:8px">'
     + '<span style="font-family:var(--sans);font-size:11px;font-weight:700;color:' + phaseCol + ';text-transform:uppercase;letter-spacing:.07em">' + phase + '</span>'
     + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut)">⏱ ' + _todayElapsedLabel() + '</span>'
@@ -4902,7 +4949,7 @@ function renderToday() {
     var itemHTML;
     var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
       + '<div style="margin-bottom:10px">'
-      + (tq.topic ? badge(tq.topic, '#6b8ef5') : '')
+      + (tq.topic ? badge(tq.topic, 'var(--info)') : '')
       + (tq.sourceSection ? _srcCiteLink(tq.sourceSection, tq.sourceDoc, tq.sourceSectionId) : '')
       + '<span style="float:right;font-family:var(--sans);font-size:10.5px;color:var(--mut);background:var(--warn-t);padding:2px 8px;border-radius:10px;border:1px solid rgba(180,83,9,.2)">Targeted Q</span>'
       + '</div>'
@@ -4950,7 +4997,7 @@ function renderToday() {
         + '<div style="flex:1"></div>'
         + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);align-self:center">Override:</span>'
         + [0,1,2,3].map(function(s) {
-            var cols = ['#d05555','#c49a3a','#35b59b','#49c47e'];
+            var cols = ['var(--bad)','var(--partial)','var(--teal)','var(--good)'];
             var isAct = S.todayResult && S.todayResult.score === s;
             return '<button class="btn btn-sm" style="padding:5px 10px;background:' + (isAct ? cols[s] : 'var(--card)') + ';color:' + (isAct ? '#fff' : cols[s]) + ';border:1.5px solid ' + cols[s] + '" onclick="todayOverrideScore(' + s + ')" title="Override score to ' + s + '/3">' + s + '</button>';
           }).join('')
@@ -5006,7 +5053,7 @@ function renderToday() {
 
     cardHTML = '<div style="background:var(--card2);border:1px solid var(--acc-b);border-radius:var(--radius-lg);padding:24px 28px;margin-bottom:14px;box-shadow:var(--shadow-sm)">'
       + '<div style="margin-bottom:12px">'
-      + (fc.topic ? badge(fc.topic, '#4c79f2') : '')
+      + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
       + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '')
       + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<span style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-left:6px">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</span>' : '')
       + '</div>'
@@ -5030,7 +5077,7 @@ function renderToday() {
   } else if (fc.typed) {
     // Typed-answer card: text input instead of flip
     cardHTML = '<div class="card" style="margin-bottom:14px">'
-      + (fc.topic ? '<div style="margin-bottom:10px">' + badge(fc.topic, '#4c79f2') + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '') + '</div>' : '')
+      + (fc.topic ? '<div style="margin-bottom:10px">' + badge(fc.topic, 'var(--info)') + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '') + '</div>' : '')
       + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7;margin-bottom:14px">' + _mathNormalize(fc.front) + '</p>'
       + '<input class="inp" id="typed-card-ans" placeholder="Type your answer…" style="margin-bottom:10px" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitTypedCard(' + fc.id + ')">'
       + '<button class="btn bp" onclick="submitTypedCard(' + fc.id + ')">Check</button>'
@@ -5042,7 +5089,7 @@ function renderToday() {
       + '<div class="fc-ghost" style="inset:7px 5px -7px;opacity:.4;transform:scale(.982);transform-origin:center bottom"></div>'
       + '<div class="fc-stage" onclick="S.todayFlipped=true;render()">'
       + '<div class="fc-inner"><div class="fc-front">'
-      + (fc.topic ? badge(fc.topic, '#4c79f2') : '')
+      + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
       + '<p class="math-rich" style="font-family:var(--serif);font-size:20px;font-style:italic;text-align:center;line-height:1.6;margin:14px 0 0;max-width:480px">' + _mathNormalize(fc.front) + '</p>'
       + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
       + '</div></div></div></div>';
@@ -5063,22 +5110,22 @@ function renderStats() {
   }
 
   var streakDisplay = S.streak.count >= 1 ? S.streak.count + (S.streak.count === 1 ? ' day' : ' days') : '—';
-  var accCol = insights.accuracy >= 70 ? '#49c47e' : insights.accuracy >= 40 ? '#c49a3a' : '#d05555';
+  var accCol = insights.accuracy >= 70 ? 'var(--good)' : insights.accuracy >= 40 ? 'var(--partial)' : 'var(--bad)';
   var trendHTML = '';
   if (insights.trend) {
     var td = insights.trend.delta;
-    var tCol = td > 0 ? '#49c47e' : td < 0 ? '#d05555' : 'var(--mut)';
+    var tCol = td > 0 ? 'var(--good)' : td < 0 ? 'var(--bad)' : 'var(--mut)';
     var tArrow = td > 0 ? '&#x25B2; +' : td < 0 ? '&#x25BC; ' : '= ';
     trendHTML = '<p style="font-family:var(--sans);font-size:11px;color:' + tCol + ';margin-top:3px">'
       + tArrow + td + '% vs prior</p>';
   }
   var accCard = '<div class="sc"><p class="sv" style="color:' + accCol + '">' + insights.accuracy + '%</p><p class="sl">Accuracy</p>' + trendHTML + '</div>';
   var grid = '<div class="sg">'
-    + scard(insights.attempts, 'Attempts', '#4c79f2')
+    + scard(insights.attempts, 'Attempts', 'var(--info)')
     + accCard
-    + scard(insights.avgScore.toFixed(1) + '/3', 'Avg Score', '#c49a3a')
-    + scard(eligibleCards.length ? mastered + '/' + eligibleCards.length : '—', 'Cards Mastered', '#8e6ef0')
-    + scard(streakDisplay, 'Streak', '#f4a24a')
+    + scard(insights.avgScore.toFixed(1) + '/3', 'Avg Score', 'var(--partial)')
+    + scard(eligibleCards.length ? mastered + '/' + eligibleCards.length : '—', 'Cards Mastered', 'var(--violet)')
+    + scard(streakDisplay, 'Streak', 'var(--warm)')
     + '</div>';
   var masteryProvenance = '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:-8px 0 16px">'
     + esc(_scopeInfo().label) + ' · ' + mastered + '/' + eligibleCards.length + ' eligible cards · '
@@ -5095,7 +5142,7 @@ function renderStats() {
 
   var tl = attempts.slice(-20);
   var tlHTML = '<div class="tl">' + tl.map(function(h) {
-    var c = h.score >= 3 ? '#49c47e' : h.score >= 2 ? '#35b59b' : h.score >= 1 ? '#c49a3a' : '#d05555';
+    var c = h.score >= 3 ? 'var(--good)' : h.score >= 2 ? 'var(--teal)' : h.score >= 1 ? 'var(--partial)' : 'var(--bad)';
     var ht = Math.max(4, Math.round((h.score || 0) / 3 * 60));
     return '<div class="tl-b" style="height:' + ht + 'px;background:' + c + '"></div>';
   }).join('') + '</div>';
@@ -5117,7 +5164,7 @@ function renderStats() {
     topicHTML = '<div class="card" style="margin-bottom:16px">'
       + '<p class="sh">Accuracy by topic &middot; weakest first</p>'
       + topicData.map(function(d) {
-          var c = d.acc >= 70 ? '#49c47e' : d.acc >= 40 ? '#c49a3a' : '#d05555';
+          var c = d.acc >= 70 ? 'var(--good)' : d.acc >= 40 ? 'var(--partial)' : 'var(--bad)';
           return '<div class="cbar">'
                + '<span class="cbar-label">' + esc(d.topic) + '</span>'
                + '<div class="cbar-track"><div class="cbar-fill" style="width:' + d.acc + '%;background:' + c + '"></div></div>'
@@ -5125,7 +5172,7 @@ function renderStats() {
                + '<span style="color:var(--dim)">&times;' + d.n + '</span>'
                + '</div>';
         }).join('')
-      + (topicData[0] ? '<p style="margin-top:10px;font-family:var(--sans);font-size:14px;color:var(--mut)">Focus: <strong style="color:#d05555">' + esc(topicData[0].topic) + '</strong> &mdash; ' + topicData[0].acc + '% over ' + topicData[0].n + ' attempt' + (topicData[0].n !== 1 ? 's' : '') + '</p>' : '')
+      + (topicData[0] ? '<p style="margin-top:10px;font-family:var(--sans);font-size:14px;color:var(--mut)">Focus: <strong style="color:var(--bad)">' + esc(topicData[0].topic) + '</strong> &mdash; ' + topicData[0].acc + '% over ' + topicData[0].n + ' attempt' + (topicData[0].n !== 1 ? 's' : '') + '</p>' : '')
       + '</div>';
   }
 
@@ -5134,7 +5181,7 @@ function renderStats() {
     + insights.weakTopics.map(function(item) {
       return '<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:14px">'
         + '<div><p style="color:var(--tx);font-weight:600;margin-bottom:2px">' + esc(item.topic) + '</p><p style="color:var(--mut)">' + item.attempts + ' attempts</p></div>'
-        + '<div style="text-align:right"><p style="color:#d05555;font-weight:700">' + item.accuracy + '%</p><p style="color:var(--mut)">' + item.wrong + ' incorrect</p></div>'
+        + '<div style="text-align:right"><p style="color:var(--bad);font-weight:700">' + item.accuracy + '%</p><p style="color:var(--mut)">' + item.wrong + ' incorrect</p></div>'
         + '</div>';
     }).join('')
     + '</div>' : '';
@@ -5148,7 +5195,7 @@ function renderStats() {
           return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd)">'
             + '<div style="font-family:var(--sans);font-size:14px;min-width:0">'
             + '<span style="color:var(--tx);font-weight:500">' + esc(item.topic) + '</span>'
-            + '<span style="color:#d05555;margin-left:10px;font-size:12px">' + item.accuracy + '%</span>'
+            + '<span style="color:var(--bad);margin-left:10px;font-size:12px">' + item.accuracy + '%</span>'
             + '</div>'
             + '<button class="btn bp btn-sm" style="flex-shrink:0" onclick="practiceWeakTopic(\'' + esc(jsEsc(item.topic)) + '\')">Practice</button>'
             + '</div>';
@@ -5279,14 +5326,14 @@ function renderSettings() {
         var isAct = m.id === S.cfg.activeModel;
         var usage = (S.cfg.usage[m.id] || 0);
         return '<div class="mc' + (isAct?' card-hi':'') + (!avail?' locked':'') + '"'
-             + ' style="' + (isAct ? 'border-color:'+m.col+';box-shadow:0 0 0 1px '+m.col+'22;' : '') + '"'
+             + ' style="' + (isAct ? 'border-color:'+m.col+';box-shadow:0 0 0 1px '+_tint(m.col, 13)+';' : '') + '"'
              + (avail ? ' onclick="selectModel(\'' + m.id + '\')"' : '') + '>'
              + (isAct ? '<div style="position:absolute;top:10px;right:10px;width:7px;height:7px;border-radius:50%;background:'+m.col+';box-shadow:0 0 7px '+m.col+'"></div>' : '')
              + (!avail && !isDead ? '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--card)cc;border-radius:9px;color:var(--mut)">' + SVG_ICONS.lock + '</div>' : '')
              + '<p style="font-family:var(--sans);font-weight:600;font-size:14px;color:' + (isAct ? m.col : 'var(--tx)') + ';margin-bottom:3px">' + esc(m.name) + '</p>'
              + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:4px">' + (providerLabel[m.prov] || m.prov) + ' &middot; ' + m.tier + '</p>'
              + '<p style="font-family:var(--sans);font-size:12px;color:var(--dim)">' + esc(m.desc) + '</p>'
-             + (isDead ? '<p style="font-family:var(--sans);font-size:11px;color:#d05555;margin-top:4px">Not found on provider</p>' : '')
+             + (isDead ? '<p style="font-family:var(--sans);font-size:11px;color:var(--bad);margin-top:4px">Not found on provider</p>' : '')
              + (usage > 0 ? '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:6px">' + usage.toLocaleString() + ' tokens</p>' : '')
              + '</div>';
       }).join('')
@@ -5339,7 +5386,7 @@ function renderSettings() {
 
     + '<section class="card" aria-labelledby="appearance-heading"><h2 id="appearance-heading" class="sh">Appearance</h2>'
     + '<div class="theme-control"><label for="theme-choice">Theme</label><select class="inp" id="theme-choice" aria-describedby="theme-status" onchange="setTheme(this.value)">'
-    + [['paper','Paper · light'],['slate','Slate · dark'],['system','Follow system']].map(function(t) {
+    + [['paper','Paper · light'],['slate','Night · dark'],['system','Follow system']].map(function(t) {
         return '<option value="' + t[0] + '"' + (_themePreference === t[0] ? ' selected' : '') + '>' + t[1] + '</option>';
       }).join('') + '</select></div>'
     + '<p id="theme-status" class="mode-meta" role="status">Saved on this device. Follow system adapts to your device’s light or dark appearance.</p></section>'
@@ -5347,14 +5394,16 @@ function renderSettings() {
     + '<div class="card" style="margin-bottom:16px;border-left:3px solid ' + am.col + '">'
     + '<div class="rowsb"><div><p class="sh" style="margin-bottom:4px">Active model</p>'
     + '<p style="font-family:var(--sans);font-weight:600;font-size:15px;color:' + am.col + '">' + esc(am.name) + '</p></div>'
-    + badge(am.tier, am.col) + '</div></div>'
+    + badge(am.tier, am.col) + '</div>'
+    + (isModelDead(am) ? '<p role="status" class="mode-meta">This selected model is unavailable. Choose another model below' + (tog ? ' or allow an available fallback.' : '; automatic fallback is off.') + '</p>' : '')
+    + '</div>'
 
     + '<div class="card" style="margin-bottom:16px"><p class="sh">Select model</p>' + modelGrid + '</div>'
 
     + '<div class="card" style="margin-bottom:16px">'
     + '<div class="rowsb"><div style="flex:1;padding-right:16px">'
     + '<p style="font-family:var(--sans);font-weight:500;font-size:14px;margin-bottom:4px">Auto-fallback on rate limit</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">If your chosen model fails (rate limit, outage), try the next keyed model at the same or a lower cost tier. A local chosen model falls back only to local models.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">If your chosen model fails (rate limit, outage), try the next keyed model at the same or a lower cost tier. A compatible-endpoint model falls back only within that endpoint. That endpoint may be remotely hosted; network access and charges depend on its host.</p>'
     + '</div>'
     + '<div class="tog" onclick="toggleFallback()" style="background:' + (tog?'var(--gold)':'var(--brd2)') + '">'
     + '<div class="tog-knob" style="left:' + (tog?'22px':'3px') + '"></div></div></div>'
@@ -5363,14 +5412,14 @@ function renderSettings() {
 
     + (function() {
         var modes = [
-          { id:'hybrid',  label:'Hybrid fallbacks',      desc:'If your chosen model fails: local models first for generation, cloud models first for grading.' },
+          { id:'hybrid',  label:'Task-aware fallbacks',  desc:'If your chosen model fails: compatible-endpoint models first for generation, provider models first for grading and analysis.' },
           { id:'quality', label:'Cloud-first fallbacks', desc:'If your chosen model fails: cloud models first.' },
-          { id:'offline', label:'Local-first fallbacks', desc:'If your chosen model fails: local models first. To keep notes on this machine, choose a local model as your model: it then falls back only to local models.' },
+          { id:'offline', label:'Endpoint-first fallbacks', desc:'If your chosen model fails: compatible-endpoint models first. This is a routing preference, not an offline mode; the endpoint may be remote.' },
         ];
         var cur = S.cfg.routingMode || 'hybrid';
         return '<div class="card" style="margin-bottom:16px"><p class="sh">Model routing</p>'
-          + (cur === 'offline' && modelRole(am) !== 'local' ? '<p role="note" style="font-family:var(--sans);font-size:12px;color:var(--warn);margin-bottom:10px">Your chosen model, ' + esc(am.name) + ', is a cloud model, so notes are sent to it. To keep notes on this machine, choose a local model.</p>' : '')
-          + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:12px">Your chosen model always answers first when it has a key. These settings only order the fallbacks, which never cost more than your chosen model\u2019s tier, and Studium tells you whenever another model answered.</p>'
+          + (cur === 'offline' && modelRole(am) !== 'local' ? '<p role="note" style="font-family:var(--sans);font-size:12px;color:var(--warn);margin-bottom:10px">Your chosen model, ' + esc(am.name) + ', is a cloud model, so notes are sent to it. Endpoint-first only changes the fallback order.</p>' : '')
+          + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:12px">Your chosen model always answers first when it has a key. These settings only order the fallbacks, which stay within your chosen model\u2019s catalogue tier (not a price guarantee), and Studium tells you whenever another model answered.</p>'
           + modes.map(function(m) {
               var active = cur === m.id;
               return '<label style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;cursor:pointer">'
@@ -5456,9 +5505,9 @@ function _renderDiagResults() {
   if (!d || (!d.checks && !d.running)) return '';
   if (d.running && !d.checks) return '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">Running…</p>';
   var icon = function (state) {
-    if (state === 'ok')   return '<span style="color:#49c47e;font-weight:700">✓</span>';
-    if (state === 'warn') return '<span style="color:#c49a3a;font-weight:700">!</span>';
-    return '<span style="color:#d05555;font-weight:700">✗</span>';
+    if (state === 'ok')   return '<span style="color:var(--good);font-weight:700">✓</span>';
+    if (state === 'warn') return '<span style="color:var(--partial);font-weight:700">!</span>';
+    return '<span style="color:var(--bad);font-weight:700">✗</span>';
   };
   var rows = (d.checks || []).map(function (c) {
     return '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:13px;align-items:baseline">'
@@ -5469,7 +5518,7 @@ function _renderDiagResults() {
   }).join('');
   var nBad = (d.checks || []).filter(function (c) { return c.state === 'bad'; }).length;
   var nWarn = (d.checks || []).filter(function (c) { return c.state === 'warn'; }).length;
-  var summaryCol = nBad ? '#d05555' : nWarn ? '#c49a3a' : '#49c47e';
+  var summaryCol = nBad ? 'var(--bad)' : nWarn ? 'var(--partial)' : 'var(--good)';
   var summary = '<p style="font-family:var(--sans);font-size:12px;color:' + summaryCol + ';font-weight:700;margin-top:10px">'
     + (nBad ? nBad + ' problem' + (nBad === 1 ? '' : 's') + ' found' : nWarn ? 'Checks completed with ' + nWarn + ' note' + (nWarn === 1 ? '' : 's') : 'All systems green') + '</p>';
   return '<div>' + rows + '</div>' + summary;
@@ -5620,6 +5669,14 @@ function studyModeAvailable(id) {
   return docs && aiOk;
 }
 
+function studyModeUnavailableReason(id) {
+  if (id === 'review') return _cardsForScope().some(_isNewCard) ? 'Daily new-card limit reached; review later' : 'Needs due or new cards in this scope';
+  if (id !== 'solve' && !_sectionsForScope().length) return 'Needs notes in this scope';
+  if (_sectionsForScope().length && !_aiAllowedForScope()) return 'AI is off for this course or scope';
+  if (!hasKey(getActiveModel().prov)) return 'Configure an AI provider in Settings';
+  return 'Unavailable for this scope';
+}
+
 function reloadStudium() { location.reload(); }
 function recommendSession() {
   var protectedStores = typeof _protectedStoreNames === 'function' ? _protectedStoreNames() : [];
@@ -5652,7 +5709,7 @@ function renderStudyHome() {
   var sizePicker = '<label class="study-label">Review size<select class="inp" onchange="S.studySize=this.value">' + sizes.map(function(x) { return '<option value="' + x[0] + '"' + (size === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>';
   var modes = defs.map(function(d) {
     var available = studyModeAvailable(d[0]);
-    return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><p class="mode-meta">' + d[3] + '</p><button class="btn bg"' + (available ? ' onclick="' + _intentOnclick(d[0]) + '"' : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : 'Needs ' + (d[0] === 'review' ? 'due or new cards' : d[0] === 'drill' ? 'notes in this scope' : 'notes / configured AI')) + '</button></article>';
+    return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><p class="mode-meta">' + d[3] + '</p><button class="btn bg"' + (available ? ' onclick="' + _intentOnclick(d[0]) + '"' : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : studyModeUnavailableReason(d[0])) + '</button></article>';
   }).join('');
   return '<div class="study-heading"><h1 class="ph">Study</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
     + '<p class="mode-meta">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>' + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
@@ -6779,7 +6836,7 @@ function renderPrepToday() {
     }
     var cd = _prepCountdown(ni, Date.now());
     var hot = !cd.stale && !cd.far && cd.days <= 7;
-    var col = cd.stale ? '#d05555' : cd.days <= 1 ? '#d05555' : hot ? 'var(--gold)' : 'var(--acc)';
+    var col = cd.stale ? 'var(--bad)' : cd.days <= 1 ? 'var(--bad)' : hot ? 'var(--gold)' : 'var(--acc)';
     var tTxt = cd.stale ? 'passed' : cd.days === 0 ? 'TODAY' : 'T-' + cd.days;
     return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid ' + (hot ? 'var(--gold)' : 'var(--brd)') + '">'
       + '<div class="rowsb" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:5px">'
@@ -6800,7 +6857,7 @@ function renderPrepToday() {
   var resLine = function (res) { return res ? '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin:2px 0 10px;line-height:1.55"><b style="color:var(--tx)">Use this week:</b> ' + esc(res) + '</p>' : ''; };
   var assess = function () {
     var a = _prepAssess(), out = '';
-    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:12.5px;color:#d05555;margin:3px 0;line-height:1.5">⚠ ' + esc(p) + '</p>'; }).join('');
+    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:12.5px;color:var(--bad);margin:3px 0;line-height:1.5">⚠ ' + esc(p) + '</p>'; }).join('');
     out += a.recs.slice(0, 3).map(function (r) { return '<p style="font-family:var(--sans);font-size:12.5px;color:var(--tx);margin:3px 0;line-height:1.5">→ ' + esc(r) + '</p>'; }).join('');
     var pf = a.perf, foot = '';
     if (pf.sessions) foot = '<p style="font-family:var(--sans);font-size:10.5px;color:var(--dim);margin-top:8px">Tracking: ' + pf.sessions + ' drill' + (pf.sessions === 1 ? '' : 's')
@@ -6814,7 +6871,7 @@ function renderPrepToday() {
     var bits = SPEED_TYPES.map(function (s) {
       var b = sp[s.key], tgt = _speedTarget(s.key, wk), nm = s.label.split(' ')[0];
       if (!b) return nm + ': <span style="color:var(--dim)">—</span>';
-      var col = (tgt !== null) ? (b.last >= tgt ? '#49c47e' : '#d05555') : 'var(--tx)';
+      var col = (tgt !== null) ? (b.last >= tgt ? 'var(--good)' : 'var(--bad)') : 'var(--tx)';
       return nm + ': <span style="color:' + col + ';font-weight:700">' + b.last + (tgt !== null ? '<span style="color:var(--dim);font-weight:400">/' + tgt + '</span>' : '') + '</span>';
     }).join(' &nbsp;·&nbsp; ');
     var opts = SPEED_TYPES.map(function (s) { return '<option value="' + s.key + '">' + esc(s.label) + '</option>'; }).join('');
@@ -6834,11 +6891,11 @@ function renderPrepToday() {
     var body;
     if (st.done) {
       var hist = st.history.map(function (c) {
-        var col = c.acc == null ? 'var(--dim)' : (c.acc >= 75 ? '#49c47e' : c.acc >= 60 ? 'var(--gold)' : '#d05555');
+        var col = c.acc == null ? 'var(--dim)' : (c.acc >= 75 ? 'var(--good)' : c.acc >= 60 ? 'var(--gold)' : 'var(--bad)');
         return '<span title="' + esc(c.week + (c.note ? ' — ' + c.note : '')) + '" style="color:' + col + ';font-weight:700">' + (c.acc == null ? '–' : c.acc + '%') + '</span>';
       }).join(' <span style="color:var(--dim)">·</span> ');
       body = '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:0">✓ Logged this week — '
-        + '<b style="color:' + (st.done.acc >= 75 ? '#49c47e' : st.done.acc >= 60 ? 'var(--gold)' : '#d05555') + '">' + (st.done.acc == null ? 'noted' : st.done.acc + '%') + '</b>'
+        + '<b style="color:' + (st.done.acc >= 75 ? 'var(--good)' : st.done.acc >= 60 ? 'var(--gold)' : 'var(--bad)') + '">' + (st.done.acc == null ? 'noted' : st.done.acc + '%') + '</b>'
         + (st.done.note ? ' <span style="color:var(--dim)">— ' + esc(st.done.note) + '</span>' : '')
         + '</p><p style="font-family:var(--sans);font-size:11px;color:var(--dim);margin-top:5px">Recent: ' + hist + '</p>';
     } else {
@@ -7282,7 +7339,7 @@ function _quantAIPanel(sess) {
   var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--acc);border-radius:7px">';
   var head = '<span style="font-family:var(--sans);font-size:10.5px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">&#10022; AI verify &amp; coach</span>';
   if (ai.error) {
-    return wrap + head + '<p style="font-family:var(--sans);font-size:13px;color:#d05555;margin-top:8px">' + esc(ai.error) + '</p>'
+    return wrap + head + '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin-top:8px">' + esc(ai.error) + '</p>'
       + '<button class="btn bg btn-sm" style="margin-top:10px" onclick="quantAIExplain()">Retry</button></div>';
   }
   var placeholder = ai.loading && !ai.text ? 'Verifying independently and working out the intuition…' : '';
@@ -7304,7 +7361,7 @@ function _quantAttrib(item) {
   };
   if (item.id) chips.push(chip(item.id, 'var(--dim)'));
   if (item.difficulty) {
-    var dc = item.difficulty === 'Easy' ? '#49c47e' : item.difficulty === 'Hard' ? '#d05555' : '#c49a3a';
+    var dc = item.difficulty === 'Easy' ? 'var(--good)' : item.difficulty === 'Hard' ? 'var(--bad)' : 'var(--partial)';
     chips.push(chip(item.difficulty, dc));
   }
   if (item.topic) chips.push(chip(item.topic, 'var(--acc)'));
@@ -7346,25 +7403,25 @@ function renderQuantDashboard() {
       + '<p style="font-family:var(--sans);font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:4px">' + lbl + '</p></div>';
   };
   var rows = a.topics.slice(0, 6).map(function(r) {
-    var col = r.skill >= 80 ? '#49c47e' : r.skill >= 62 ? '#c49a3a' : '#d05555';
+    var col = r.skill >= 80 ? 'var(--good)' : r.skill >= 62 ? 'var(--partial)' : 'var(--bad)';
     // Non-color skill cue: the band is words + a number, not just button tint.
     var band = r.skill >= 80 ? 'strong' : r.skill >= 62 ? 'fair' : 'weak';
     var topicArg = esc(JSON.stringify(r.topic));
     var trend = '';
     if (r.trend != null && Math.abs(r.trend) >= 8) {
       var up = r.trend > 0;
-      trend = '<span style="color:' + (up ? '#49c47e' : '#d05555') + ';font-size:10px;margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? '▲' : '▼') + Math.abs(r.trend) + '</span>';
+      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:10px;margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? '▲' : '▼') + Math.abs(r.trend) + '</span>';
     }
     var grid = '<div style="display:grid;grid-template-columns:minmax(120px,1.4fr) 70px 74px 92px 74px 88px;gap:8px;align-items:center;padding:8px 0 0;font-family:var(--sans);font-size:12px">'
       + '<span style="color:var(--tx);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(r.topic) + '</span>'
       + '<span style="color:var(--mut)">' + r.seen + ' reps</span>'
-      + '<span style="color:' + (r.acc >= 75 ? '#49c47e' : r.acc >= 60 ? '#c49a3a' : '#d05555') + ';font-weight:700">' + r.acc + '%' + trend + '</span>'
+      + '<span style="color:' + (r.acc >= 75 ? 'var(--good)' : r.acc >= 60 ? 'var(--partial)' : 'var(--bad)') + ';font-weight:700">' + r.acc + '%' + trend + '</span>'
       + '<span style="color:' + col + ';font-weight:600" title="Skill 0–100 — blends accuracy, pace, confidence, and recency">' + r.skill + ' · ' + band + '</span>'
       + '<span style="color:var(--mut)">' + r.avgSec + 's</span>'
       + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--brd)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')" onclick="startQuantWeakTopic(' + topicArg + ')">Repair</button>'
       + '</div>';
     var why = r.priorityReason
-      ? '<p style="font-family:var(--sans);font-size:10.5px;color:' + (r.urgent ? '#d05555' : 'var(--dim)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '⚠ ' : '') + esc(r.priorityReason) + '</p>'
+      ? '<p style="font-family:var(--sans);font-size:10.5px;color:' + (r.urgent ? 'var(--bad)' : 'var(--dim)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '⚠ ' : '') + esc(r.priorityReason) + '</p>'
       : '';
     return '<div style="padding-bottom:6px;border-top:1px solid var(--brd)">' + grid + why + '</div>';
   }).join('');
@@ -7392,12 +7449,12 @@ function renderQuantDashboard() {
     + '<button class="btn bp btn-sm" onclick="startQuantRecommended()">' + esc(rec.label || 'Start recommended') + '</button></div>'
     + readingLine
     + '<div class="row" style="gap:18px;flex-wrap:wrap;margin-bottom:12px">'
-    + stat(a.total.acc === null ? '-' : a.total.acc + '%', 'Accuracy', a.total.acc >= 75 ? '#49c47e' : 'var(--tx)')
+    + stat(a.total.acc === null ? '-' : a.total.acc + '%', 'Accuracy', a.total.acc >= 75 ? 'var(--good)' : 'var(--tx)')
     + stat(a.total.seen || 0, 'Attempts', 'var(--tx)')
     + stat(a.total.avgSec ? a.total.avgSec + 's' : '-', 'Avg time', 'var(--mut)')
     + stat(a.total.unsure || 0, 'Unsure/guess', 'var(--gold)')
-    + stat(a.urgentCount || 0, 'Focus now', a.urgentCount ? '#d05555' : '#49c47e')
-    + (bankTopics.length ? stat(cov.untouched.length, 'Untouched', cov.untouched.length ? 'var(--gold)' : '#49c47e') : '')
+    + stat(a.urgentCount || 0, 'Focus now', a.urgentCount ? 'var(--bad)' : 'var(--good)')
+    + (bankTopics.length ? stat(cov.untouched.length, 'Untouched', cov.untouched.length ? 'var(--gold)' : 'var(--good)') : '')
     + '</div>'
     + '<div style="overflow-x:auto">' + rows + '</div>'
     + covLine
@@ -7413,12 +7470,12 @@ function renderQuantHistory() {
     + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="exportQuantLog(\'csv\')" title="Download every logged session as CSV — stays on this machine">Export CSV</button>'
     + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="exportQuantLog(\'json\')" title="Download the raw session log as JSON — stays on this machine">Export JSON</button>'
     + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="toggleQuantHistory()" aria-expanded="' + (S.quantHistoryOpen ? 'true' : 'false') + '">' + (S.quantHistoryOpen ? 'Hide' : 'Show') + '</button>'
-    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px;color:#d05555;border-color:var(--brd)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
+    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px;color:var(--bad);border-color:var(--brd)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
     + '</div>';
   var body = '';
   if (S.quantHistoryOpen) {
     var rows = _quantHistoryRows(log).slice(-15).reverse().map(function(r) {
-      var col = r.accuracy == null ? 'var(--mut)' : r.accuracy >= 75 ? '#49c47e' : r.accuracy >= 50 ? '#c49a3a' : '#d05555';
+      var col = r.accuracy == null ? 'var(--mut)' : r.accuracy >= 75 ? 'var(--good)' : r.accuracy >= 50 ? 'var(--partial)' : 'var(--bad)';
       var scope = [r.topic, r.difficulty].filter(Boolean).join(' · ');
       return '<div style="display:grid;grid-template-columns:64px minmax(90px,1.2fr) minmax(70px,1fr) 58px 64px 62px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12px">'
         + '<span style="color:var(--mut)">' + (r.ts ? new Date(r.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—') + '</span>'
@@ -7549,7 +7606,7 @@ function renderQuantHome() {
         var anyActive = QUANT_FACETS.some(function(f) { return flt[f.key]; });
         filterRow = '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
           + selects
-          + '<span style="font-family:var(--sans);font-size:12px;color:' + (matchN ? 'var(--mut)' : '#d05555') + ';font-weight:600">' + matchN + ' match' + (matchN === 1 ? '' : 'es') + '</span>'
+          + '<span style="font-family:var(--sans);font-size:12px;color:' + (matchN ? 'var(--mut)' : 'var(--bad)') + ';font-weight:600">' + matchN + ' match' + (matchN === 1 ? '' : 'es') + '</span>'
           + (anyActive ? '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="clearQuantFilter(' + b.id + ')">Clear</button>' : '')
           + '</div>';
       }
@@ -7591,7 +7648,7 @@ function renderQuantActive() {
   var item = sess.items[sess.idx];
   if (!item) { return '<div class="card">Bank is empty.</div>'; }
   var acc = sess.answered ? Math.round(sess.correct / sess.answered * 100) : null;
-  var accCol = acc === null ? 'var(--mut)' : acc >= 80 ? '#49c47e' : acc >= 50 ? '#c49a3a' : '#d05555';
+  var accCol = acc === null ? 'var(--mut)' : acc >= 80 ? 'var(--good)' : acc >= 50 ? 'var(--partial)' : 'var(--bad)';
   var elapsed = Math.max(1, (Date.now() - sess.startTime) / 1000);
   var qpm = Math.round(sess.answered / (elapsed / 60));
   var seenCount = Object.keys(sess.stats || {}).filter(function(k) { return (sess.stats[k].seen || 0) > 0; }).length;
@@ -7609,7 +7666,7 @@ function renderQuantActive() {
     + '<div class="row" style="gap:16px">'
     + stat(sess.correct + '/' + sess.answered, 'Score', 'var(--tx)')
     + stat(acc === null ? '—' : acc + '%', 'Accuracy', accCol)
-    + stat(String(sess.streakCur), 'Streak', sess.streakCur >= 3 ? '#f4a24a' : 'var(--mut)')
+    + stat(String(sess.streakCur), 'Streak', sess.streakCur >= 3 ? 'var(--warm)' : 'var(--mut)')
     + stat(sess.answered ? String(qpm) : '—', 'Q/min', 'var(--mut)')
     + stat(seenCount + '/' + bankTotal, 'Seen', 'var(--mut)')
     + timeChip
@@ -7631,7 +7688,7 @@ function renderQuantActive() {
       + '<p style="font-family:var(--sans);font-size:12.5px;color:var(--mut);margin-top:6px">Scoring your sprint&hellip;</p></div>';
   } else if (sess.showResult && sess.lastResult) {
     var ok = !!sess.lastResult.correct;
-    var resultCol = ok ? '#49c47e' : '#d05555';
+    var resultCol = ok ? 'var(--good)' : 'var(--bad)';
     body = '<div class="card fu" style="border-left:3px solid ' + resultCol + '">'
       + '<div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><span style="font-family:var(--sans);font-size:12px;color:' + resultCol + ';font-weight:700;text-transform:uppercase;letter-spacing:.06em">' + (ok ? 'Correct' : 'Incorrect') + '</span>'
       + '<span style="font-family:var(--sans);font-size:11px;color:var(--dim)">Confidence: ' + esc(_quantConfidenceLabel(sess.lastConfidence)) + '</span></div>'
@@ -7669,7 +7726,7 @@ function renderQuantActive() {
 function renderQuantSummary() {
   var sess = S.quant;
   var acc = sess.answered ? Math.round(sess.correct / sess.answered * 100) : 0;
-  var accCol = acc >= 80 ? '#49c47e' : acc >= 50 ? '#c49a3a' : '#d05555';
+  var accCol = acc >= 80 ? 'var(--good)' : acc >= 50 ? 'var(--partial)' : 'var(--bad)';
   var qpm = sess.elapsedSec ? (sess.answered / (sess.elapsedSec / 60)).toFixed(1) : '0';
   var avgSec = sess.answered ? ((sess.attempts || []).filter(function(a) { return !a.skipped; }).reduce(function(n, a) { return n + (a.ms || 0); }, 0) / sess.answered / 1000).toFixed(1) : '0';
   var missedKeys = Object.keys(sess.missed || {});
@@ -7685,7 +7742,7 @@ function renderQuantSummary() {
     + bigStat(acc + '%', 'Accuracy', accCol)
     + bigStat(qpm, 'Q/min', 'var(--mut)')
     + bigStat(avgSec + 's', 'Avg time', 'var(--mut)')
-    + bigStat(String(sess.streakBest), 'Best streak', '#f4a24a')
+    + bigStat(String(sess.streakBest), 'Best streak', 'var(--warm)')
     + '</div></div>';
 
   // Per-topic + calibration breakdown for THIS session, straight from the
@@ -7695,7 +7752,7 @@ function renderQuantSummary() {
   var calib = '';
   if (sureTotal > 0) {
     var cpct = Math.round(sureWrong / sureTotal * 100);
-    var ccol = sureWrong === 0 ? '#49c47e' : cpct >= 30 ? '#d05555' : '#c49a3a';
+    var ccol = sureWrong === 0 ? 'var(--good)' : cpct >= 30 ? 'var(--bad)' : 'var(--partial)';
     calib = '<div class="card" style="margin-bottom:14px;border-left:3px solid ' + ccol + '">'
       + '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);line-height:1.55">'
       + '<b style="color:' + ccol + '">Calibration:</b> of ' + sureTotal + ' answer' + (sureTotal === 1 ? '' : 's') + ' you marked <b>Sure</b>, '
@@ -7712,7 +7769,7 @@ function renderQuantSummary() {
   if (meaningful.length >= 1 && (topicKeys.length > 1 || meaningful.length === topicKeys.length)) {
     var trows = topicKeys.map(function(tp) {
       var r = byTopic[tp], pct = r.seen ? Math.round(r.correct / r.seen * 100) : 0;
-      var col = pct >= 75 ? '#49c47e' : pct >= 50 ? '#c49a3a' : '#d05555';
+      var col = pct >= 75 ? 'var(--good)' : pct >= 50 ? 'var(--partial)' : 'var(--bad)';
       var bar = '<span style="display:block;height:7px;background:var(--brd);border-radius:4px;overflow:hidden">'
         + '<span style="display:block;height:100%;width:' + pct + '%;background:' + col + '"></span></span>';
       var act = (tp !== '(untagged)')
@@ -7744,7 +7801,7 @@ function renderQuantSummary() {
       + '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="quantAddMissedToReview()" title="Create spaced-review flashcards from these">+ Add to review deck</button></div>'
       + rows + '</div>';
   } else if (sess.answered) {
-    missed = '<div class="card" style="margin-bottom:14px"><p style="font-family:var(--sans);font-size:13px;color:#49c47e">Clean sweep — no misses.</p></div>';
+    missed = '<div class="card" style="margin-bottom:14px"><p style="font-family:var(--sans);font-size:13px;color:var(--good)">Clean sweep — no misses.</p></div>';
   }
 
   var actions = '<div class="row" style="gap:8px;flex-wrap:wrap">'
@@ -8085,7 +8142,7 @@ function renderMockExam() {
 
   // Status chips under timer
   var chips = '';
-  if (answeredCount) chips += '<span style="font-family:var(--sans);font-size:11px;color:#49c47e">' + answeredCount + ' answered</span>';
+  if (answeredCount) chips += '<span style="font-family:var(--sans);font-size:11px;color:var(--good)">' + answeredCount + ' answered</span>';
   if (skippedCount)  chips += (chips ? ' · ' : '') + '<span style="font-family:var(--sans);font-size:11px;color:var(--warn)">' + skippedCount + ' skipped</span>';
 
   var header = '<div class="rowsb" style="margin-bottom:14px">'
@@ -8101,11 +8158,11 @@ function renderMockExam() {
     + '<div class="prog" style="margin-bottom:20px"><div class="pf" style="width:' + Math.round(touchedCount / n * 100) + '%;background:var(--gold)"></div></div>';
 
   var bloom = q.level ? '<span class="bdg bdg-neutral" style="margin-bottom:12px;display:inline-block">' + esc(q.level) + '</span><br>' : '';
-  var skippedBadge = wasSkipped ? '<span class="bdg" style="background:var(--warn-t,#fff3cd);color:var(--warn);margin-bottom:10px;display:inline-block">Previously skipped</span><br>' : '';
+  var skippedBadge = wasSkipped ? '<span class="bdg" style="background:var(--warn-t);color:var(--warn);margin-bottom:10px;display:inline-block">Previously skipped</span><br>' : '';
 
   var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
     + bloom + skippedBadge
-    + (q.topic ? badge(q.topic, '#6b8ef5') + ' ' : '')
+    + (q.topic ? badge(q.topic, 'var(--info)') + ' ' : '')
     + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7;margin-top:10px;color:var(--tx)">' + _mathNormalize(q.question) + '</p>'
     + '</div>';
 
@@ -8244,7 +8301,7 @@ function renderExamReport() {
   var elapsed = me.elapsed || 0;
   var mm = Math.floor(elapsed / 60), ss = elapsed % 60;
   var pct = rpt.max > 0 ? Math.round(rpt.score / rpt.max * 100) : 0;
-  var col = pct >= 80 ? '#49c47e' : pct >= 55 ? '#c49a3a' : '#d05555';
+  var col = pct >= 80 ? 'var(--good)' : pct >= 55 ? 'var(--partial)' : 'var(--bad)';
 
   var header = '<div style="margin-bottom:24px">'
     + '<p class="ph" style="margin:0">Exam Report</p>'
@@ -8259,7 +8316,7 @@ function renderExamReport() {
     + Object.keys(rpt.byTopic).map(function(t) {
         var d = rpt.byTopic[t];
         var tc = d.n > 0 ? Math.round(d.ok / d.n * 100) : 0;
-        var tCol = tc >= 70 ? '#49c47e' : tc >= 40 ? '#c49a3a' : '#d05555';
+        var tCol = tc >= 70 ? 'var(--good)' : tc >= 40 ? 'var(--partial)' : 'var(--bad)';
         return '<div class="cbar"><span class="cbar-label">' + esc(t) + '</span>'
           + '<div class="cbar-track"><div class="cbar-fill" style="width:' + tc + '%;background:' + tCol + '"></div></div>'
           + '<span class="cbar-pct" style="color:' + tCol + '">' + tc + '%</span></div>';
@@ -9078,7 +9135,7 @@ function pomoTogglePanel() {
 function pomoClosePanel() { if (S.pomoOpen) { S.pomoOpen = false; renderPomo(); } }
 function pomoToggleSound() { S.pomoCfg.sound = !S.pomoCfg.sound; savePomo(); renderPomo(); }
 // ---- render ----
-function _pomoColor(mode) { return mode === 'focus' ? 'var(--acc)' : mode === 'short' ? '#2f9e8f' : '#7a5cc0'; }
+function _pomoColor(mode) { return mode === 'focus' ? 'var(--acc)' : mode === 'short' ? 'var(--teal)' : 'var(--violet)'; }
 function _pomoRing(size, stroke, mode, frac) {
   var r = (size - stroke) / 2, c = 2 * Math.PI * r, off = c * (1 - Math.max(0, Math.min(1, frac))), h = size / 2;
   return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" style="transform:rotate(-90deg)">'
@@ -9193,7 +9250,7 @@ function buildSidebar() {
   if (S.streak.count >= 2) {
     html += '<div title="' + S.streak.count + '-day streak" style="display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;cursor:default">'
           + '<div class="streak-dot"></div>'
-          + '<span style="font-family:var(--sans);font-size:10px;font-weight:600;color:#f4a24a">' + S.streak.count + 'd</span>'
+          + '<span style="font-family:var(--sans);font-size:10px;font-weight:600;color:var(--warm)">' + S.streak.count + 'd</span>'
           + '</div>';
   }
   html += '<div title="Active: ' + esc(am.name) + '" onclick="setTab(\'settings\')" '
@@ -9219,7 +9276,7 @@ function rebuildTopbar() {
       var panel = '';
       if (S.attnOpen) {
         var rows = items.map(function (i) {
-          var c = i.urgency === 'now' ? '#d05555' : i.urgency === 'soon' ? 'var(--gold)' : 'var(--acc)';
+          var c = i.urgency === 'now' ? 'var(--bad)' : i.urgency === 'soon' ? 'var(--gold)' : 'var(--acc)';
           var actLbl = _attnActionLabel(i.key);
           return '<div class="attn-row">'
             + '<button class="attn-rmain" role="menuitem" onclick="attnNavTo(\'' + i.tab + '\')">'
@@ -9240,7 +9297,7 @@ function rebuildTopbar() {
   renderPomo();
   document.getElementById('topbar-model').innerHTML =
     '<div onclick="setTab(\'settings\')" style="display:flex;align-items:center;gap:6px;padding:4px 10px;'
-    + 'background:' + am.col + '14;border:1px solid ' + am.col + '28;border-radius:20px;cursor:pointer">'
+    + 'background:' + _tint(am.col, 8) + ';border:1px solid ' + _tint(am.col, 16) + ';border-radius:20px;cursor:pointer">'
     + '<div style="width:6px;height:6px;border-radius:50%;background:' + am.col + ';box-shadow:0 0 6px ' + am.col + '"></div>'
     + '<span style="font-family:var(--sans);font-size:12px;color:' + am.col + ';font-weight:500">' + esc(am.short) + '</span>'
     + '</div>';
@@ -9536,7 +9593,7 @@ async function _visionOcrPages(file, badPageNums) {
   var model = getPreferredModel('generation');
   // Vision OCR requires a frontier model (Anthropic or OpenAI with vision)
   var visionProv = ['anthropic', 'openai'].indexOf(model.prov) >= 0 ? model.prov : null;
-  if (!visionProv) return {};
+  if (!visionProv || !hasKey(model.prov) || isModelDead(model)) return {};
 
   // Process up to 6 bad pages in parallel
   var toProcess = badPageNums.slice(0, 6);
@@ -10025,7 +10082,9 @@ async function genCards() {
 
 function setFcFilt(f) { S.fcFilt = f; S.fcIdx = 0; S.fcFlipped = false; render(); }
 
-function flipCard() { S.fcFlipped = !S.fcFlipped; if (S.fcFlipped && typeof _activityInteraction === 'function') _activityInteraction({}, 'reveal'); render(); }
+function flipCard(event) {
+  if (event && ((event.target && event.target.closest && event.target.closest('.katex, a, button, input, textarea, code, pre')) || (typeof window.getSelection === 'function' && String(window.getSelection()).trim()))) return;
+  S.fcFlipped = !S.fcFlipped; if (S.fcFlipped && typeof _activityInteraction === 'function') _activityInteraction({}, 'reveal'); render(); }
 
 function fcGo(dir) {
   S.fcFlipped = false;
@@ -10042,7 +10101,8 @@ async function rateLibraryCard(ratingNum) {
   var saved = await rateCard(fc.id, ratingNum);
   if (!saved) return false;
   var remaining = _filteredCards(S.fcFilt);
-  S.fcIdx = Math.max(0, Math.min(S.fcIdx, remaining.length - 1));
+  var retainedAt = remaining.findIndex(function(c) { return c.id === fc.id; });
+  S.fcIdx = retainedAt >= 0 ? (retainedAt + 1) % Math.max(remaining.length, 1) : Math.max(0, Math.min(S.fcIdx, remaining.length - 1));
   S.fcFlipped = false;
   render();
   return true;
@@ -10681,11 +10741,11 @@ document.addEventListener('DOMContentLoaded', async function() {
   var _resizeTimer;
   window.addEventListener('resize', function() {
     clearTimeout(_resizeTimer);
-    _resizeTimer = setTimeout(function() { updateMapSize(); render(); }, 120);
+    _resizeTimer = setTimeout(refreshStudyLayout, 120);
   });
   document.addEventListener('keydown', function(e) {
     var tag = (e.target.tagName || '').toLowerCase();
-    var typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+    var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a' || e.target.isContentEditable || !!(e.target.closest && e.target.closest('.math-rich [tabindex="0"]'));
 
     if (e.key === 'Escape' && S.attnOpen) { e.preventDefault(); S.attnOpen = false; rebuildTopbar(); return; }
     if (e.key === 'Escape' && S.pomoOpen) { e.preventDefault(); S.pomoOpen = false; renderPomo(); return; }

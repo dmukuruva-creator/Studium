@@ -12,11 +12,12 @@ canonical System metrics JSONL file. Studium reads task identity but never edits
 
 Studium must be served over HTTP (not opened as `file://`) so PDF.js and API calls work correctly.
 
-**It needs no internet connection.** KaTeX, PDF.js and the Atkinson Hyperlegible font are
+**Core study features work offline.** KaTeX, PDF.js and the Atkinson Hyperlegible font are
 vendored under `vendor/` and loaded by relative path, so math rendering and PDF import work
 offline, behind a captive portal, and during a CDN outage. See `vendor/VENDOR.md` for versions,
-licences and checksums. The only outbound traffic is HTTPS to the AI provider you configure,
-and only when you use an AI feature.
+licences and checksums. Optional AI features send their permitted input to the configured provider or compatible
+endpoint; remote providers need a network connection. Provider availability checks may also
+contact configured providers. A compatible endpoint is not necessarily local.
 
 **Option A — double-click**
 
@@ -48,8 +49,9 @@ hashes, or `./install_studium.sh --target /path/to/folder` to choose a destinati
 
 Double-click **`Build Studium App.command`**. It bundles `studium.html` +
 `studium_server.py` into a single `Studium.app` *in this folder* — double-click that
-to run. It's the app's "container": local-only (server binds `127.0.0.1`, keys stay in
-macOS Keychain, your Quant Prep files never leave the machine), no Docker, no daemon.
+to run. The server binds `127.0.0.1`, keys stay in macOS Keychain, and study data is stored
+in your browser. Optional AI requests send the permitted input to the configured provider.
+No Docker or background daemon is required.
 
 ### Which surface am I looking at?
 
@@ -72,6 +74,20 @@ To see a bundle's status without launching it: `./install_studium.sh --check --t
 
 > `.local-archive/2026-09-26/Studium.app` is an obsolete July bundle kept for David's deletion
 > decision. Do not launch it.
+
+## Start a study session
+
+1. Open **Library → Flashcards → New card** to write a card, or import notes in Library.
+   Self-authored cards do not require notes or an API key.
+2. Choose a study scope. **Study** explains its suggested next action; expand the mode
+   chooser for alternatives and the specific reason any mode is unavailable.
+3. Use **Due / new** for scheduled reviews and unreviewed cards, or **All** to browse. Ratings update
+   scheduling and advance the Library selection.
+4. Use `$…$` or `\(…\)` for inline mathematics and `$$…$$` or `\[…\]` for display equations.
+   Long equations scroll horizontally; focus one to scroll with arrow keys. Complex notation
+   should be delimited explicitly. Unsupported LaTeX remains visible for checking.
+5. Choose **Settings → Appearance** for Paper, Night, or Follow system. Review routing and
+   course permissions before using AI. Export a backup from Settings to keep a separate copy.
 
 ## Set up on another computer
 

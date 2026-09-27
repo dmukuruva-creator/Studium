@@ -1,42 +1,48 @@
 # Studium — handoff
 
-Updated 2026-09-27. Direction: `GOALS.md`. Study proposal: `docs/PLAN_Study.md`.
-Private triage: `TASK.md`. Cycle records: `.cycle/` (gitignored).
+Updated 2026-09-27. Product direction: `GOALS.md`. Study proposal:
+`docs/PLAN_Study.md`. Private task register: `TASK.md`.
 
-## Current state
+## Run the current app
 
-Cycles 01–14 are approved and committed on `main`. Cycle 06's Gate 2 was never recorded; its work is committed.
+Double-click `Studium.command` to serve this folder at
+`http://127.0.0.1:58743/studium.html`. A browser shortcut alone does not start the
+local helper. If an already-open Edge app still shows an older interface, use
+⌘⇧R once; current static responses require cache revalidation.
 
-What the recent cycles changed in use:
+A generated `Studium.app` is a separate copy. Build with
+`./install_studium.sh --here --no-open`, then verify with
+`./install_studium.sh --here --check`. The launcher refuses a stale bundle.
+The July bundle in `.local-archive/2026-09-26/` is historical; do not launch it.
 
-- **Courses gate AI.** Documents start in no course, which means manual only. Create courses in
-  Library and allow AI only where a course's policy permits it.
-- **The chosen model answers first.** Fallbacks never cost a higher tier, and a local model falls
-  back only to local models. When another model answers, a notice says so.
-- **New cards follow a daily cap.** A card is new until its first rating.
-- **Data safety.** An unreadable store is never saved over. Interrupted restores are reported.
-  The review journal is included in backups.
+## Current capabilities and review state
 
-## Seeing an old build?
+Studium supports general study through Study / Library / Progress: self-authored
+cards, source-scoped review, permitted AI modes, a read-only note reader,
+local activity metrics, FSRS and Worklog. Courses without AI permission remain
+manual-only. Create a course and assign notes before enabling AI where allowed.
+Settings contains appearance and model-routing controls.
 
-The Dock icon is an Edge web-app shortcut to `127.0.0.1:58743/studium.html`. It does not start the
-server (use `Studium.command`). Before cycle 14 the server sent no cache rule, so Edge kept showing
-a saved pre-cycle-07 page (Opus 4.8, no themes). The server now makes the browser revalidate
-every load. **Once**, press ⌘⇧R in the Edge app to drop the copy it already saved.
+Committed cycles 08–14 include import identity, course permissions, self-authored
+cards, session accounting, storage recovery, card/routing presentation and cache
+revalidation. Earlier wording that placed this work on unmerged cycle branches,
+or said no runtime code had changed, is obsolete.
 
-## Open — needs evidence, not code
+For the live review gate use `.cycle/STATE.md`; do not infer approval from this
+handoff. Cycle 15 theme changes and the requested follow-up improvement loop may
+coexist in the working tree. Follow-up scope and verification live in
+`.cycle/evals/study-polish-2026-09-27/`. Preserve concurrent changes when committing.
 
-- **Worklog:** no real week yet. `System/metrics/worklog.jsonl` is absent.
-- **No physical network-down launch** has been done (PDF import plus rendered math).
-- **Not yet observed in a real browser session:** the daily new-card cap across two Focus
-  sessions, and the fallback notices during a real provider outage.
-- **David's routing setting:** if Settings shows "Local-first fallbacks" with a cloud model
-  chosen, notes go to that cloud model.
+## Evidence still needed
 
-## Course policy reminders
+- A representative real Worklog week and weekly consumption remain unproven;
+  synthetic tests cannot supply actual study-use evidence.
+- Physical network-disconnected launch/PDF/math verification remains distinct
+  from automated offline-asset checks.
+- Evaluate imported mathematics against original notes before relying on OCR or
+  extracted quantifiers, subscripts, column order and assumptions.
+- Historical cycle 06 review and deletion of the archived July bundle remain
+  human decisions. Pending engineering is recorded in `.cycle/BACKLOG.md`.
 
-The 26F workflow prescribes self-authored recall, not AI-generated cards. MATH 54 disallows AI
-course work. MATH 71 permissions are unconfirmed. SOCY disallows generated course content.
-
-Launch the current source with `Studium.command`. Rebuild a bundle with
-`./install_studium.sh --here`.
+No improvement in learning outcomes has been measured merely by shipping these
+features. Keep the manual-first 26F study workflow and each course's AI policy.

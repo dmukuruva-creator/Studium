@@ -28,7 +28,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # or double-click Studium.command / Build Studium App.command
 
-# Counts are each suite's own output, measured 2026-09-27: 25 counting suites sum to 718.
+# Counts are each suite's own output, measured 2026-09-27: 26 counting suites sum to 837.
 # cache and study-ui report no total; activity counts scenarios and model-transport counts
 # request fixtures (different units, not summed). Never copy a total from a doc; recount.
 node tests/quant.test.js         # quant logic — 112 assertions
@@ -59,6 +59,7 @@ node tests/session-integrity.test.js # exam/batch/draft session accounting, warn
 node tests/data-safety.test.js   # a failed read never erases a store; restore marker; prune; cross-tab; reviews — 35
 node tests/honest-surfaces.test.js # protected stores refuse up front; Worklog batch; leech acknowledgement — 15
 node tests/themes.test.js        # light/dark theme boot script (saved, system, storage blocked) — 14
+node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 119
 node tests/presentation.test.js  # new≠due + daily cap, routing ceiling, $ pairing, light Markdown, Focus notices — 71
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
