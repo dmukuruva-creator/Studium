@@ -26,7 +26,7 @@ function queueCtx(cards, plan) {
     examSchedulePlan: () => plan || { days: null, cap: 5, cram: false } };
   vm.createContext(ctx);
   ['fsrsIsDue', '_interleaveByTopic', 'fsrsComputeTodayQueue'].forEach(n => vm.runInContext(grab(n), ctx));
-  tryGrab(ctx, '_isReviewDue'); tryGrab(ctx, '_isNewCard'); tryGrab(ctx, '_newCardsIntroducedToday');
+  tryGrab(ctx, '_isReviewDue'); tryGrab(ctx, '_isNewCard'); tryGrab(ctx, '_isQuantCard'); tryGrab(ctx, '_cardPaused'); tryGrab(ctx, '_newCardsIntroducedToday');
   return ctx;
 }
 {
@@ -46,7 +46,7 @@ function recCtx(cards) {
     _protectedStoreNames: () => [] };
   vm.createContext(ctx);
   ['fsrsIsDue', 'studyModeAvailable', 'recommendSession'].forEach(n => vm.runInContext(grab(n), ctx));
-  tryGrab(ctx, '_isReviewDue'); tryGrab(ctx, '_isNewCard'); tryGrab(ctx, '_newCardsIntroducedToday'); tryGrab(ctx, '_newCapRemaining');
+  tryGrab(ctx, '_isReviewDue'); tryGrab(ctx, '_isNewCard'); tryGrab(ctx, '_isQuantCard'); tryGrab(ctx, '_cardPaused'); tryGrab(ctx, '_newCardsIntroducedToday'); tryGrab(ctx, '_newCapRemaining');
   return ctx;
 }
 {

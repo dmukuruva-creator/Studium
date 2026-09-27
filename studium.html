@@ -212,7 +212,7 @@ input.inp{height:42px}
 /* Model cards */
 .mc{flex:1 1 calc(50% - 6px);min-width:0;background:var(--card);border:1px solid var(--brd);border-radius:9px;padding:14px;cursor:pointer;position:relative;transition:border-color .2s,opacity .2s}
 .mc:hover:not(.locked){border-color:var(--brd2)}
-.mc.locked{opacity:.36;cursor:default}
+.mc.locked{cursor:default}.mc.locked p{opacity:.62}.mc-lock{position:absolute;top:12px;right:12px;display:flex;color:var(--mut)}
 /* Toggle */
 .tog{width:44px;height:24px;border-radius:12px;flex-shrink:0;cursor:pointer;position:relative;transition:background .2s}
 .tog-knob{position:absolute;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -244,7 +244,7 @@ input.inp{height:42px}
 .today-sl{font-size:11px;color:var(--mut);margin-top:5px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
 /* FSRS rating buttons */
 .rating-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1.5px solid var(--brd);border-radius:var(--radius);cursor:pointer;background:var(--card);transition:all .15s;font-family:var(--sans);outline:none}
-.rating-btn:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.rating-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:var(--shadow)}.rating-btn:disabled{opacity:.45;cursor:not-allowed}
 .rb-again{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 38%,transparent)}.rb-again:hover{background:color-mix(in srgb,var(--bad) 9%,transparent)}
 .rb-hard{color:var(--partial);border-color:color-mix(in srgb,var(--partial) 38%,transparent)}.rb-hard:hover{background:color-mix(in srgb,var(--partial) 9%,transparent)}
 .rb-good{color:var(--teal);border-color:color-mix(in srgb,var(--teal) 38%,transparent)}.rb-good:hover{background:color-mix(in srgb,var(--teal) 9%,transparent)}
@@ -281,6 +281,40 @@ input.inp{height:42px}
 .mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:13px}.mode-card .mode-meta {font-size:12px}
 .progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0!important;padding:16px 8px!important}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:4px}.btn:disabled {opacity:.55;cursor:not-allowed}
 @media(max-width:600px){#content{padding:18px 14px}#topbar{padding:0 14px;gap:8px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
+/* C16 rework — one themed chevron for every dropdown, same inset as the text */
+:root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234A463F' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23B5B9BB' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+select.inp{-webkit-appearance:none;appearance:none;height:42px;background-image:var(--chev);background-repeat:no-repeat;background-position:right 14px center;background-size:12px 12px;padding-right:40px!important;text-overflow:ellipsis;cursor:pointer}
+select.inp[style*="height:3"]{background-position:right 9px center;background-size:11px 11px;padding-right:28px!important}
+input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer;margin-left:6px}
+.seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--brd);background:var(--card);color:var(--tx);font:700 12.5px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--brd2)}
+.tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--brd);background:var(--card);color:var(--tx);font:600 12px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
+/* C16 — alignment pass: one control-height scale, consistent headers, stable rows */
+.btn{justify-content:center;min-height:36px}.btn-sm{min-height:30px}
+.btn-danger{color:var(--bad)}.btn-danger:hover:not(:disabled){border-color:var(--bad)}
+.row:has(>.inp)>.btn,.rowsb:has(>.inp)>.btn{align-self:stretch}
+.study-heading .ph::after{content:'';display:block;width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px}
+.study-heading p{margin:12px 0 0}
+.study-controls{align-items:flex-end}.study-controls p{margin:0;min-height:42px;display:flex;align-items:center}
+.next-action{padding:22px 24px}.next-action .eyebrow{margin:0}.next-action h2{margin:6px 0 4px}.next-action>p{margin:6px 0}.next-action>.btn,.next-action>.row{margin-top:10px}
+.progress-filters{align-items:stretch}.progress-filters>*{margin:0!important}
+.progress-filters>.study-label{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:14px 16px;box-shadow:var(--shadow-sm);align-content:start;gap:14px;font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
+.progress-filters>.study-label select{text-transform:none;letter-spacing:normal}
+.card-src{font-family:var(--sans);font-size:12px;color:var(--mut)}
+.fc-wrap{margin-bottom:28px}.fc-filters{flex-wrap:wrap;gap:8px;margin-bottom:6px}.fc-rule{font:11.5px/1.5 var(--sans);color:var(--mut);margin:0 0 16px}
+.card-controls{display:flex;align-items:stretch;gap:10px;margin-bottom:10px}
+.card-controls .fc-rate{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.card-controls .rating-btn{justify-content:center;min-height:44px;padding:8px 6px}
+.card-controls .fc-nav-btn{min-width:44px;min-height:44px;padding:0 14px}
+.card-controls .fc-extra{display:flex;gap:6px}.card-controls .fc-extra .btn{align-self:stretch}
+.paused-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;border:1px dashed var(--brd2);border-radius:var(--radius);font:12.5px/1.5 var(--sans);color:var(--mut)}.paused-line p{flex:1;min-width:180px;margin:0}
+@media(max-width:600px){
+.card-controls{flex-wrap:wrap}.card-controls .fc-rate{order:-1;flex:1 1 100%}.card-controls .fc-extra{margin-left:auto}
+.progress-tabs,.seg-tabs,.fc-filters{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.progress-tabs::-webkit-scrollbar,.seg-tabs::-webkit-scrollbar,.fc-filters::-webkit-scrollbar{display:none}
+.progress-tabs .btn,.seg-tabs .btn,.fc-filters .btn{flex:0 0 auto!important}
+.fc-pct{display:none!important}
+.study-controls p{min-height:0}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 </style>
@@ -539,6 +573,7 @@ const S = {
   tab: 'study', cmapSel: null, sectionScope: 'all',
   subjects: [], subjectDocKey: '', subjectsVersion: 0,
   mapSize: { w: 680, h: 460 },
+  quantPaused: true,       // C16: quant-derived cards leave review while paused (device setting, default paused)
   activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
@@ -1288,7 +1323,8 @@ async function loadState() {
   S.quantLog        = lsGet('sd_quantlog')        || [];
   S.quantItemStats  = lsGet('sd_quantitemstats')  || {};
   S.quantThemeAcks  = lsGet('sd_quantthemeacks')  || [];
-  S.nextInterview   = lsGet('sd_nextinterview')   || null;
+  S.quantPaused     = lsGet('sd_quantpaused') !== false; // absent → paused (David, 2026-09-27)
+  S.nextInterview  = lsGet('sd_nextinterview')   || null;
   S.speedLog        = lsGet('sd_speedlog')        || [];
   S.checkpointLog   = lsGet('sd_checkpointlog')   || [];
   S.pomoLog         = lsGet('sd_pomolog')         || [];
@@ -1784,14 +1820,35 @@ function _cardInScope(card, scope) {
   return info.docNames.indexOf(sourceDoc) >= 0;
 }
 
+// Quant pause (C16, David 2026-09-27). Quant-derived cards keep their FSRS state and any
+// suspension, but leave every review path while paused. Pausing is not suspending.
+function _isQuantCard(card) {
+  return !!card && (card.origin === 'quant' || /^From quant drill:/.test(String(card.note || '')));
+}
+function _cardPaused(card) { return !!S.quantPaused && _isQuantCard(card); }
+function setQuantPaused(paused) {
+  S.quantPaused = !!paused;
+  lsSet('sd_quantpaused', S.quantPaused);
+  if (S.fcFilt === 'paused') S.fcFilt = 'all';
+  if (S.quantPaused && S.todayActive && Array.isArray(S.todayQ)) {
+    S.todayQ = S.todayQ.filter(function(it, i) {
+      if (i <= S.todayIdx || !it || it.type !== 'card') return true;
+      return !_cardPaused(S.cards.find(function(c) { return c.id === it.id; }));
+    });
+  }
+  render();
+}
+
 function _cardsForScope(scope, includeSuspended) {
   return S.cards.filter(function(card) {
-    return _cardInScope(card, scope) && (includeSuspended || !isCardSuspended(card));
+    return _cardInScope(card, scope) && !_cardPaused(card) && (includeSuspended || !isCardSuspended(card));
   });
 }
 
 function _filteredCards(filter, scope) {
-  var scoped = S.cards.filter(function(card) { return _cardInScope(card, scope); });
+  var inScope = S.cards.filter(function(card) { return _cardInScope(card, scope); });
+  if (filter === 'paused') return inScope.filter(_cardPaused);
+  var scoped = inScope.filter(function(card) { return !_cardPaused(card); });
   if (filter === 'suspended') return scoped.filter(isCardSuspended);
   var eligible = scoped.filter(function(card) { return !isCardSuspended(card); });
   if (filter === 'due') return eligible.filter(function(card) { return _isReviewDue(card) || _isNewCard(card); });
@@ -3046,7 +3103,7 @@ function _isReviewDue(card) { return !!card.fsrs && !_isNewCard(card) && fsrsIsD
 // The new-card cap is daily: cards first rated today (introducedAt, stamped by rateCard) count.
 function _newCardsIntroducedToday(cards) {
   var today = new Date().toDateString();
-  return (cards || []).filter(function(c) { return c.introducedAt && new Date(c.introducedAt).toDateString() === today; }).length;
+  return (cards || []).filter(function(c) { return c.introducedAt && !_cardPaused(c) && new Date(c.introducedAt).toDateString() === today; }).length;
 }
 function _newCapRemaining() {
   var cap = examSchedulePlan().cap;
@@ -3203,7 +3260,7 @@ async function rephraseLeechCard(cardId) {
     if (!result || !result.front || !result.back) throw new Error('No valid rephrase returned');
     S.cards = S.cards.map(function(c) {
       if (c.id !== cardId) return c;
-      return Object.assign({}, c, { front: result.front, back: result.back, note: result.note || c.note, leechAckLapses: fsrsLapses(c) });
+      return Object.assign({}, c, { front: result.front, back: result.back, note: result.note || c.note, leechAckLapses: fsrsLapses(c) }, _isQuantCard(c) ? { origin: 'quant' } : {});
     });
     saveCards();
     toast('Card rephrased. Review the new wording.');
@@ -3986,7 +4043,7 @@ function docRow(d) {
        + (S.subjects && S.subjects.length ? '<select class="inp" aria-label="Course for ' + esc(d.name) + '" style="width:auto;max-width:150px;height:32px;padding:2px 8px;font-size:12px" onchange="assignDocCourse(\'' + esc(jsEsc(d.name)) + '\', this.value)"><option value="">No course</option>'
          + S.subjects.map(function(c) { return '<option value="' + esc(c.id) + '"' + (_docCourse(d.name) && _docCourse(d.name).id === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' : '')
        + '<button class="btn bg btn-sm" onclick="openReader(\'' + esc(jsEsc(d.name)) + '\')">Read</button>'
-       + '<button class="btn bno btn-sm" onclick="removeDoc(\'' + esc(jsEsc(d.name)) + '\')">Remove</button>'
+       + '<button class="btn bg btn-sm btn-danger" onclick="removeDoc(\'' + esc(jsEsc(d.name)) + '\')">Remove</button>'
        + '</div>';
 }
 // ── Read-only note reader (C08-T5): no AI, no editing; the target of every source link ──
@@ -4246,7 +4303,8 @@ function renderCards() {
   var eligible = _cardsForScope();
   var mastered = eligible.filter(fsrsIsMastered).length;
   var leeches = eligible.filter(isLeechCard).length;
-  var suspended = scopedAll.filter(isCardSuspended).length;
+  var pausedCount = scopedAll.filter(_cardPaused).length;
+  var suspended = scopedAll.filter(function(c) { return !_cardPaused(c) && isCardSuspended(c); }).length;
   var pct = eligible.length ? Math.round(mastered / eligible.length * 100) : 0;
 
   function fBtn(f, lbl, n) {
@@ -4260,18 +4318,19 @@ function renderCards() {
     + (_aiAllowedForScope() && hasKey(getActiveModel().prov) ? '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate with AI') + '</button>' : '')
     + '</div></div>' + (S.newCardOpen ? renderNewCardForm() : '');
 
-  var filters = scopedAll.length ? '<div class="row" style="margin-bottom:16px;flex-wrap:wrap;gap:8px">'
+  var filters = scopedAll.length ? '<div class="row fc-filters">'
     + fBtn('all', 'All', eligible.length)
     + fBtn('due', 'Due / new', eligible.filter(function(c) { return _isReviewDue(c) || _isNewCard(c); }).length)
     + fBtn('active', 'Active', Math.max(0, eligible.length - mastered))
     + fBtn('mastered', 'Mastered', mastered)
     + (leeches ? fBtn('leeches', 'Leeches', leeches) : '')
     + (suspended ? fBtn('suspended', 'Suspended', suspended) : '')
+    + (pausedCount ? fBtn('paused', 'Quant · paused', pausedCount) : '')
     + '<div style="flex:1"></div>'
-    + '<div class="row" style="gap:8px"><div class="prog" style="width:80px"><div class="pf" style="width:' + pct + '%;background:var(--ok)"></div></div>'
+    + '<div class="row fc-pct" style="gap:8px"><div class="prog" style="width:80px"><div class="pf" style="width:' + pct + '%;background:var(--ok)"></div></div>'
     + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + pct + '%</span></div>'
     + '</div>'
-    + '<p style="flex-basis:100%;font-family:var(--sans);font-size:11.5px;color:var(--mut);margin-top:2px">'
+    + '<p class="fc-rule">'
     + mastered + ' / ' + eligible.length + ' mastered in ' + esc(_scopeInfo().label) + ' · ' + esc(masteryRuleText())
     + '</p>' : '';
 
@@ -4318,17 +4377,17 @@ function renderCards() {
       + '</div></div></div>';
   }
 
-  var dis = S.fcFlipped && !isCardSuspended(fc) ? '' : ' disabled';
-  var controls = (!S.editingCardId ? '<div class="row card-controls" style="justify-content:center;gap:10px;margin-bottom:8px">'
-    + '<button class="btn bg" style="padding:8px 14px" title="Previous (←)" onclick="fcGo(-1)">&larr;</button>'
-    + '<button class="rating-btn rb-again"' + dis + ' title="Again (1)" onclick="rateLibraryCard(1)"><span class="rb-label">Again</span></button>'
+  var dis = S.fcFlipped && !isCardSuspended(fc) && !_cardPaused(fc) ? '' : ' disabled';
+  var controls = (!S.editingCardId ? '<div class="card-controls">'
+    + '<button class="btn bg fc-nav-btn fc-prev" aria-label="Previous card" title="Previous (←)" onclick="fcGo(-1)">&larr;</button>'
+    + '<div class="fc-rate"><button class="rating-btn rb-again"' + dis + ' title="Again (1)" onclick="rateLibraryCard(1)"><span class="rb-label">Again</span></button>'
     + '<button class="rating-btn rb-hard"' + dis + ' title="Hard (2)" onclick="rateLibraryCard(2)"><span class="rb-label">Hard</span></button>'
     + '<button class="rating-btn rb-good"' + dis + ' title="Good (3)" onclick="rateLibraryCard(3)"><span class="rb-label">Good</span></button>'
-    + '<button class="rating-btn rb-easy"' + dis + ' title="Easy (4)" onclick="rateLibraryCard(4)"><span class="rb-label">Easy</span></button>'
-    + '<button class="btn bg" style="padding:8px 14px" title="Next (→)" onclick="fcGo(1)">&rarr;</button>'
-    + '<button class="btn bg btn-sm" style="font-size:11px;color:var(--dim)" title="Edit this card" onclick="editCardStart(' + fc.id + ')">Edit</button>'
-    + (isCardSuspended(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="unsuspendCard(' + fc.id + ')">Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button><button class="btn bg btn-sm" style="font-size:11px;color:var(--warn)" onclick="suspendCard(' + fc.id + ')">Suspend</button>' : ''))
-    + '</div>' : '')
+    + '<button class="rating-btn rb-easy"' + dis + ' title="Easy (4)" onclick="rateLibraryCard(4)"><span class="rb-label">Easy</span></button></div>'
+    + '<button class="btn bg fc-nav-btn fc-next" aria-label="Next card" title="Next (→)" onclick="fcGo(1)">&rarr;</button>'
+    + '<div class="fc-extra"><button class="btn bg btn-sm" title="Edit this card" onclick="editCardStart(' + fc.id + ')">Edit</button>'
+    + (_cardPaused(fc) ? '<span class="mode-meta" style="margin:0;align-self:center">Quant is paused · read only</span>' : isCardSuspended(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="unsuspendCard(' + fc.id + ')">Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button><button class="btn bg btn-sm" style="font-size:11px;color:var(--warn)" onclick="suspendCard(' + fc.id + ')">Suspend</button>' : ''))
+    + '</div></div>' : '')
     + (!S.editingCardId ? '<p style="text-align:center;color:var(--mut);font-family:var(--sans);font-size:13px;margin-bottom:6px">' + (S.fcIdx+1) + ' / ' + filtered.length + '</p>' : '')
     + (!S.editingCardId ? '<div class="kh"><span class="key">Space</span><span class="kh-sep">flip</span>'
     + '<span style="color:var(--brd2)">·</span>'
@@ -5033,7 +5092,7 @@ function renderToday() {
   progressBar = '<div class="row" style="margin-bottom:16px;gap:8px">'
     + '<div class="prog" style="flex:1"><div class="pf" style="width:' + progress + '%;background:var(--acc)"></div></div>'
     + '<span style="font-family:var(--sans);font-size:12px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
-    + (isNew ? '&nbsp;<span class="bdg bdg-neutral">New</span>' : '')
+    + (isNew ? '<span class="bdg bdg-neutral">New</span>' : '')
     + '</div>';
 
   var cardHTML;
@@ -5055,7 +5114,7 @@ function renderToday() {
       + '<div style="margin-bottom:12px">'
       + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
       + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '')
-      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<span style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-left:6px">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</span>' : '')
+      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<span class="card-src">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</span>' : '')
       + '</div>'
       + '<p class="math-rich" style="font-family:var(--sans);font-size:15px;font-weight:600;color:var(--mut);margin-bottom:4px">' + _mathNormalize(fc.front) + '</p>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:18px;line-height:1.7">' + _mathNormalize(fc.back) + '</p>'
@@ -5329,8 +5388,8 @@ function renderSettings() {
              + ' style="' + (isAct ? 'border-color:'+m.col+';box-shadow:0 0 0 1px '+_tint(m.col, 13)+';' : '') + '"'
              + (avail ? ' onclick="selectModel(\'' + m.id + '\')"' : '') + '>'
              + (isAct ? '<div style="position:absolute;top:10px;right:10px;width:7px;height:7px;border-radius:50%;background:'+m.col+';box-shadow:0 0 7px '+m.col+'"></div>' : '')
-             + (!avail && !isDead ? '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--card)cc;border-radius:9px;color:var(--mut)">' + SVG_ICONS.lock + '</div>' : '')
-             + '<p style="font-family:var(--sans);font-weight:600;font-size:14px;color:' + (isAct ? m.col : 'var(--tx)') + ';margin-bottom:3px">' + esc(m.name) + '</p>'
+             + (!avail && !isDead ? '<span class="mc-lock" style="right:' + (isAct ? '26px' : '12px') + '" title="Needs an API key for this provider">' + SVG_ICONS.lock + '</span>' : '')
+             + '<p style="font-family:var(--sans);font-weight:600;font-size:14px;color:var(--tx);margin-bottom:3px;padding-right:22px">' + esc(m.name) + '</p>'
              + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:4px">' + (providerLabel[m.prov] || m.prov) + ' &middot; ' + m.tier + '</p>'
              + '<p style="font-family:var(--sans);font-size:12px;color:var(--dim)">' + esc(m.desc) + '</p>'
              + (isDead ? '<p style="font-family:var(--sans);font-size:11px;color:var(--bad);margin-top:4px">Not found on provider</p>' : '')
@@ -5391,9 +5450,16 @@ function renderSettings() {
       }).join('') + '</select></div>'
     + '<p id="theme-status" class="mode-meta" role="status">Saved on this device. Follow system adapts to your device’s light or dark appearance.</p></section>'
 
+    + '<section class="card" aria-labelledby="quant-pause-heading"><h2 id="quant-pause-heading" class="sh">Quant practice</h2>'
+    + '<div class="theme-control"><label for="quant-pause-choice">Status</label><select class="inp" id="quant-pause-choice" aria-describedby="quant-pause-status" onchange="setQuantPaused(this.value === \'paused\')">'
+    + '<option value="active"' + (S.quantPaused ? '' : ' selected') + '>Active</option><option value="paused"' + (S.quantPaused ? ' selected' : '') + '>Paused</option></select></div>'
+    + '<p id="quant-pause-status" class="mode-meta" role="status">' + (S.quantPaused
+        ? 'Paused: quant cards (' + S.cards.filter(_isQuantCard).length + ') stay out of review, due counts, the daily new-card limit and suggestions. Their schedules, banks and drill history are kept unchanged.'
+        : 'Active: cards added from quant drills are reviewed with the rest of your deck.') + '</p></section>'
+
     + '<div class="card" style="margin-bottom:16px;border-left:3px solid ' + am.col + '">'
     + '<div class="rowsb"><div><p class="sh" style="margin-bottom:4px">Active model</p>'
-    + '<p style="font-family:var(--sans);font-weight:600;font-size:15px;color:' + am.col + '">' + esc(am.name) + '</p></div>'
+    + '<p style="font-family:var(--sans);font-weight:600;font-size:15px;color:var(--tx)">' + esc(am.name) + '</p></div>'
     + badge(am.tier, am.col) + '</div>'
     + (isModelDead(am) ? '<p role="status" class="mode-meta">This selected model is unavailable. Choose another model below' + (tog ? ' or allow an available fallback.' : '; automatic fallback is off.') + '</p>' : '')
     + '</div>'
@@ -5568,7 +5634,7 @@ async function runDiagnostics() {
   } catch (e) { add('Storage', 'warn', 'estimate failed'); }
 
   // 5) Your data
-  var due = S.cards.filter(function (c) { return !isCardSuspended(c) && _isReviewDue(c); }).length;
+  var due = S.cards.filter(function (c) { return !isCardSuspended(c) && !_cardPaused(c) && _isReviewDue(c); }).length;
   var bankQs = S.quantBanks.reduce(function (n, b) { return n + b.items.length; }, 0);
   add('Library', 'ok', S.docs.length + ' docs · ' + S.cards.length + ' cards (' + due + ' due) · ' + S.hist.length + ' history');
   add('Quant banks', 'ok', S.quantBanks.length + ' bank' + (S.quantBanks.length === 1 ? '' : 's') + ' · ' + bankQs + ' questions');
@@ -5697,7 +5763,8 @@ function recommendSession() {
     return { id: 'library', reason: 'AI is off for this scope: its course is manual only (or it has no course). Review your own cards, or allow AI for the course in Library › Courses — only if its policy permits it.', cta: 'Open Library' };
   if (_sectionsForScope().length && !hasKey(getActiveModel().prov))
     return { id: 'library', reason: 'Generated practice from these notes needs an AI provider key (Settings), and only where your course permits AI. Without one, write your own cards in Library › Flashcards › New card and review them here.', cta: 'Open Library' };
-  return { id: 'library', reason: cards.length ? 'No cards are due in this scope. Add or select notes for another kind of practice, or choose Quant practice below.' : 'Add your notes or self-authored cards to begin. Quant practice also works with a pasted question bank.', cta: 'Open Library' };
+  var quantTail = S.quantPaused ? '' : (cards.length ? ', or choose Quant practice below' : ' Quant practice also works with a pasted question bank.');
+  return { id: 'library', reason: cards.length ? 'No cards are due in this scope. Add or select notes for another kind of practice' + quantTail + '.' : 'Add your notes or self-authored cards to begin.' + quantTail, cta: 'Open Library' };
 }
 
 function renderStudyHome() {
@@ -5707,20 +5774,24 @@ function renderStudyHome() {
   var size = S.studySize || 'standard';
   var sizes = [['quick','Quick · up to 8 cards'],['standard','Standard · up to 16 cards'],['deep','Deep · up to 30 cards']];
   var sizePicker = '<label class="study-label">Review size<select class="inp" onchange="S.studySize=this.value">' + sizes.map(function(x) { return '<option value="' + x[0] + '"' + (size === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>';
-  var modes = defs.map(function(d) {
+  var shown = defs.filter(function(d) { return !(S.quantPaused && d[0] === 'quant'); });
+  var modes = shown.map(function(d) {
     var available = studyModeAvailable(d[0]);
     return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><p class="mode-meta">' + d[3] + '</p><button class="btn bg"' + (available ? ' onclick="' + _intentOnclick(d[0]) + '"' : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : studyModeUnavailableReason(d[0])) + '</button></article>';
   }).join('');
   return '<div class="study-heading"><h1 class="ph">Study</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
-    + '<p class="mode-meta">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>' + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
+    + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
     + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : rec.id === 'reload' ? 'Reload Studium first' : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
     + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + rec.cta + '</button></section>'
-    + '<details class="mode-chooser"><summary>Choose a different mode · 7 options</summary><div class="mode-grid">' + modes + '</div></details>';
+    + '<details class="mode-chooser"><summary>Choose a different mode · ' + shown.length + ' options</summary><div class="mode-grid">' + modes + '</div></details>'
+    + (S.quantPaused ? '<div class="paused-line"><p>Quant is paused · its cards are out of review.</p><button class="btn bg btn-sm" onclick="goStudyIntent(\'quant\')">Open Quant practice</button><button class="btn bg btn-sm" onclick="setQuantPaused(false)">Resume</button></div>' : '')
+    + '<p class="mode-meta" style="margin-top:18px">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>';
 }
 
 function _miniStat(val, lbl, col) {
-  return '<div style="background:var(--card);border:1px solid var(--brd);border-radius:var(--radius);padding:10px 16px;text-align:center;min-width:70px">'
-    + '<p style="font-family:var(--sans);font-size:20px;font-weight:700;color:' + col + ';line-height:1">' + esc(val) + '</p>'
+  var textual = !/\d/.test(String(val)) && String(val).length > 3;
+  return '<div style="background:var(--card);border:1px solid var(--brd);border-radius:var(--radius);padding:10px 16px;text-align:center;min-width:70px;display:flex;flex-direction:column;justify-content:center">'
+    + '<p style="font-family:var(--sans);font-size:' + (textual ? '14px' : '20px') + ';font-weight:700;color:' + (textual ? 'var(--mut)' : col) + ';line-height:' + (textual ? '20px' : '1') + '">' + esc(val) + '</p>'
     + '<p style="font-family:var(--sans);font-size:10px;color:var(--mut);margin-top:4px;text-transform:uppercase;letter-spacing:.06em;font-weight:700">' + esc(lbl) + '</p>'
     + '</div>';
 }
@@ -6882,7 +6953,7 @@ function renderPrepToday() {
       + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:12px">'
       + '<button class="btn bg btn-sm" style="padding:4px 11px" onclick="logSpeedScore(document.getElementById(\'speed-kind\').value, document.getElementById(\'speed-val\').value)">Log</button>'
       + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Open weekly metrics ↗</button>'
-      + '<button class="btn bg btn-sm" style="padding:4px 9px;font-size:10.5px" onclick="openHistoricalTracker()" title="Frozen Weeks 1–5 workbook">Historical xlsx</button>'
+      + '<button class="btn bg btn-sm" onclick="openHistoricalTracker()" title="Frozen Weeks 1–5 workbook">Historical xlsx</button>'
       + '</div></div>';
   };
   var checkpointPanel = function () {
@@ -7208,11 +7279,12 @@ function exitQuant() {
 
 function quantAddMissedToReview() {
   var sess = S.quant; if (!sess) return;
+  if (S.quantPaused) { toast('Quant is paused; resume it in Settings to add review cards.'); return; }
   var keys = Object.keys(sess.missed || {});
   if (!keys.length) { toast('No missed items to add.'); return; }
   keys.forEach(function(k) {
     var it = sess.missed[k];
-    _upsertReviewCard({ front: it.q, back: it.a, note: 'From quant drill: ' + (sess.bankName || '') + (it.id ? ' [' + it.id + ']' : ''), topic: it.topic || sess.bankName || 'Quant', sourceSection: '' });
+    _upsertReviewCard({ origin: 'quant', front: it.q, back: it.a, note: 'From quant drill: ' + (sess.bankName || '') + (it.id ? ' [' + it.id + ']' : ''), topic: it.topic || sess.bankName || 'Quant', sourceSection: '' });
   });
   toast('Added ' + keys.length + ' card' + (keys.length === 1 ? '' : 's') + ' to your review deck.');
   sess.missed = {};
@@ -7393,7 +7465,8 @@ function _quantBack() {
 function renderQuant() {
   var sess = S.quant;
   if (sess && (sess.active || sess.finished)) return _quantBack() + (sess.finished ? renderQuantSummary() : renderQuantActive());
-  return _quantBack() + renderQuantHome();
+  var pausedNote = S.quantPaused ? '<div class="paused-line" style="margin-bottom:16px"><p>Quant is paused · practice here is fine, but missed items will not enter review.</p><button class="btn bg btn-sm" onclick="setQuantPaused(false)">Resume Quant</button></div>' : '';
+  return _quantBack() + pausedNote + renderQuantHome();
 }
 
 function renderQuantDashboard() {
@@ -7560,7 +7633,7 @@ function renderQuantHome() {
   // Section jump-nav — the home stacks six cards; this keeps them one click away
   // instead of a scroll hunt. Pure anchors (no state, no handlers).
   var navLink = function (id, lbl) {
-    return '<a href="#' + id + '" style="font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--mut);background:var(--card2);border:1px solid var(--brd);border-radius:10px;padding:3px 10px;text-decoration:none">' + lbl + '</a>';
+    return '<a class="seg-link" href="#' + id + '">' + lbl + '</a>';
   };
   var nav = '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:14px">'
     + navLink('qp-today', 'Today') + navLink('qp-dash', 'Dashboard') + navLink('qp-history', 'History')
@@ -7798,7 +7871,9 @@ function renderQuantSummary() {
     }).join('');
     missed = '<div class="card" style="margin-bottom:14px">'
       + '<div class="rowsb" style="margin-bottom:8px"><p class="sh" style="margin:0">Missed (' + missedKeys.length + ')</p>'
-      + '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="quantAddMissedToReview()" title="Create spaced-review flashcards from these">+ Add to review deck</button></div>'
+      + (S.quantPaused
+        ? '<button class="btn bg btn-sm" disabled title="Quant is paused, so its cards are kept out of review. Resume Quant in Settings to add these.">+ Add to review deck · paused</button></div>'
+        : '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="quantAddMissedToReview()" title="Create spaced-review flashcards from these">+ Add to review deck</button></div>')
       + rows + '</div>';
   } else if (sess.answered) {
     missed = '<div class="card" style="margin-bottom:14px"><p style="font-family:var(--sans);font-size:13px;color:var(--good)">Clean sweep — no misses.</p></div>';
@@ -7820,9 +7895,9 @@ function renderLibrary() {
     var act = S.librarySection === id;
     return '<button class="btn ' + (act ? 'bp' : 'bg') + ' btn-sm" onclick="setLibrarySection(\'' + id + '\')">' + label + '</button>';
   }
-  var tabs = '<div class="row" style="gap:8px;margin-bottom:22px;flex-wrap:wrap">'
+  var tabs = '<div class="row seg-tabs" style="gap:8px;margin-bottom:22px;flex-wrap:wrap">'
     + sectionTab('docs', 'Documents')
-    + sectionTab('cards', 'Flashcards' + (S.cards.length ? ' ' + S.cards.length : ''))
+    + sectionTab('cards', 'Flashcards' + (function(n) { return n ? ' ' + n : ''; })(S.cards.filter(function(c) { return !_cardPaused(c); }).length))
     + sectionTab('map', 'Concept Map')
     + '</div>';
 
@@ -8000,7 +8075,7 @@ function renderProgress() {
   var body = '';
   if (view === 'overview') {
     var pct = a.checked ? Math.round(100 * a.correct / a.checked) + '%' : 'Not measured';
-    body = '<div class="progress-tiles">' + _miniStat(Math.round(a.activeMs / 60000) + ' min','Active app time','var(--acc)') + _miniStat(String(a.sessions),'Recorded sessions','var(--tx)') + _miniStat(String(a.attempts),'Recorded attempts','var(--tx)') + _miniStat(pct,'Checked · n=' + a.checked,'var(--tx)') + '</div><p class="mode-meta">Active app time excludes idle, hidden and AI-waiting time; paper reasoning may be missed. It is never added to Pomodoro or Worklog time. Historical use before logging is unknown.</p>';
+    body = '<div class="progress-tiles">' + _miniStat(Math.round(a.activeMs / 60000) + ' min','Active app time','var(--tx)') + _miniStat(String(a.sessions),'Recorded sessions','var(--tx)') + _miniStat(String(a.attempts),'Recorded attempts','var(--tx)') + _miniStat(pct,'Checked · n=' + a.checked,'var(--tx)') + '</div><p class="mode-meta">Active app time excludes idle, hidden and AI-waiting time; paper reasoning may be missed. It is never added to Pomodoro or Worklog time. Historical use before logging is unknown.</p>';
     if (!a.sessions) body += '<p class="card">No usage recorded for this period and scope. Complete a study action to start gathering evidence.</p>';
     var rec = recommendSession();
     body += '<section class="card next-action"><p class="eyebrow">One next action</p><h2>' + esc(rec.cta) + '</h2><p>' + esc(rec.reason) + '</p><div class="study-controls"><button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + esc(rec.cta) + '</button><button class="btn bg" onclick="setTab(\'study\')">All study modes</button></div></section>';
@@ -8667,9 +8742,10 @@ function _attentionItems(nowMs) {
   nowMs = nowMs || Date.now();
   var items = [];
   try { // due flashcards (FSRS)
-    var due = (S.cards || []).filter(function (c) { return !isCardSuspended(c) && _isReviewDue(c); }).length;
+    var due = (S.cards || []).filter(function (c) { return !isCardSuspended(c) && !_cardPaused(c) && _isReviewDue(c); }).length;
     if (due > 0) items.push({ key: 'cards', label: due + ' card' + (due === 1 ? '' : 's') + ' due for review', short: due + ' due', urgency: due >= 5 ? 'now' : 'soon', tab: 'study' });
   } catch (e) {}
+  if (S.quantPaused) return items; // C16: interview countdown, drill momentum and speed gates are all Quant prep
   try { // scheduled assessment countdown
     var cd = S.nextInterview ? _prepCountdown(S.nextInterview, nowMs) : null;
     if (cd && !cd.far) {
@@ -9296,11 +9372,9 @@ function rebuildTopbar() {
   }
   renderPomo();
   document.getElementById('topbar-model').innerHTML =
-    '<div onclick="setTab(\'settings\')" style="display:flex;align-items:center;gap:6px;padding:4px 10px;'
-    + 'background:' + _tint(am.col, 8) + ';border:1px solid ' + _tint(am.col, 16) + ';border-radius:20px;cursor:pointer">'
-    + '<div style="width:6px;height:6px;border-radius:50%;background:' + am.col + ';box-shadow:0 0 6px ' + am.col + '"></div>'
-    + '<span style="font-family:var(--sans);font-size:12px;color:' + am.col + ';font-weight:500">' + esc(am.short) + '</span>'
-    + '</div>';
+    '<button type="button" class="tb-model" title="Active model · open Settings" onclick="setTab(\'settings\')">'
+    + '<span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:' + am.col + '"></span>'
+    + esc(am.short) + '</button>';
 }
 
 function render() {
@@ -10097,7 +10171,7 @@ async function rateLibraryCard(ratingNum) {
   if ([1, 2, 3, 4].indexOf(ratingNum) < 0) return false;
   var filtered = _filteredCards(S.fcFilt);
   var fc = filtered[S.fcIdx];
-  if (!fc || isCardSuspended(fc)) return false;
+  if (!fc || isCardSuspended(fc) || _cardPaused(fc)) return false;
   var saved = await rateCard(fc.id, ratingNum);
   if (!saved) return false;
   var remaining = _filteredCards(S.fcFilt);
@@ -10564,7 +10638,7 @@ function saveCardEdit(id) {
   var note  = (document.getElementById('edit-note')  || {}).value || '';
   if (!front.trim() || !back.trim()) { toast('Front and back are required.'); return; }
   S.cards = S.cards.map(function(c) {
-    return c.id === id ? Object.assign({}, c, { front: front.trim(), back: back.trim(), note: note.trim() }) : c;
+    return c.id === id ? Object.assign({}, c, { front: front.trim(), back: back.trim(), note: note.trim() }, _isQuantCard(c) ? { origin: 'quant' } : {}) : c;
   });
   S.editingCardId = null;
   saveCards(); render();
@@ -10683,7 +10757,9 @@ function _upsertReviewCard(data) {
   var lib = fsrsLib();
   var norm = _normalizeFront(data.front);
   var existing = S.cards.find(function(c) { return _normalizeFront(c.front) === norm; });
-  if (existing) {
+  if (existing && _cardPaused(existing)) {
+    toast('This card is a paused quant card; it stays paused and unscheduled until you resume Quant.');
+  } else if (existing) {
     // Card already exists — bump it to due now so it resurfaces
     S.cards = S.cards.map(function(c) {
       if (c.id !== existing.id) return c;

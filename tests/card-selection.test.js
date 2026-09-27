@@ -13,7 +13,7 @@ const ctx={S, _cardInScope:c=>!c.outside, isCardSuspended:c=>!!c.suspended,
  _scopeInfo:()=>({label:'All material'}), masteryRuleText:()=>'', esc:String,
  empty:(icon,title,detail)=>title+detail, SVG_ICONS:{cards:''}, badge:()=>'', _mathNormalize:String};
 vm.createContext(ctx);
-['_filteredCards','rateLibraryCard','flipCard','renderCards'].forEach(n=>vm.runInContext(grab(n),ctx));
+['_isQuantCard','_cardPaused','_filteredCards','rateLibraryCard','flipCard','renderCards'].forEach(n=>vm.runInContext(grab(n),ctx));
 (async()=>{
  assert(ctx.renderCards().includes('New card'), 'authoring available without documents');
  S.cards=[{id:1,front:'First',back:'Answer'}, {id:2,front:'Second',back:'Answer'},

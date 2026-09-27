@@ -61,6 +61,8 @@ node tests/honest-surfaces.test.js # protected stores refuse up front; Worklog b
 node tests/themes.test.js        # light/dark theme boot script (saved, system, storage blocked) — 14
 node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 119
 node tests/presentation.test.js  # new≠due + daily cap, routing ceiling, $ pairing, light Markdown, Focus notices — 71
+node tests/quant-pause.test.js   # Quant pause: paused quant cards leave every review path; FSRS untouched — 18
+node tests/ui-alignment.test.js  # control heights, lock badge, flashcard controls, mobile strips — 12
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
