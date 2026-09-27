@@ -17,12 +17,12 @@ const ctx = {
   S: { cfg: { activeModel: 'a', autoFallback: true, usage: {} } },
   MODELS: [{ id: 'a', prov: 'anthropic', name: 'A' }, { id: 'o', prov: 'openai', name: 'O' }, { id: 'g', prov: 'google', name: 'G' }],
   hasKey: () => true, saveCfg: () => {}, toast: () => {}, console: { warn: () => {} },
-  getModelTryList: () => ['a', 'o', 'g'], setTimeout: (f) => f(),
+  getModelTryList: () => ['a', 'o', 'g'], getModel: id => ctx.MODELS.find(m => m.id === id), isModelDead: () => false, setTimeout: (f) => f(),
 };
 const call = prov => async () => { calls.push(prov); const r = behaviour(prov); if (r instanceof Error) throw r; return r; };
 Object.assign(ctx, { apiAnthropic: call('anthropic'), apiOpenAI: call('openai'), apiGoogle: call('google'), apiOpenAICompatible: call('compat'), streamGenerate: async () => { calls.push('stream'); return 'x'; } });
 vm.createContext(ctx);
-['isFatal', 'shouldFallback', 'isRetryable', 'withRetry', 'callAI', 'genStructured'].forEach(n => vm.runInContext(grab(n), ctx));
+['isFatal', 'shouldFallback', 'isRetryable', 'withRetry', 'callAI', 'genStructured', '_routeNote'].forEach(n => vm.runInContext(grab(n), ctx));
 
 (async () => {
   behaviour = () => new Error("Unexpected token '#', \"## Guide\" is not valid JSON");

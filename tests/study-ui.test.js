@@ -21,7 +21,7 @@ const ctx = {
  fsrsAvgRetention:()=>null, renderWorklogAnalytics:()=>'<p>worklog</p>',renderWorklogOps:()=>'',
 };
 vm.createContext(ctx);
-['studyModeDefinitions','studyModeAvailable','recommendSession','_intentOnclick','renderStudyHome','renderProgress','setProgressView','setProgressPeriod','confirmStudyNavigation','setTab'].forEach(n=>vm.runInContext(grab(n),ctx));
+['_isNewCard','_isReviewDue','_newCardsIntroducedToday','_newCapRemaining','studyModeDefinitions','studyModeAvailable','recommendSession','_intentOnclick','renderStudyHome','renderProgress','setProgressView','setProgressPeriod','confirmStudyNavigation','setTab'].forEach(n=>vm.runInContext(grab(n),ctx));
 assert.equal(ctx.recommendSession().id,'library','cold start points to reachable Library');
 cards=[{fsrs:{reps:1,due:true}}];
 assert.equal(ctx.recommendSession().id,'review','card-only due review needs no documents or key');

@@ -140,6 +140,7 @@ function ok(name, condition, detail) {
   });
   context.fsrsLapses = () => 0;
   context._leechLapses = () => 0;
+  context._isNewCard = (c) => !c.fsrs || !c.fsrs.reps;
   context._dbAddReview = async () => { throw new Error('review store unavailable'); };
   context.saveCards = async () => { cardSaved = true; return { ok: true }; };
   context.recordStreak = () => {};

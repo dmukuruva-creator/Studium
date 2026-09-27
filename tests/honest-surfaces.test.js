@@ -33,7 +33,7 @@ function studyCtx(unavailable) {
     studyModeAvailable: () => false, _sectionsForScope: () => [], hasKey: () => false, getActiveModel: () => ({ prov: 'x' }),
     _aiAllowedForScope: () => false, S: { cards: [], newCardOpen: false }, document: { getElementById: () => null },
   });
-  load(c, ['recommendSession', 'openNewCard', 'saveNewCard', '_protectedStoreNames', '_cardsProtectedToast']);
+  load(c, ['_isNewCard', '_isReviewDue', '_newCardsIntroducedToday', '_newCapRemaining', 'recommendSession', 'openNewCard', 'saveNewCard', '_protectedStoreNames', '_cardsProtectedToast']);
   return c;
 }
 t('cards unreadable → the suggestion is to reload, not to add material', () => {

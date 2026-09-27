@@ -24,6 +24,7 @@ function grab(name) {
 }
 
 eval(grab('esc'));
+eval(grab('_mdLite'));
 eval(grab('_mathNormalize'));
 
 let pass = 0, fail = 0;
@@ -87,7 +88,9 @@ t('escaped currency inside math stays TeX', _mathNormalize(String.raw`$\text{cos
 t('inline code remains literal', _mathNormalize('`$x$ <b>`') === '<code>$x$ &lt;b&gt;</code>');
 t('fenced code remains literal', _mathNormalize('```tex\n$y$\n```') === '<code class="math-code-block">$y$\n</code>');
 t('displaymath becomes display delimiter', _mathNormalize(String.raw`\begin{displaymath}x^2\end{displaymath}`) === String.raw`\[x^2\]`);
-t('unmatched delimiter stays visible', _mathNormalize('unclosed $x') === 'unclosed $x');
+// C12-T3: an unpaired $ is emitted as a literal span (still visible) so KaTeX cannot pair it
+// with a later $; before cycle 12 it was left bare.
+t('unmatched delimiter stays visible', _mathNormalize('unclosed $x') === 'unclosed <span class="tex-literal">$</span>x');
 t('sentinel input cannot forge protected HTML', _mathNormalize('\x010\x01<script>') === '0&lt;script&gt;');
 
 t('nested bare fraction stays intact', _mathNormalize(String.raw`\frac{\sqrt{1+x}}{1+\frac{a}{b}}`) === String.raw`\(\frac{\sqrt{1+x}}{1+\frac{a}{b}}\)`);

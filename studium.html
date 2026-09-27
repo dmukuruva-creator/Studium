@@ -260,6 +260,8 @@ input.inp{height:42px}
 .math-rich .katex-error{color:var(--warn)!important;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--sans);font-size:.9em}
 .math-rich .math-code-block{display:block;max-width:100%;overflow-x:auto;white-space:pre;padding:12px;background:var(--bg);border:1px solid var(--brd);border-radius:8px}
 .math-rich code{font-size:.9em;white-space:pre-wrap}
+.math-rich .md-li{display:block;margin:.2em 0}
+.math-rich .md-mk{color:var(--acc);font-weight:700;margin-right:.45em}
 .math-rich .math-code-block{white-space:pre}
 .math-rich [tabindex="0"]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #main,#view,.fc-front,.fc-back{min-width:0}
@@ -535,7 +537,7 @@ const S = {
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
-  todayAns: '', todayResult: null, todayGrading: null, todayBuilding: false,
+  todayAns: '', todayResult: null, todayGrading: null, todayBuilding: false, todayNotice: '',
   todayStats: null,
   missedQOffer: null,
   profile: { level: '', goal: '' },
@@ -2524,18 +2526,50 @@ function getModelPriority(model, task) {
   return score;
 }
 
+// Fallback cost ceiling (C12-T2): a fallback is never a dearer tier than the model the user
+// chose, and never Powerful or opt-in. Local ('Free') models rank lowest.
+function _tierRank(m) { var r = { Free: 0, Fast: 1, Balanced: 2, Powerful: 3 }[m && m.tier]; return r == null ? 3 : r; }
+
+// The chosen model is always tried first; routing mode only orders the fallbacks, which run
+// only after it fails (Gate 1 ruling 1a). A local chosen model falls back only to local ones,
+// so notes never leave the machine unless the user picks a cloud model (ruling 2).
+// Models allowed to stand in for `active`, in catalogue order. Also used by the dead-model
+// auto-switch, so no path can move the user to a dearer or cloud model on its own.
+function _fallbackCandidates(active) {
+  var localOnly = modelRole(active) === 'local';
+  var ceiling = _tierRank(active);
+  return MODELS.filter(function(m) {
+    return m.id !== active.id && hasKey(m.prov) && !m.optIn && m.tier !== 'Powerful'
+      && _tierRank(m) <= ceiling && (!localOnly || modelRole(m) === 'local');
+  });
+}
 function getModelTryList(task) {
-  if (!S.cfg.autoFallback) return [S.cfg.activeModel];
-  return MODELS.slice().filter(function(m) { return m.id === S.cfg.activeModel || (hasKey(m.prov) && !m.optIn); }).sort(function(a, b) {
-    var pa = getModelPriority(a, task);
-    var pb = getModelPriority(b, task);
+  var active = getActiveModel();
+  if (!S.cfg.autoFallback) return [active.id];
+  var fallbacks = _fallbackCandidates(active);
+  return [active.id].concat(fallbacks.map(function(m, i) { return { m: m, i: i }; }).sort(function(a, b) {
+    var pa = getModelPriority(a.m, task), pb = getModelPriority(b.m, task);
     if (pa !== pb) return pa - pb;
-    if (a.id === S.cfg.activeModel) return -1;
-    if (b.id === S.cfg.activeModel) return 1;
-    return 0;
-  }).map(function(m) { return m.id; });
+    var sa = a.m.prov === active.prov ? 0 : 1, sb = b.m.prov === active.prov ? 0 : 1;
+    if (sa !== sb) return sa - sb;
+    if (_tierRank(a.m) !== _tierRank(b.m)) return _tierRank(b.m) - _tierRank(a.m);
+    return a.i - b.i;
+  }).map(function(x) { return x.m.id; }));
 }
 
+// Why a model other than the chosen one is used (C12-T2 audit): never blame a model that was
+// not called, never substitute silently, never claim an answer before it arrives.
+function _announceRoute(task, model) {
+  var chosen = getActiveModel();
+  if (S.cfg.autoFallback && model && model.id !== chosen.id) toast(_routeNote(chosen, model, null));
+}
+function _routeNote(chosen, used, chosenErr) {
+  var name = chosen ? chosen.name : 'Chosen model';
+  var why = chosen && !hasKey(chosen.prov) ? ' has no API key'
+    : chosenErr ? ' failed (' + String(chosenErr.message || chosenErr).slice(0, 80) + ')'
+    : ' is not available';
+  return name + why + ' \u2014 using ' + used.name;
+}
 function getPreferredModel(task) {
   var tryList = getModelTryList(task);
   for (var i = 0; i < tryList.length; i++) {
@@ -2549,10 +2583,10 @@ async function callAI(sys, user, max, temperature, schema, task) {
   max = max || 900;
   const tryList = getModelTryList(task);
 
-  let lastErr;
+  let lastErr, chosenErr = null;
   for (const mid of tryList) {
     const model = MODELS.find(function(m) { return m.id === mid; });
-    if (!model || !hasKey(model.prov)) continue;
+    if (!model || !hasKey(model.prov) || isModelDead(model)) continue;
     try {
       const res = await withRetry(function() {
         if (model.prov === 'anthropic') return apiAnthropic(mid, sys, user, max, temperature, schema);
@@ -2561,13 +2595,11 @@ async function callAI(sys, user, max, temperature, schema, task) {
         return apiOpenAICompatible(model.apiModel || mid, sys, user, max, temperature, schema);
       }, 3);
       if (res.tok) { S.cfg.usage[mid] = (S.cfg.usage[mid] || 0) + res.tok; saveCfg(); }
-      if (mid !== S.cfg.activeModel) {
-        const orig = MODELS.find(function(m) { return m.id === S.cfg.activeModel; });
-        toast((orig ? orig.name : 'Active model') + ' unavailable \u2014 fell back to ' + model.name);
-      }
+      if (mid !== tryList[0]) toast(_routeNote(getModel(tryList[0]), model, chosenErr));
       return res.text;
     } catch(e) {
       lastErr = e;
+      if (mid === tryList[0]) chosenErr = e;
       if (e.name === 'AbortError') throw e;
       if (isFatal(e.message)) { throw new Error(model.name + ': ' + e.message); }
       if (!S.cfg.autoFallback || !shouldFallback(e.message)) throw e;
@@ -2714,6 +2746,7 @@ async function streamGrade(q, answer, onChunk) {
     if (onChunk) onChunk(raw);
     return raw;
   }
+  _announceRoute('grading', model);
 
   async function fallbackToCallAI(originalError) {
     if (originalError.name === 'AbortError') throw originalError;
@@ -2767,6 +2800,7 @@ async function streamGenerate(sys, user, max, onChunk, schema) {
   const model = getPreferredModel('generation');
   if (!hasKey(model.prov)) throw new Error('No API key configured. Add one in Settings.');
   if (model.prov === 'google') return callAI(sys, user, max, 0.7, undefined, 'generation');
+  _announceRoute('generation', model);
 
   try {
     let r;
@@ -2972,13 +3006,17 @@ async function validateModels() {
     if (live && !live.has(m.id) && !(m.availabilityIds || []).some(function(id) { return live.has(id); })) _deadModels.add(m.id);
   });
   // Auto-switch away from a dead active model
+  // Same cost ceiling as fallbacks (C12 audit): same provider first, then the closest tier;
+  // never a dearer, Powerful, opt-in or (from a local model) cloud model.
   if (_deadModels.has(S.cfg.activeModel)) {
-    var fallback = MODELS.find(function(m) { return hasKey(m.prov) && !m.optIn && !_deadModels.has(m.id); });
+    var deadActive = getActiveModel();
+    var fallback = _fallbackCandidates(deadActive).filter(function(m) { return !_deadModels.has(m.id); })
+      .sort(function(a, b) { return ((a.prov === deadActive.prov ? 0 : 1) - (b.prov === deadActive.prov ? 0 : 1)) || (_tierRank(b) - _tierRank(a)); })[0];
     if (fallback) {
       S.cfg.activeModel = fallback.id;
       saveCfg();
       toast('Active model unavailable on provider — switched to ' + fallback.name);
-    }
+    } else toast(deadActive.name + ' is not available on the provider. Choose another model in Settings.');
   }
   if (changed) render();
   return { changed: changed, providers: results };
@@ -2999,6 +3037,19 @@ function fsrsRetentionPct(fsrsCard) {
 
 function fsrsIsDue(fsrsCard) {
   return !!fsrsCard && new Date(fsrsCard.due) <= new Date();
+}
+// A card is new until its first rating. createEmptyCard sets due = now, so fsrsIsDue alone
+// would count every new card as due, serve it twice and bypass the new-card cap (C12-T1).
+function _isNewCard(card) { return !card.fsrs || !card.fsrs.reps; }
+function _isReviewDue(card) { return !!card.fsrs && !_isNewCard(card) && fsrsIsDue(card.fsrs); }
+// The new-card cap is daily: cards first rated today (introducedAt, stamped by rateCard) count.
+function _newCardsIntroducedToday(cards) {
+  var today = new Date().toDateString();
+  return (cards || []).filter(function(c) { return c.introducedAt && new Date(c.introducedAt).toDateString() === today; }).length;
+}
+function _newCapRemaining() {
+  var cap = examSchedulePlan().cap;
+  return Math.max(0, (cap == null ? 10 : cap) - _newCardsIntroducedToday(S.cards));
 }
 
 var MASTERY_RULE = { minReviews: 4, minStabilityDays: 21, maxLapseRatio: 0.25, minRetentionPct: 90 };
@@ -3075,16 +3126,13 @@ function _interleaveByTopic(list, keyFn) {
 function fsrsComputeTodayQueue() {
   var plan = examSchedulePlan();
   var scopedCards = _cardsForScope();
-  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); });
+  var due = scopedCards.filter(_isReviewDue);
   due.sort(function(a, b) { return new Date(a.fsrs.due) - new Date(b.fsrs.due); });
-  // Interleave the due set by topic (research-backed); new/leech tail stays appended.
+  // Interleave the due set by topic (research-backed); capped new cards follow.
   due = _interleaveByTopic(due, function(c) { return (c.topic || '').toLowerCase(); });
-  var neverReviewed = scopedCards.filter(function(c) { return !c.fsrs || !c.fsrs.reps; });
-  // Deprioritize new cards that are flagged as leeches (they should be handled explicitly)
-  var normalNew = neverReviewed.filter(function(c) { return !c.leech; });
-  var leechNew = neverReviewed.filter(function(c) { return !!c.leech; });
-  var cap = plan.cram && due.length ? 0 : plan.cap;
-  return due.concat(normalNew.slice(0, cap)).concat(leechNew).map(function(c) { return c.id; });
+  var newCards = scopedCards.filter(_isNewCard);
+  var cap = plan.cram && due.length ? 0 : Math.max(0, plan.cap - _newCardsIntroducedToday(S.cards));
+  return due.concat(newCards.slice(0, cap)).map(function(c) { return c.id; });
 }
 
 async function rateCard(cardId, ratingNum) {
@@ -3102,7 +3150,7 @@ async function rateCard(cardId, ratingNum) {
     var ratingMap = [null, lib.Rating.Again, lib.Rating.Hard, lib.Rating.Good, lib.Rating.Easy];
     var out = f.next(fsrsCard, new Date(), ratingMap[ratingNum]);
     S.cards = S.cards.map(function(c) {
-      var updated = c.id === cardId ? Object.assign({}, c, { fsrs: out.card }) : c;
+      var updated = c.id === cardId ? Object.assign({}, c, { fsrs: out.card }, _isNewCard(c) ? { introducedAt: new Date().toISOString() } : {}) : c;
       if (updated.id === cardId && _leechLapses(updated) >= 4) updated.leech = true;
       return updated;
     });
@@ -3244,7 +3292,7 @@ async function startTodaySession(size) {
   size = FOCUS_SIZES[size] ? size : 'standard';
   var cap = FOCUS_SIZES[size];
   S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false; S.todayActive = false;
-  S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayBuilding = true;
+  S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayBuilding = true; S.todayNotice = '';
   render();
 
   // Reserve ~1/3 of the budget for active-recall questions, the rest for spaced review.
@@ -3252,9 +3300,16 @@ async function startTodaySession(size) {
   var cardItems = fsrsComputeTodayQueue().slice(0, cap).map(function(id) { return { type: 'card', id: id }; });
   var quizItems = [];
   var insights = getScopedAnalyticsInsights();
-  if (S.docs.length && hasKey(getActiveModel().prov)) {
-    var N = insights.weakTopics.length ? Math.min(qBudget, insights.weakTopics.length) : 0;
-    if (N) { try { quizItems = await _generateWeakTopicQs(N); } catch(e) {} }
+  var N = insights.weakTopics.length ? Math.min(qBudget, insights.weakTopics.length) : 0;
+  // C12-T5: check the course's AI permission at the entry point, and say what was dropped.
+  if (N && _sectionsForScope().length && !hasKey(getActiveModel().prov))
+    S.todayNotice = 'Your chosen model has no API key, so this session reviews cards only. Add one in Settings.';
+  else if (N && _sectionsForScope().length) {
+    if (!_aiAllowedForScope()) S.todayNotice = 'AI is off for this scope (its course is manual only), so this session reviews cards only.';
+    else {
+      try { quizItems = await _generateWeakTopicQs(N); }
+      catch (e) { S.todayNotice = 'Practice questions were not generated (' + String(e && e.message || e).slice(0, 80) + ') \u2014 reviewing cards only.'; }
+    }
   }
   // Keep the whole session within the chosen size.
   var room = Math.max(0, cap - quizItems.length);
@@ -3276,7 +3331,7 @@ function endTodaySession() {
   if (pending && pending.value.trim() && !S.todayResult && !confirm('End this session with an unsubmitted answer?')) return;
   if (typeof activityEnd === 'function') activityEnd(S.todayIdx >= S.todayQ.length ? 'completed' : 'interrupted');
   S.todayActive = false; S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false;
-  S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayStats = null;
+  S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayStats = null; S.todayNotice = '';
   render();
 }
 
@@ -3664,7 +3719,7 @@ function empty(icon, title, sub) {
 }
 
 function noKeyWarn() {
-  return '<div class="nokey">No API key configured \u2014 open <strong>Settings</strong> to add your Anthropic or OpenAI key.</div>';
+  return '<div class="nokey">No AI provider configured \u2014 open <strong>Settings</strong> to add an Anthropic, OpenAI or Google key, or a local OpenAI-compatible endpoint.</div>';
 }
 
 function showSpin(m) {
@@ -3721,6 +3776,25 @@ var _katexOpts = {
 // backslash text. Run this on any untrusted/exported text before it goes into a
 // .math-rich node — it returns HTML-safe markup. Shared by the Quant Drill and
 // any other .math-rich consumer that may receive full LaTeX.
+// Light Markdown for study surfaces (C12-T4): **bold**, *italic*, and bullet / numbered
+// lines. Input is already HTML-escaped with math and code replaced by sentinels, so nothing
+// here can reach inside $…$ or `…`. Italic needs a space or bracket before the opening *,
+// so arithmetic like 2*3*4 stays as typed; ** touching a letter or digit (x**2) is not bold. List rows are block spans that absorb their
+// newlines, so pre-wrap containers do not gain blank lines.
+function _mdLite(h) {
+  h = h.replace(/(^|[^\w*])\*\*(?=\S)([^*\n]*?\S)\*\*(?![\w*])/g, '$1<strong>$2</strong>');
+  h = h.replace(/(^|[\s(])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?=$|[\s.,;:!?)])/gm, '$1<em>$2</em>');
+  var lines = h.split('\n'), out = '', prevList = false;
+  lines.forEach(function(line, i) {
+    var m = line.match(/^(\s*)([-*\u2022]|\d{1,2}[.)])\s+(.*)$/);
+    if (m) {
+      var marker = /^\d/.test(m[2]) ? m[2].replace(/\)$/, '.') : '\u2022';
+      out += '<span class="md-li"' + (m[1].length ? ' style="margin-left:' + Math.min(4, m[1].length) * 0.6 + 'em"' : '') + '><span class="md-mk">' + marker + '</span>' + m[3] + '</span>';
+    } else out += (i && !prevList ? '\n' : '') + line;
+    prevList = !!m;
+  });
+  return out;
+}
 function _mathNormalize(raw) {
   if (raw == null) return '';
   var s = String(raw).replace(/[\x01\x02\x03]/g, '');
@@ -3735,13 +3809,18 @@ function _mathNormalize(raw) {
   });
   // Protect complete math first: escaped dollars inside \text must remain TeX.
   var math = [];
-  s = s.replace(/(?<!\\)\$\$[\s\S]*?(?<!\\)\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$(?:\\.|[^$\n\\])+?(?<!\\)\$|\\begin\{(equation\*?|align\*?|alignat\*?|gather\*?|multline\*?|displaymath)\}[\s\S]*?\\end\{\1\}/g, function(m) {
+  s = s.replace(/(?<!\\)\$\$[\s\S]*?(?<!\\)\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$(?:(?=\d)(?:\\.|[^$\n\\])+?(?<![\s\\])\$(?!\d)|(?![\d$])(?:\\.|[^$\\\n]|\n(?![ \t]*\n))+?(?<!\\)\$)|\\begin\{(equation\*?|align\*?|alignat\*?|gather\*?|multline\*?|displaymath)\}[\s\S]*?\\end\{\1\}/g, function(m) {
     // Normalize displaymath, which KaTeX's auto-render does not recognize itself.
     if (m.indexOf('\\begin{displaymath}') === 0) m = '\\[' + m.slice(19, -17) + '\\]';
     else if (m.indexOf('\\begin{') === 0) m = '\\[' + m + '\\]';
     return MO + (math.push(m) - 1) + MO;
   });
   s = s.replace(/\\\$/g, DOL);
+  // Single $ (C12-T3, narrowed after audit): a span that starts with a digit is a price unless
+  // it closes Pandoc-style (no space before the closer, no digit after it); any other span
+  // pairs as before and may wrap one line break. Every $ that did not pair is a literal, so
+  // KaTeX cannot pair "$5 … $10" into one italic span, while $\sim$3M and $ 2$ still render.
+  s = s.replace(/\$/g, DOL);
 
   // 3) Escape HTML in the remaining (non-math) text.
   s = esc(s);
@@ -3751,8 +3830,9 @@ function _mathNormalize(raw) {
        .replace(/\\(?:textit|emph)\{([^{}]*)\}/g, '<em>$1</em>')
        .replace(/\\url[\{(]([^){}]+)[)\}]/g, function(_, u) {
          var safe = u.trim();
+         // Links are set aside like code so the Markdown pass cannot rewrite a URL.
          return /^https?:\/\//i.test(safe)                       // scheme guard - no javascript:
-           ? '<a href="' + safe + '" target="_blank" rel="noopener" style="color:var(--acc)">' + safe + '</a>'
+           ? String.fromCharCode(3) + (code.push('<a href="' + safe + '" target="_blank" rel="noopener" style="color:var(--acc)">' + safe + '</a>') - 1) + String.fromCharCode(3)
            : safe;
        })
        .replace(/\\(?:small|large|normalsize|footnotesize|textnormal|textrm)\b/g, '')
@@ -3761,6 +3841,7 @@ function _mathNormalize(raw) {
        .replace(/\\%/g, '%')
        .replace(/\\&amp;/g, '&amp;')          // \& (esc already turned & into &amp;)
        .replace(/~/g, ' ');                   // LaTeX hard space
+  s = _mdLite(s);                             // C12-T4: light Markdown, math and code already set aside
 
   // 5) Wrap bare math (outside delimiters) so KaTeX picks it up. Negative
   //    lookahead (not \b) so a digit right after the macro still counts
@@ -4699,9 +4780,9 @@ function lmOnTouchEnd(){ lmOnUp(); }
 function renderToday() {
   var plan = examSchedulePlan();
   var scopedCards = _cardsForScope();
-  var due = scopedCards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); });
-  var neverReviewed = scopedCards.filter(function(c) { return !c.fsrs || !c.fsrs.reps; });
-  var cap = plan.cram && due.length ? 0 : plan.cap;
+  var due = scopedCards.filter(_isReviewDue);
+  var neverReviewed = scopedCards.filter(_isNewCard);
+  var cap = plan.cram && due.length ? 0 : Math.max(0, plan.cap - _newCardsIntroducedToday(S.cards));
   var dueCount = due.length;
   var newCount = Math.min(neverReviewed.length, cap);
   var total = dueCount + newCount;
@@ -4826,7 +4907,8 @@ function renderToday() {
     + '<div class="row" style="margin-bottom:16px;gap:8px">'
     + '<div class="prog" style="flex:1"><div class="pf" style="width:' + progress + '%;background:' + phaseCol + '"></div></div>'
     + '<span style="font-family:var(--sans);font-size:12px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
-    + '</div>';
+    + '</div>'
+    + (S.todayNotice ? '<p role="status" style="font-family:var(--sans);font-size:12px;color:var(--mut);margin:-8px 0 14px">' + esc(S.todayNotice) + '</p>' : '');
 
   // ── Quiz item ────────────────────────────────────────────────────────────
   if (todayItem.type === 'quiz') {
@@ -5249,7 +5331,8 @@ function renderSettings() {
   }
 
   var tog = S.cfg.autoFallback;
-  var fbOrder = MODELS.filter(function(m) { return hasKey(m.prov) && m.id !== S.cfg.activeModel; }).map(function(m) { return m.short; }).join(' \u2192 ');
+  // The order shown is the order callAI uses for generation (C12-T2), not the catalogue.
+  var fbOrder = getModelTryList('generation').slice(1).map(function(id) { var m = getModel(id); return m ? m.short : id; }).join(' \u2192 ');
 
   var usedModels = MODELS.filter(function(m) { return (S.cfg.usage[m.id]||0) > 0; });
   var maxUsage   = usedModels.reduce(function(a,m) { return Math.max(a, S.cfg.usage[m.id]||0); }, 0);
@@ -5285,7 +5368,7 @@ function renderSettings() {
     + '<div class="card" style="margin-bottom:16px">'
     + '<div class="rowsb"><div style="flex:1;padding-right:16px">'
     + '<p style="font-family:var(--sans);font-weight:500;font-size:14px;margin-bottom:4px">Auto-fallback on rate limit</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">Automatically retry with the next available model if rate-limited. When enabled, the app also routes bulk generation toward local/OpenAI-compatible models first and grading/insight tasks toward frontier providers when available.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">If your chosen model fails (rate limit, outage), try the next keyed model at the same or a lower cost tier. A local chosen model falls back only to local models.</p>'
     + '</div>'
     + '<div class="tog" onclick="toggleFallback()" style="background:' + (tog?'var(--gold)':'var(--brd2)') + '">'
     + '<div class="tog-knob" style="left:' + (tog?'22px':'3px') + '"></div></div></div>'
@@ -5294,12 +5377,14 @@ function renderSettings() {
 
     + (function() {
         var modes = [
-          { id:'hybrid',  label:'Best Quality (Hybrid)',   desc:'Local model for bulk generation; frontier for grading and insight. Automatic.' },
-          { id:'quality', label:'Max Quality',             desc:'Everything routed to frontier models. Best feedback, uses API credits.' },
-          { id:'offline', label:'Private / Offline',       desc:'Everything routed to local/Ollama. No network calls. For travel or sensitive notes.' },
+          { id:'hybrid',  label:'Hybrid fallbacks',      desc:'If your chosen model fails: local models first for generation, cloud models first for grading.' },
+          { id:'quality', label:'Cloud-first fallbacks', desc:'If your chosen model fails: cloud models first.' },
+          { id:'offline', label:'Local-first fallbacks', desc:'If your chosen model fails: local models first. To keep notes on this machine, choose a local model as your model: it then falls back only to local models.' },
         ];
         var cur = S.cfg.routingMode || 'hybrid';
         return '<div class="card" style="margin-bottom:16px"><p class="sh">Model routing</p>'
+          + (cur === 'offline' && modelRole(am) !== 'local' ? '<p role="note" style="font-family:var(--sans);font-size:12px;color:var(--warn);margin-bottom:10px">Your chosen model, ' + esc(am.name) + ', is a cloud model, so notes are sent to it. To keep notes on this machine, choose a local model.</p>' : '')
+          + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:12px">Your chosen model always answers first when it has a key. These settings only order the fallbacks, which never cost more than your chosen model\u2019s tier, and Studium tells you whenever another model answered.</p>'
           + modes.map(function(m) {
               var active = cur === m.id;
               return '<label style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;cursor:pointer">'
@@ -5448,7 +5533,7 @@ async function runDiagnostics() {
   } catch (e) { add('Storage', 'warn', 'estimate failed'); }
 
   // 5) Your data
-  var due = S.cards.filter(function (c) { return !isCardSuspended(c) && c.fsrs && fsrsIsDue(c.fsrs); }).length;
+  var due = S.cards.filter(function (c) { return !isCardSuspended(c) && _isReviewDue(c); }).length;
   var bankQs = S.quantBanks.reduce(function (n, b) { return n + b.items.length; }, 0);
   add('Library', 'ok', S.docs.length + ' docs · ' + S.cards.length + ' cards (' + due + ' due) · ' + S.hist.length + ' history');
   add('Quant banks', 'ok', S.quantBanks.length + ' bank' + (S.quantBanks.length === 1 ? '' : 's') + ' · ' + bankQs + ' questions');
@@ -5541,7 +5626,8 @@ function studyModeAvailable(id) {
   var docs = _sectionsForScope().length > 0;
   var keyed = hasKey(getActiveModel().prov);
   if (id === 'library' || id === 'quant') return true;
-  if (id === 'review') return cards.some(function(c) { return !c.fsrs || !c.fsrs.reps || fsrsIsDue(c.fsrs); });
+  // Offer review only when a session would have items: something due, or new cards the daily cap still allows.
+  if (id === 'review') return cards.some(_isReviewDue) || (cards.some(_isNewCard) && _newCapRemaining() > 0);
   var aiOk = keyed && _aiAllowedForScope();
   if (id === 'drill') return docs && aiOk;
   if (id === 'solve') return keyed && (!docs || _aiAllowedForScope());
@@ -5553,15 +5639,16 @@ function recommendSession() {
   var protectedStores = typeof _protectedStoreNames === 'function' ? _protectedStoreNames() : [];
   if (protectedStores.length) return { id: 'reload', reason: 'Your saved ' + protectedStores.join(', ') + ' are not loaded correctly in this session, so new work in them would not be kept. Reload Studium first — see the notice above.', cta: 'Reload Studium' };
   var cards = _cardsForScope();
-  var due = cards.filter(function(c) { return c.fsrs && fsrsIsDue(c.fsrs); }).length;
+  var due = cards.filter(_isReviewDue).length;
   var plan = examSchedulePlan();
   var weak = getScopedAnalyticsInsights().weakTopics || [];
-  if (due) return { id: 'review', reason: due + ' cards in this scope are due for another retrieval attempt.', cta: 'Review due cards' };
+  if (due) return { id: 'review', reason: due + (due === 1 ? ' card in this scope is' : ' cards in this scope are') + ' due for another retrieval attempt.', cta: 'Review due cards' };
   // Exam day itself (0) is excluded: a practice test on the day is not the useful next step.
   if (plan.days !== null && plan.days >= 1 && plan.days <= 7 && studyModeAvailable('exam'))
     return { id: 'exam', reason: 'An exam is scheduled in ' + plan.days + (plan.days === 1 ? ' day' : ' days') + '. A timed sample can help identify gaps; it cannot predict your exam result.', cta: 'Configure timed test' };
   if (weak.length && studyModeAvailable('drill')) return { id: 'drill', reason: 'Recorded attempts suggest revisiting ' + weak.slice(0, 2).map(function(w) { return w.topic; }).join(', ') + '. Use a fresh attempt to check what remains difficult.', cta: 'Practice recall' };
-  if (studyModeAvailable('review')) return { id: 'review', reason: 'These cards have no review recorded here yet. Try a small first session.', cta: 'Review cards' };
+  var fresh = Math.min(cards.filter(_isNewCard).length, _newCapRemaining());
+  if (fresh && studyModeAvailable('review')) return { id: 'review', reason: fresh + (fresh === 1 ? ' card in this scope has' : ' cards in this scope have') + ' not been reviewed yet. Try a small first session.', cta: 'Review cards' };
   if (studyModeAvailable('drill')) return { id: 'drill', reason: 'Try a short retrieval attempt from the selected notes. Missing records do not mean you have never studied this material.', cta: 'Practice recall' };
   if (_sectionsForScope().length && hasKey(getActiveModel().prov) && !_aiAllowedForScope())
     return { id: 'library', reason: 'AI is off for this scope: its course is manual only (or it has no course). Review your own cards, or allow AI for the course in Library › Courses — only if its policy permits it.', cta: 'Open Library' };
@@ -8564,7 +8651,7 @@ function _attentionItems(nowMs) {
   nowMs = nowMs || Date.now();
   var items = [];
   try { // due flashcards (FSRS)
-    var due = (S.cards || []).filter(function (c) { return !isCardSuspended(c) && c.fsrs && fsrsIsDue(c.fsrs); }).length;
+    var due = (S.cards || []).filter(function (c) { return !isCardSuspended(c) && _isReviewDue(c); }).length;
     if (due > 0) items.push({ key: 'cards', label: due + ' card' + (due === 1 ? '' : 's') + ' due for review', short: due + ' due', urgency: due >= 5 ? 'now' : 'soon', tab: 'study' });
   } catch (e) {}
   try { // scheduled assessment countdown

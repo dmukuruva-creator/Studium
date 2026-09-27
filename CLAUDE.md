@@ -33,12 +33,15 @@ python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # 506 (cycle 07: 435 → 439; cycle 08 incl. its audit fixes: sections +8, doc-identity 16,
 # ai-permission 21, self-cards 11, retry-policy 11: 439 → 506). cache.test.js and
 # study-ui.test.js are green but report no total; cycle 09 adds numeric-grading 47 and
-# session-integrity 18: 506 → 571; cycle 10 adds data-safety 25: 571 → 596; cycle 11 adds data-safety +10 and honest-surfaces 15: 596 → 621 across 19 counting suites; activity.test.js counts scenarios
+# session-integrity 18: 506 → 571; cycle 10 adds data-safety 25: 571 → 596; cycle 11 adds data-safety +10 and honest-surfaces 15: 596 → 621 across 19 counting suites.
+# RECOUNTED 2026-09-26 at cycle 12: the 621/19 figure matched no measured run. Measured on
+# 1d18eca: 602 across 23 counting suites (math 32, session-integrity 21, themes 14 were
+# undocumented). Cycle 12 adds presentation 71: 602 → 673 across 24. activity.test.js counts scenarios
 # and model-transport.test.js counts request fixtures — different units, not summed.
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
-node tests/math.test.js          # answer normalisation — 23
+node tests/math.test.js          # answer normalisation, $ pairing — 32
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
@@ -59,9 +62,11 @@ node tests/ai-permission.test.js # manual-only courses never reach a provider �
 node tests/self-cards.test.js    # self-authored cards, course scoping — 11
 node tests/retry-policy.test.js  # a bad response costs ≤2 calls; refusals are final — 11
 node tests/numeric-grading.test.js   # whole-literal numeric grading; partial parses defer — 47
-node tests/session-integrity.test.js # exam/batch/draft session accounting, warning lifetimes — 18
+node tests/session-integrity.test.js # exam/batch/draft session accounting, warning lifetimes — 21
 node tests/data-safety.test.js   # a failed read never erases a store; restore marker; prune; cross-tab; reviews — 35
 node tests/honest-surfaces.test.js # protected stores refuse up front; Worklog batch; leech acknowledgement — 15
+node tests/themes.test.js        # light/dark theme boot script (saved, system, storage blocked) — 14
+node tests/presentation.test.js  # new≠due + daily cap, routing ceiling, $ pairing, light Markdown, Focus notices — 71
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
