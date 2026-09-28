@@ -21,7 +21,7 @@ vm.createContext(ctx);
 const registry = source.slice(source.indexOf('const MODELS = ['),source.indexOf('// Sampling parameters'));
 vm.runInContext(registry + '\nthis.registry=MODELS; this.aliases=MODEL_ID_ALIASES;',ctx);
 vm.runInContext(source.slice(source.indexOf('var ROTATE_AT_TOKENS'), source.indexOf("function _estTokens")), ctx);
-for(const name of ['_estTokens','_splitVolatile','_flatUser','_anthropicUserContent','_anthropicUsage','_openaiUsage','_googleUsage','_logUsage','_logStream','_usageToday','_capCheck','modelAcceptsSampling','openAIRequest','_googleSchema','apiOpenAI','apiGoogle','apiAnthropic','streamGrade','streamGenerate','_visionOcrPages']) vm.runInContext(grab(name),ctx);
+for(const name of ['_estTokens','_splitVolatile','_flatUser','_anthropicUserContent','_anthropicUsage','_openaiUsage','_googleUsage','_logUsage','_logStream','_usageToday','_capCheck','_syncUsageLog','_reserveUsage', '_settleUsage','modelAcceptsSampling','openAIRequest','_googleSchema','apiOpenAI','apiGoogle','apiAnthropic','streamGrade','streamGenerate','_visionOcrPages']) vm.runInContext(grab(name),ctx);
 (async()=>{
   for(const id of ['gpt-6-sol','gpt-6-luna','gpt-6-astra']) {
     selected={id,prov:'openai'};

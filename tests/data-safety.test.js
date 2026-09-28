@@ -92,7 +92,7 @@ function world(opts = {}) {
   vm.createContext(c);
   vm.runInContext(between('// ACTIVITY TELEMETRY BEGIN', '// ACTIVITY TELEMETRY END'), c);
   vm.runInContext(between('function lsGet(', 'const KEYCHAIN_FIELDS'), c);
-  ['_qbankSanitize', 'loadState', 'saveDocs', 'saveCards', 'saveCmap', 'saveHist', 'nextQ', '_storageNoticeSync', '_storageNoticeHtml', '_onStorageEvent'].forEach(n => { const g = grab(n); if (g) vm.runInContext(g, c); });
+  ['_qbankSanitize', '_qretiredSanitize', 'loadState', 'saveDocs', 'saveCards', 'saveCmap', 'saveHist', 'nextQ', '_storageNoticeSync', '_storageNoticeHtml', '_onStorageEvent'].forEach(n => { const g = grab(n); if (g) vm.runInContext(g, c); });
   vm.runInContext(between('var BACKUP_VERSION =', '// ════════════════════════════════════════════\n// ACTIONS — MISTAKE REDO'), c);
   return { c, stores, local, fail, downloads, db };
 }

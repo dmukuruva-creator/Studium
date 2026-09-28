@@ -25,7 +25,7 @@ const seed = {
   workExport: { pending: 0, lastError: '' },
   streak: { count: 4, lastDate: 'today' }, meta: { dailyNewCap: 9 },
   profile: { level: 'advanced', goal: 'proofs' },
-  cfg: { activeModel: 'm1', autoFallback: false, visionOcr: true, routingMode: 'frontier', persona: 'rigorous', openaiCompatibleBaseUrl: 'http://127.0.0.1:11434/v1', usage: { m1: 7 } },
+  cfg: { dailyTokenCap: 50000, genEconomy: false, activeModel: 'm1', autoFallback: false, visionOcr: true, routingMode: 'frontier', persona: 'rigorous', openaiCompatibleBaseUrl: 'http://127.0.0.1:11434/v1', usage: { m1: 7 } },
   analytics: { sessions: [{ id: 'a1' }], currentSession: null },
   pomo: { remainingMs: 0 },
 };
@@ -57,6 +57,7 @@ const context = {
   Blob: function () {}, URL: {}, document: {},
 };
 vm.createContext(context);
+vm.runInContext(require('./_grab').grab('_qretiredSanitize'), context);
 vm.runInContext(SRC.slice(SRC.indexOf('// ACTIVITY TELEMETRY BEGIN'), SRC.indexOf('// ACTIVITY TELEMETRY END')), context);
 vm.runInContext(SRC.slice(start, end), context);
 
@@ -133,6 +134,8 @@ function ok(name, condition, detail) {
     else context.S[key] = null;
   });
   await context._applyBackupData(exported);
+  const restoredCfg = JSON.parse(local.get('sd_cfg'));
+  ok('token cap and economy survive durable restore/reload', restoredCfg.dailyTokenCap === 50000 && restoredCfg.genEconomy === false);
   ok('all four IndexedDB-backed stores finish before apply resolves', writes.join(',') === 'docs,cards,cmap,hist', writes.join(','));
   ok('documents/cards/history/cmap restore', context.S.docs[0].name === 'notes' && context.S.cards[0].id === 'c1' && context.S.cards[0].sourceSectionId === 'sec-x' && context.S.hist[0].id === 'h1' && Array.isArray(context.S.cmap.nodes));
   ok('Quant/interview/speed/checkpoint state restores', context.S.quantBanks[0].id === 'b1' && context.S.quantItemStats.q1.seen === 1 && context.S.nextInterview.firm === 'X' && context.S.speedLog[0].val === 42 && context.S.checkpointLog[0].week === '2026-W35');
@@ -140,6 +143,11 @@ function ok(name, condition, detail) {
   ok('Pomodoro and Worklog state restore', context.S.pomoLog[0].min === 25 && context.S.pomoCfg.focus === 30 && context.S.workLog[0].id === 'wl_1' && context.S.workDraft.id === 'wl_draft' && context.S.pomo.remainingMs === 29 * 60000);
   ok('safe config and analytics restore', context.S.cfg.persona === 'rigorous' && context.S.cfg.usage.m1 === 7 && context.S.analytics.sessions[0].id === 'a1');
   ok('local durable keys are written', JSON.parse(local.get('sd_profile')).goal === 'proofs' && JSON.parse(local.get('sd_quantlog'))[0].ts === 2 && JSON.parse(local.get('sd_pomocfg')).focus === 30 && JSON.parse(local.get('sd_worklog'))[0].id === 'wl_1');
+
+  const legacyCfgBackup = structuredClone(exported);
+  delete legacyCfgBackup.cfg.dailyTokenCap; delete legacyCfgBackup.cfg.genEconomy;
+  await context._applyBackupData(legacyCfgBackup);
+  ok('legacy restore preserves current cap and economy', JSON.parse(local.get('sd_cfg')).dailyTokenCap === 50000 && context.S.cfg.genEconomy === false);
 
   context.S.activityLog = [goodActivity];
   const manifestBefore = local.get('sd_activity_manifest');

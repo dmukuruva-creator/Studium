@@ -1,6 +1,6 @@
 # Token economy — further savings for Studium
 
-*2026-09-27. A proposal for cycles after 17: **nothing here is built or approved.** Cycle 17 has built, but not yet committed or Gate-2-approved,
+*2026-09-27. A proposal for additional savings after 17; individual future features need their cycle scope. Cycle 17 shipped
 section rotation, a per-section question bank, cache-friendly requests with a usage ledger, economy
 generation and a daily cap (`.cycle/cycles/cycle-17/`). Every saving below is **inferred** unless
 it says measured. The cycle 17 usage ledger (Settings › Token economy) exists so these can be
@@ -12,8 +12,9 @@ The [revised weekly-flow plan](PLAN_WEEKLY_FLOW_AND_NAVIGATION.md) governs the p
 sequence and trust boundaries here. Resolve cycle 17's source-identity, retirement-durability
 and budget-contract findings before adding dependent automation. Automatic source checks
 are not mathematical verification. Background top-ups are off unless separately and
-explicitly authorized within a bounded job. The current token cap is a check on recorded
-usage, not a hard reservation of the next request's tokens or price.
+explicitly authorized within a bounded job. Cycle 18 reserves estimated input and maximum output before each dispatch, including retries.
+Failed or interrupted requests retain a conservative estimate. This remains an approximate
+token limit, not a hard billing or dollar guarantee.
 
 Essential provenance and user decisions are durable study data; optional reusable output
 bodies are caches. Neither reducing token use nor stable flashcards establishes learning.

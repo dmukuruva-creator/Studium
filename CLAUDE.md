@@ -28,9 +28,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 # or double-click Studium.command / Build Studium App.command
 
-# Counts are each suite's own output, measured 2026-09-27: 26 counting suites sum to 837.
-# cache and study-ui report no total; activity counts scenarios and model-transport counts
-# request fixtures (different units, not summed). Never copy a total from a doc; recount.
+# Each suite prints its own result; do not sum assertions, scenarios and fixtures.
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
@@ -39,7 +37,7 @@ node tests/sections.test.js      # heading discipline, list items, .tex markers 
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
 node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 9
-node tests/backup.test.js        # complete validated restore — 19
+node tests/backup.test.js        # complete validated restore — 21
 node tests/diagnostics.test.js   # provider/grader truth states — 12
 node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
 node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
@@ -61,9 +59,16 @@ node tests/honest-surfaces.test.js # protected stores refuse up front; Worklog b
 node tests/themes.test.js        # light/dark theme boot script (saved, system, storage blocked) — 14
 node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 119
 node tests/presentation.test.js  # new≠due + daily cap, routing ceiling, $ pairing, light Markdown, Focus notices — 71
-node tests/quant-pause.test.js   # Quant pause: paused quant cards leave every review path; FSRS untouched — 18
-node tests/ui-alignment.test.js  # control heights, lock badge, flashcard controls, mobile strips — 12
-node tests/token-economy.test.js # rotation, question bank, cache split, usage ledger, economy tier, daily cap, anchoring, vagueness gate, flags, prepare bank — 34
+node tests/quant-pause.test.js   # Quant pause: paused quant cards leave every review path; FSRS untouched — 19
+node tests/ui-alignment.test.js  # control heights, lock badge, flashcard controls, mobile strips — 14
+node tests/token-economy.test.js # rotation, question bank, cache split, usage ledger, economy tier, daily cap, anchoring, vagueness gate, flags, prepare bank — 50
+node tests/card-selection.test.js     # card selection and manual card creation
+node tests/responsive-layout.test.js  # resizing preserves active drafts
+node tests/routing-integrity.test.js  # fallback policy and model availability
+node tests/cap-reservations.test.js   # concurrent reservations, failed storage and fallback
+node tests/exam-ungraded.test.js      # unavailable grading is not a wrong answer
+node tests/import-permission.test.js # OCR requires exact-file permission
+node tests/retirement-attribution.test.js # source identity and durable rejection
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export

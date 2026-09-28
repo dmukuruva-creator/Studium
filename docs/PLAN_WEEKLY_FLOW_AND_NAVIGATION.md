@@ -1,6 +1,6 @@
 # Studium: weekly flow and navigation — revised proposal
 
-*Pressure-tested 2026-09-27. Planning only: no implementation approval, commit, deployment or change to human-owned goals. Cycle 17 remains at Gate 2. This revision replaces the earlier four-cycle proposal; the original and council evidence are retained in `.cycle/evals/weekly-plan-2026-09-27/`.*
+*Pressure-tested 2026-09-27; continuation and recommended defaults approved, reaffirmed 2026-09-28. Cycle 17 was committed; cycle 18 resolves its acceptance blockers before cycle 19 weekly intake. Original proposal and council evidence: `.cycle/evals/weekly-plan-2026-09-27/`. Historical findings below describe the pre-correction code.*
 
 ## 1. Decision
 
@@ -128,11 +128,11 @@ Keep the meanings separate: timer history records timer use; Studium activity lo
 
 Cycle numbers remain proposed until the current gate is resolved. Do not implement the old cycle-18 scope as a single combined rewrite.
 
-### Before 18 — resolve cycle 17
+### 18 — resolve cycle 17 acceptance blockers
 
 Correct source resolution and durable retirement; specify budget semantics; complete the missing independent runtime audit. **Fails if:** a mismatched source is accepted, a retired question returns after eviction/reload/restore, or a request violates the stated spending contract. Approval and commit remain David's decisions.
 
-### 18 — smallest useful weekly intake
+### 19 — smallest useful weekly intake
 
 1. Editable course/week/unit assignment, including unassigned/multiweek material, without AI calls.
 2. Stable source identity and additive migration; keep previous study scopes and records usable.
@@ -143,7 +143,7 @@ Correct source resolution and durable retirement; specify budget semantics; comp
 **Done when:** import/confirm → open material → practice works without a provider; unchanged imports spend no tokens; interruption/retry preserves successes; edited dependencies invalidate affected drafts; repeated/two-tab clicks do not duplicate jobs.
 **Fails if:** unknown source identity is guessed, manual-only text reaches a provider, week grouping loses an old card/history record, or a misleading “ready” claim hides missing sections.
 
-### 19 — navigation, notes and plain timer
+### 20 — navigation, notes and plain timer
 
 1. Today/Courses/Progress and compact home regions, retaining mixed/all-weeks scopes.
 2. Three verbs with timed Practice; preserve cold-versus-assisted evidence and existing sessions.
@@ -154,7 +154,7 @@ Correct source resolution and durable retirement; specify budget semantics; comp
 **Done when:** a prepared course/session starts in at most two navigation actions; timer starts in one action after opening its panel; all current features remain reachable by keyboard; normal mobile widths/200% zoom do not hide controls; drafts and math survive layout changes.
 **Fails if:** decluttering removes course permissions, cumulative practice, recovery/backup, a pending Worklog entry or a valid no-AI route.
 
-### 20 — bounded grading, only if the pilot identifies a need
+### 21 — bounded grading, only if the pilot identifies a need
 
 1. Measure unsupported-answer frequency before selecting the next answer class.
 2. Specify exact accepted grammar, units/domains/tolerance and abstention behavior.
@@ -163,7 +163,7 @@ Correct source resolution and durable retirement; specify budget semantics; comp
 
 **Fails if:** domain-hole, cancellation, malformed-input, complex/real-domain or resource-exhaustion fixtures receive false correctness; a parser failure becomes a wrong verdict; or sampling is labelled proof of equivalence. General symbolic grading is not a committed deliverable.
 
-### 21 — optional reusable outputs and deliberate card creation
+### 22 — optional reusable outputs and deliberate card creation
 
 1. Cache permitted explanations/solutions using source/dependency revisions, exact problem, prompt/rubric/grader version and model identity, not model tier alone.
 2. Invalidate old grading when the answer key or rubric changes; new exposure records remain new attempts even if feedback text is reused.
@@ -177,7 +177,7 @@ Correct source resolution and durable retirement; specify budget semantics; comp
 2. **Types:** introduce a future-compatible type schema, but pilot recall/free plus existing numeric checks. General expression grading waits.
 3. **Failed checks:** quarantine with visible coverage gaps; permit one explicitly budgeted retry. No silent deletion or required per-item review queue.
 4. **Timed test:** a toggle inside Practice, configured before starting, with test-time feedback/exposure rules preserved.
-5. **Cycle 17:** request the narrow corrections in §2 and independent acceptance evidence before deciding approval. This plan does not approve or commit it.
+5. **Cycle 17:** request the narrow corrections in §2 and independent acceptance evidence before deciding approval. C17 was subsequently approved; C18 carries these corrections.
 
 ## 9. Pilot measures: emitted by actual use
 

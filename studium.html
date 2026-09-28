@@ -231,6 +231,9 @@ input.inp{height:42px}
 .kh-sep{color:var(--dim);font-family:var(--sans);font-size:12px}
 /* Streak */
 .streak-dot{width:8px;height:8px;border-radius:50%;background:var(--warm);box-shadow:0 0 6px var(--warm);flex-shrink:0}
+.sb-model{display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0 0 4px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
+.sb-model span{width:8px;height:8px;border-radius:50%;transition:all .4s}
+.sb-model:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* Pip animation */
 @keyframes pipIn{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
 .pip-fill{animation:pipIn .35s ease both}
@@ -577,6 +580,7 @@ const S = {
   mapSize: { w: 680, h: 460 },
   lastBatch: null,         // C17: what the last batch drew on (shown on the quiz panel)
   qbank: {},              // C17: per-section generated-question bank (regenerable cache; not in backups)
+  qretired: {},           // C18: Vague/Wrong decisions by question id — outlive the bank; in backups
   usageLog: [],            // C17: per-call token ledger, last 500 calls
   quantPaused: true,       // C16: quant-derived cards leave review while paused (device setting, default paused)
   activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, readingDoc: '', coursesPanelOpen: false,
@@ -976,7 +980,7 @@ var _lsWarned = 0;
 var BACKUP_LOCAL_KEYS = ['sd_subjects', 'sd_subjectDocKey', 'sd_extractWarnings', 'sd_coverage', 'sd_quantbanks',
   'sd_quantbankfile', 'sd_quantlog', 'sd_quantitemstats', 'sd_quantthemeacks', 'sd_nextinterview', 'sd_speedlog',
   'sd_checkpointlog', 'sd_pomolog', 'sd_pomocfg', 'sd_worklog', 'sd_workdraft', 'sd_workexport', 'sd_streak',
-  'sd_meta', 'sd_profile', 'sd_cfg', 'sd_analytics'];
+  'sd_meta', 'sd_profile', 'sd_cfg', 'sd_analytics', 'sd_qretired'];
 function _localRestoreProtected(k) {
   if (typeof _idbUnavailable === 'undefined' || BACKUP_LOCAL_KEYS.indexOf(k) < 0) return false;
   return Object.keys(_idbUnavailable).some(function(s) { return _idbUnavailable[s] === 'restore' || _idbUnavailable[s] === 'other-tab'; });
@@ -1332,6 +1336,7 @@ async function loadState() {
   S.quantItemStats  = lsGet('sd_quantitemstats')  || {};
   S.quantThemeAcks  = lsGet('sd_quantthemeacks')  || [];
   S.qbank           = _qbankSanitize(lsGet('sd_qbank'));
+  S.qretired        = _qretiredSanitize(lsGet('sd_qretired'));
   S.usageLog        = Array.isArray(lsGet('sd_usagelog')) ? lsGet('sd_usagelog') : [];
   S.quantPaused     = lsGet('sd_quantpaused') !== false; // absent → paused (David, 2026-09-27)
   S.nextInterview  = lsGet('sd_nextinterview')   || null;
@@ -2657,7 +2662,6 @@ function getPreferredModel(task) {
 
 async function callAI(sys, user, max, temperature, schema, task) {
   max = max || 900;
-  _capCheck();
   const tryList = getModelTryList(task);
 
   let lastErr, chosenErr = null;
@@ -2665,20 +2669,23 @@ async function callAI(sys, user, max, temperature, schema, task) {
     const model = MODELS.find(function(m) { return m.id === mid; });
     if (!model || !hasKey(model.prov) || isModelDead(model)) continue;
     try {
-      const res = await withRetry(function() {
-        if (model.prov === 'anthropic') return apiAnthropic(mid, sys, user, max, temperature, schema);
-        if (model.prov === 'openai')    return apiOpenAI(mid, sys, user, max, temperature, schema);
-        if (model.prov === 'google')    return apiGoogle(mid, sys, user, max, temperature, schema);
-        return apiOpenAICompatible(model.apiModel || mid, sys, user, max, temperature, schema);
+      const res = await withRetry(async function() {
+        var reservation = await _reserveUsage(model, task, sys, user, max);
+        var result;
+        if (model.prov === 'anthropic') result = await apiAnthropic(mid, sys, user, max, temperature, schema);
+        else if (model.prov === 'openai') result = await apiOpenAI(mid, sys, user, max, temperature, schema);
+        else if (model.prov === 'google') result = await apiGoogle(mid, sys, user, max, temperature, schema);
+        else result = await apiOpenAICompatible(model.apiModel || mid, sys, user, max, temperature, schema);
+        if (result.usage) await _settleUsage(mid, task, result.usage, reservation);
+        return result;
       }, 3);
       if (res.tok) { S.cfg.usage[mid] = (S.cfg.usage[mid] || 0) + res.tok; saveCfg(); }
-      _logUsage(mid, task, res.usage || { in: _estTokens(sys + user), out: _estTokens(res.text) }, !res.usage);
       if (mid !== tryList[0]) toast(_routeNote(getModel(tryList[0]), model, chosenErr));
       return res.text;
     } catch(e) {
       lastErr = e;
       if (mid === tryList[0]) chosenErr = e;
-      if (e.name === 'AbortError') throw e;
+      if (e.name === 'AbortError' || e.capReached) throw e;
       if (isFatal(e.message)) { throw new Error(model.name + ': ' + e.message); }
       if (!S.cfg.autoFallback || !shouldFallback(e.message)) throw e;
     }
@@ -2811,7 +2818,6 @@ function gradePayload(q, answer) {
 }
 
 async function streamGrade(q, answer, onChunk) {
-  _capCheck();
   const _streamTask = 'grading';
   const payload = gradePayload(q, answer);
   const sys = payload.sys;
@@ -2838,6 +2844,7 @@ async function streamGrade(q, answer, onChunk) {
     return raw;
   }
 
+  var reservation = await _reserveUsage(model, _streamTask, sys, user, max);
   try {
     let r;
     if (model.prov === 'anthropic') {
@@ -2851,7 +2858,7 @@ async function streamGrade(q, answer, onChunk) {
         signal: _sig(),
       });
       if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-      return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk));
+      return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk), reservation);
     }
 
     if (model.prov === 'openai') {
@@ -2869,7 +2876,7 @@ async function streamGrade(q, answer, onChunk) {
       });
     }
     if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-    return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk));
+    return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk), reservation);
   } catch (e) {
     return fallbackToCallAI(e);
   }
@@ -2879,13 +2886,13 @@ async function streamGrade(q, answer, onChunk) {
 async function streamGenerate(sys, user, max, onChunk, schema, task) {
   const _streamTask = task || 'generation';
   if (schema) return callAI(sys, user, max, 0.7, schema, _streamTask);
-  _capCheck();
   const model = getPreferredModel(_streamTask);
   if (isModelDead(model)) throw new Error(model.name + ' is unavailable. Choose another model in Settings.');
   if (!hasKey(model.prov)) throw new Error('No API key configured. Add one in Settings.');
   if (model.prov === 'google') return callAI(sys, user, max, 0.7, undefined, _streamTask);
   _announceRoute(_streamTask, model);
 
+  var reservation = await _reserveUsage(model, _streamTask, sys, user, max);
   try {
     let r;
     if (model.prov === 'anthropic') {
@@ -2898,7 +2905,7 @@ async function streamGenerate(sys, user, max, onChunk, schema, task) {
         signal: _sig(),
       });
       if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-      return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk));
+      return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk), reservation);
     }
 
     if (model.prov === 'openai') {
@@ -2917,7 +2924,7 @@ async function streamGenerate(sys, user, max, onChunk, schema, task) {
     }
 
     if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-    return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk));
+    return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk), reservation);
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     if (isFatal(e.message)) throw e;
@@ -3097,7 +3104,7 @@ function _bankEntry(section) {
   var e = S.qbank && S.qbank[_bankKey(section)];
   return e && e.hash === _hashText(section.content) ? e : null;
 }
-function _bankEligible(item, nowMs) { return !item.retired && (!item.servedAt || nowMs - item.servedAt >= BANK_REUSE_DAYS * 864e5); }
+function _bankEligible(item, nowMs) { return !item.retired && !_qRetired(item.qid, item.q && item.q.question) && (!item.servedAt || nowMs - item.servedAt >= BANK_REUSE_DAYS * 864e5); }
 function _bankAvailable(section, nowMs) {
   var e = _bankEntry(section);
   return e ? e.items.filter(function(it) { return _bankEligible(it, nowMs); }).length : 0;
@@ -3127,12 +3134,21 @@ function _bankMarkServed(refs, nowMs) {
     if (it) it.servedAt = nowMs;
   });
 }
+// C18: bank a question only under a section of THIS batch that its source names unambiguously.
+// An explicit sourceDoc never falls back to another document; a title shared by two sections
+// without a document is quarantined (shown, not banked), never guessed.
 function _bankSectionFor(q, sections) {
-  var title = String(q.sourceSection || q.topic || '').trim().toLowerCase();
-  var byDoc = sections.filter(function(s) { return !q.sourceDoc || s.doc === q.sourceDoc; });
-  var hit = byDoc.find(function(s) { return s.title.toLowerCase() === title || s.path.toLowerCase() === title; })
-    || sections.find(function(s) { return s.title.toLowerCase() === title || s.path.toLowerCase() === title; });
-  return hit || (sections.length === 1 ? sections[0] : null);
+  var norm = function(x) { return String(x || '').trim().toLowerCase(); };
+  var pool = q.sourceDoc ? sections.filter(function(s) { return s.doc === q.sourceDoc; }) : sections;
+  if (q.sourceSectionId) pool = pool.filter(function(s) { return s.id === q.sourceSectionId; });
+  var title = norm(q.sourceSection);
+  if (title) pool = pool.filter(function(s) { return norm(s.title) === title || norm(s.path) === title; });
+  if (q.sourceSectionId || title) return pool.length === 1 ? pool[0] : null;
+  var topic = norm(q.topic);
+  var hits = topic ? pool.filter(function(s) { return norm(s.title) === topic || norm(s.path) === topic; }) : [];
+  if (hits.length === 1) return hits[0];
+  // Only an unlabelled singleton may inherit its batch; conflicting attribution is quarantined.
+  return !topic && pool.length === 1 && sections.length === 1 ? pool[0] : null;
 }
 function _bankAdd(questions, sections, nowMs) {
   if (!S.qbank || typeof S.qbank !== 'object') S.qbank = {};
@@ -3142,7 +3158,8 @@ function _bankAdd(questions, sections, nowMs) {
     if (!sec) return;
     var key = _bankKey(sec), hash = _hashText(sec.content);
     if (!S.qbank[key] || S.qbank[key].hash !== hash) S.qbank[key] = { hash: hash, items: [] };
-    var qid = _hashText(String(q.question || '').trim().toLowerCase());
+    var qid = _qidOf(q);
+    if (_qRetired(qid, q.question)) return;
     var items = S.qbank[key].items;
     if (!items.some(function(x) { return x.qid === qid; })) {
       items.push({ qid: qid, q: { question: q.question, answer: q.answer, hint: q.hint || '', topic: q.topic || sec.title, sourceSection: sec.title, sourceDoc: sec.doc, sourceSectionId: sec.id, level: q.level || '', anchor: String(q.anchor || '').trim() }, addedAt: nowMs, servedAt: 0, seen: 0, correct: 0 });
@@ -3208,16 +3225,64 @@ function _vagueReasons(q) {
 function _questionProvenance(q) {
   var course = q && q.sourceDoc && typeof _docCourse === 'function' ? _docCourse(q.sourceDoc) : null;
   var sec = typeof _sectionForSource === 'function' ? _sectionForSource(q.sourceSection, q.sourceDoc, q.sourceSectionId, false) : null;
-  return [course ? course.name : (q.sourceDoc || ''), sec ? sec.path : (q.sourceSection || q.topic || ''), q.anchor || ''].filter(Boolean);
+  return [course ? course.name : (q.sourceDoc || ''), sec ? sec.path : (q.sourceSection || q.topic || ''), q.anchor || '', q.sourceUnverified ? 'source unverified' : ''].filter(Boolean);
 }
 function _bankFind(key, qid) {
   var e = S.qbank && S.qbank[key];
   return e && Array.isArray(e.items) ? e.items.find(function(x) { return x.qid === qid; }) : null;
 }
-function _bankRetire(key, qid, reason, nowMs) {
+function _qidOf(q) {
+  // Cosmetic variants must not revive a rejected question. Keep mathematical punctuation intact.
+  var text = String((q && q.question) || '').normalize('NFC').replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase().replace(/[.?]+$/, '');
+  return _hashText(text);
+}
+function _qRetired(qid, question) {
+  // A bank cache can be stale in another tab; consult durable decisions before serving it.
+  var stored = typeof lsGet === 'function' ? lsGet('sd_qretired') : null;
+  var maps = [S.qretired || {}, stored || {}];
+  return maps.some(function(map) {
+    return Object.prototype.hasOwnProperty.call(map, qid) || Object.keys(map).some(function(k) {
+      return map[k] && typeof map[k].question === 'string' && _qidOf(map[k]) === (question ? _qidOf({ question: question }) : qid);
+    });
+  });
+}
+function _qretiredSanitize(r) {
+  var out = {};
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return out;
+  Object.keys(r).forEach(function(k) {
+    var e = r[k];
+    if (e && typeof e === 'object' && typeof e.reason === 'string' && typeof e.question === 'string') {
+      out[k] = { reason: e.reason, question: e.question, key: typeof e.key === 'string' ? e.key : '', at: Number(e.at) || 0 };
+    }
+  });
+  return out;
+}
+async function saveQretired() {
+  function save() {
+  var stored;
+  // Do not overwrite unreadable durable data with a stale tab's partial map.
+  try {
+    stored = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('sd_qretired') || '{}')
+      : (typeof lsGet === 'function' ? lsGet('sd_qretired') : {});
+  } catch (e) { return false; }
+  var merged = _qretiredSanitize(stored), local = _qretiredSanitize(S.qretired);
+  Object.keys(local).forEach(function(k) { if (!merged[k] || local[k].at >= merged[k].at) merged[k] = local[k]; });
+  S.qretired = merged;
+  return lsSet('sd_qretired', merged) === true;
+  }
+  if (typeof navigator !== 'undefined') {
+    if (!navigator.locks) return false;
+    return navigator.locks.request('studium-retirements', save);
+  }
+  return save();
+}
+// The decision lives in S.qretired (durable); the bank copy is only marked so eviction takes it first.
+function _bankRetire(key, qid, reason, nowMs, question) {
   var it = _bankFind(key, qid);
-  if (!it) return false;
-  it.retired = reason; it.retiredAt = nowMs;
+  if (!S.qretired || typeof S.qretired !== 'object') S.qretired = {};
+  S.qretired[qid] = { reason: reason, question: String(question || (it && it.q.question) || ''), key: key || '', at: nowMs };
+  if (it) { it.retired = reason; it.retiredAt = nowMs; }
   return true;
 }
 function _bankRecordOutcome(key, qid, score) {
@@ -3228,12 +3293,12 @@ function _bankRecordOutcome(key, qid, score) {
 }
 // Up to n retired questions from these sections, quoted to the model as patterns to avoid.
 function _retiredExamples(sections, n) {
-  var out = [];
-  sections.forEach(function(sec) {
-    var e = S.qbank && S.qbank[_bankKey(sec)];
-    (e && e.items || []).forEach(function(it) { if (it.retired && out.length < (n || 3)) out.push({ reason: it.retired, question: it.q.question }); });
-  });
-  return out;
+  var keys = {};
+  sections.forEach(function(sec) { keys[_bankKey(sec)] = true; });
+  return Object.keys(S.qretired || {}).map(function(id) { return S.qretired[id]; })
+    .filter(function(r) { return keys[r.key] && r.question; })
+    .sort(function(a, b) { return b.at - a.at; }).slice(0, n || 3)
+    .map(function(r) { return { reason: r.reason, question: r.question }; });
 }
 // Sections still short of BANK_TARGET available questions, and how many each needs.
 function _bankShortfall(sections, nowMs) {
@@ -3268,10 +3333,10 @@ function _tokenEconomySettings() {
     + '<option value="selected"' + (S.cfg.genEconomy === false ? ' selected' : '') + '>Selected model</option></select></div>'
     + '<p class="mode-meta">Questions and cards are generated with <strong>' + esc(econ.name) + '</strong>' + (econ.id !== active.id ? ' (economy)' : '') + '. Grading and explanations always use ' + esc(active.name) + '.</p>'
     + '<div class="theme-control" style="margin-top:14px"><label for="daily-cap">Daily token cap</label><input class="inp" id="daily-cap" type="number" min="0" step="10000" value="' + (Number(S.cfg.dailyTokenCap) || 0) + '" onchange="setDailyTokenCap(this.value)"></div>'
-    + '<p class="mode-meta">0 = off. Once reached, AI calls stop for the day with a message; nothing is sent.</p>'
+    + '<p class="mode-meta">0 = off. Before each AI call, today\'s usage plus that call\'s estimated maximum is checked against the cap; a call that would pass it is not sent. Input is estimated (about 4 characters per token), so this is a close limit, not an exact or dollar guarantee. Running, failed and cancelled requests reserve their maximum output before sending. Streams retain that estimate; provider-reported usage replaces it when available.</p>'
     + '<p class="mode-meta" role="status">Today: ' + t.calls + ' call' + (t.calls === 1 ? '' : 's') + ' · ' + t.total.toLocaleString() + ' tokens (' + t.in.toLocaleString() + ' in, ' + t.out.toLocaleString() + ' out'
     + (prompt ? ', ' + Math.round(t.cacheRead / prompt * 100) + '% of prompt tokens read from cache' : '') + ')'
-    + (t.est ? ' · ' + t.est + ' streamed call' + (t.est === 1 ? '' : 's') + ' estimated' : '') + '.</p>'
+    + (t.est ? ' · ' + t.est + ' call' + (t.est === 1 ? '' : 's') + ' estimated' : '') + '.</p>'
     + '<div class="row" style="gap:10px;flex-wrap:wrap"><p class="mode-meta" style="margin:0;flex:1">Question bank: ' + banked + ' question' + (banked === 1 ? '' : 's') + ' across ' + Object.keys(S.qbank || {}).length + ' section' + (Object.keys(S.qbank || {}).length === 1 ? '' : 's') + '. Reused after ' + BANK_REUSE_DAYS + ' days; dropped when a section changes. Not included in backups.</p>'
     + (banked ? '<button class="btn bg btn-sm" onclick="clearQbank()">Clear bank</button>' : '') + '</div></section>';
 }
@@ -3295,7 +3360,7 @@ function _batchEstimateHtml(ctx, planned) {
 }
 function _lastBatchHtml() {
   var b = S.lastBatch;
-  return '<p class="mode-meta" style="margin:-8px 0 14px">This set: ' + b.fromBank + ' from your bank · ' + b.generated + ' new' + (b.discarded ? ' · ' + b.discarded + ' too vague, discarded' : '')
+  return '<p class="mode-meta" style="margin:-8px 0 14px">This set: ' + b.fromBank + ' from your bank · ' + b.generated + ' new' + (b.discarded ? ' · ' + b.discarded + ' too vague, discarded' : '') + (b.unattributed ? ' · ' + b.unattributed + ' with an unverified source (shown, not banked)' : '')
     + (b.rotated ? ' · ' + b.sections.length + ' of ' + b.total + ' sections (' + esc(b.sections.slice(0, 3).join(', ')) + (b.sections.length > 3 ? ', …' : '') + ')' : '') + '</p>';
 }
 // One batch plan, shared by the estimate on screen and the request that is sent.
@@ -3322,15 +3387,68 @@ function _anthropicUsage(u) { u = u || {}; return { in: u.input_tokens || 0, out
 function _openaiUsage(u) { u = u || {}; var cached = (u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0; return { in: Math.max(0, (u.prompt_tokens || 0) - cached), out: u.completion_tokens || 0, cacheRead: cached, cacheWrite: 0 }; }
 function _googleUsage(u) { u = u || {}; var cached = u.cachedContentTokenCount || 0; return { in: Math.max(0, (u.promptTokenCount || 0) - cached), out: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0), cacheRead: cached, cacheWrite: 0 }; }
 // Usage ledger: one row per call. Estimated rows (streaming) are flagged.
-function _logUsage(modelId, task, u, estimated) {
-  if (!Array.isArray(S.usageLog)) S.usageLog = [];
-  S.usageLog.push({ ts: Date.now(), model: modelId, task: task || '', in: u.in || 0, out: u.out || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0, est: !!estimated });
-  if (S.usageLog.length > USAGE_LOG_MAX) S.usageLog = S.usageLog.slice(-USAGE_LOG_MAX);
-  lsSet('sd_usagelog', S.usageLog);
+function _logUsage(modelId, task, u, estimated, reservation) {
+  _syncUsageLog();
+  var row = { id: reservation || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2), ts: Date.now(), model: modelId, task: task || '', in: u.in || 0, out: u.out || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0, est: !!estimated };
+  var index = reservation ? S.usageLog.findIndex(function(r) { return r.id === reservation; }) : -1;
+  if (index >= 0) S.usageLog[index] = row; else S.usageLog.push(row);
+  // Never discard today's billing rows just because a busy day exceeds the history limit.
+  var today = new Date().toDateString();
+  S.usageLog = S.usageLog.filter(function(r, i, rows) { return i >= rows.length - USAGE_LOG_MAX || new Date(r.ts).toDateString() === today; });
+  if (lsSet('sd_usagelog', S.usageLog) === false) {
+    S._usageDirty = S._usageDirty || {}; S._usageDirty[row.id] = row;
+  } else S._usageDirty = {};
+  return row.id;
 }
-// Streaming responses carry no usage we read, so the row is an estimate (chars/4) and says so.
-function _logStream(modelId, task, sys, user, text) {
-  _logUsage(modelId, task, { in: _estTokens(sys + _flatUser(user)), out: _estTokens(text) }, true);
+function _syncUsageLog() {
+  var stored = typeof lsGet === 'function' ? lsGet('sd_usagelog') : null;
+  if (!Array.isArray(S.usageLog)) S.usageLog = [];
+  if (!Array.isArray(stored)) return;
+  var memory = S.usageLog, seen = new Set();
+  function key(r) { return r.id || JSON.stringify(r); }
+  S.usageLog = stored.map(function(r) { seen.add(key(r)); return S._usageDirty && S._usageDirty[r.id] || r; });
+  memory.forEach(function(r) { if (!seen.has(key(r))) { S.usageLog.push(r); seen.add(key(r)); } });
+}
+// Reserve before dispatch, synchronously, so concurrent calls see each other's maximum.
+// Failed/aborted calls retain the estimate: the provider may have billed work we never received.
+async function _reserveUsage(model, task, sys, user, max) {
+  function reserve() {
+    if (S.cfg.dailyTokenCap > 0 && typeof localStorage !== 'undefined') {
+      try {
+        var raw = localStorage.getItem('sd_usagelog');
+        var rows = raw === null ? [] : JSON.parse(raw);
+        if (!Array.isArray(rows) || rows.some(function(r) { return !r || !Number.isFinite(r.ts) || ['in','out','cacheRead','cacheWrite'].some(function(k) { return r[k] != null && (!Number.isFinite(r[k]) || r[k] < 0); }); })) throw new Error('invalid ledger');
+      } catch (e) {
+        var unreadable = new Error('Usage history could not be read safely. Nothing was sent. Resolve the storage issue before using AI with a daily cap.');
+        unreadable.capReached = true; throw unreadable;
+      }
+    }
+    var output = model.id === 'gpt-6-astra' ? Math.min(128000, max + 4096) : max;
+    var input = _estTokens(sys + _flatUser(user));
+    _capCheck(undefined, input + output);
+    var id = _logUsage(model.id, task, { in: input, out: output }, true);
+    if (S.cfg.dailyTokenCap > 0 && S._usageDirty && S._usageDirty[id]) {
+      var err = new Error('Usage could not be saved. Nothing was sent. Free browser storage before using AI with a daily cap.');
+      err.capReached = true; throw err;
+    }
+    return id;
+  }
+  // Localhost supports Web Locks: serialize the short check/write across app tabs.
+  if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('studium-token-reservation', reserve);
+  if (typeof navigator !== 'undefined' && S.cfg.dailyTokenCap > 0) {
+    var err = new Error('This browser cannot coordinate the daily cap across tabs. Use Studium in a browser with Web Locks support. Nothing was sent.');
+    err.capReached = true; throw err;
+  }
+  return reserve();
+}
+async function _settleUsage(modelId, task, usage, reservation) {
+  function settle() { _logUsage(modelId, task, usage, false, reservation); }
+  if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request('studium-token-reservation', settle);
+  return settle();
+}
+// Streams do not expose reliable total billing (including hidden reasoning); retain reserved maximum.
+function _logStream(modelId, task, sys, user, text, reservation) {
+  if (!reservation) _logUsage(modelId, task, { in: _estTokens(sys + _flatUser(user)), out: _estTokens(text) }, true);
   return text;
 }
 function _usageToday(nowMs) {
@@ -3342,12 +3460,16 @@ function _usageToday(nowMs) {
   t.total = t.in + t.out + t.cacheRead + t.cacheWrite;
   return t;
 }
-function _capCheck(nowMs) {
+// A close limit, not a billing guarantee: input is estimated. Running/failed requests reserve
+// their maximum output. Cross-tab writes are merged; dispatch and settlement are serialized across tabs with Web Locks.
+function _capCheck(nowMs, estimate) {
   var cap = Number(S.cfg && S.cfg.dailyTokenCap) || 0;
-  if (cap > 0 && _usageToday(nowMs).total >= cap) {
-    var e = new Error('Daily token cap reached (' + cap.toLocaleString() + ' tokens). Nothing was sent. Raise the cap in Settings › Token economy, or continue tomorrow.');
-    e.capReached = true; throw e;
-  }
+  if (!(cap > 0)) return;
+  _syncUsageLog();
+  var used = _usageToday(nowMs).total, next = Math.max(0, Math.round(Number(estimate) || 0)), e;
+  if (used >= cap) e = new Error('Daily token cap reached (' + used.toLocaleString() + ' of ' + cap.toLocaleString() + ' tokens). Nothing was sent. Raise the cap in Settings › Token economy, or continue tomorrow.');
+  else if (used + next > cap) e = new Error('This request (≈' + next.toLocaleString() + ' tokens at most) would pass today\'s cap (' + used.toLocaleString() + ' of ' + cap.toLocaleString() + ' used). Nothing was sent. Raise the cap in Settings › Token economy, or narrow the scope.');
+  if (e) { e.capReached = true; throw e; }
 }
 
 // Economy generation: the Fast tier of the active model's provider, never another provider,
@@ -5898,7 +6020,7 @@ function renderSettings() {
 
     + '<div class="card" style="margin-bottom:16px">'
     + '<p class="sh">PDF reading</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">For scanned or math-heavy pages that read poorly, opt in to vision OCR. When enabled, flagged pages are sent to your active frontier model for image-based reading. Only pages that failed text extraction are sent.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">For scanned or math-heavy pages that read poorly, opt in to vision OCR. When enabled, flagged pages are sent to your active frontier model for image-based reading. Only pages that failed text extraction are sent. Import the PDF locally first, confirm its course allows AI in Library, then re-import the same file. New or changed files stay local until that identity is established.</p>'
     + '<label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-family:var(--sans);font-size:14px">'
     + '<input type="checkbox" id="vision-ocr-toggle" ' + (S.cfg.visionOcr ? 'checked' : '') + ' onchange="S.cfg.visionOcr=this.checked;saveCfg();render()" style="width:16px;height:16px;accent-color:var(--acc)">'
     + 'Enable vision OCR for scanned/image PDF pages (frontier model required)'
@@ -8693,15 +8815,17 @@ async function _scoreExam(me) {
         var raw = await streamGrade(a.q, a.answer, function() {});
         r = pj(raw);
       }
+      if (!r || !Number.isInteger(r.score) || r.score < 0 || r.score > 3) throw new Error('Invalid grading response');
       return { q: a.q, answer: a.answer, result: r };
     } catch(e) {
-      return { q: a.q, answer: a.answer, result: { score: 0, feedback: 'Error grading', modelAnswer: a.q.answer } };
+      return { q: a.q, answer: a.answer, ungraded: true, error: e.message || 'Grading unavailable', result: null };
     }
   }));
 
   var byTopic = {};
   var totalScore = 0, maxScore = me.questions.length * 3;
   results.forEach(function(r) {
+    if (r.ungraded) { maxScore -= 3; return; }
     totalScore += r.result.score || 0;
     var t = r.q.topic || 'General';
     if (!byTopic[t]) byTopic[t] = { ok: 0, n: 0 };
@@ -8717,7 +8841,7 @@ async function _scoreExam(me) {
     _recordQuizAttempt(a.q, '', { score: 0, correct: false, feedback: 'Skipped', modelAnswer: a.q.answer });
     _autoAddMissedCard(a.q, { score: 0 });
   });
-  me.report = { items: results, byTopic: byTopic, score: totalScore, max: maxScore, loading: false };
+  me.report = { items: results, byTopic: byTopic, score: totalScore, max: maxScore, ungraded: results.filter(function(r) { return r.ungraded; }).length, loading: false };
   if (typeof activityFinish === 'function') activityFinish(examSession, 'completed');
   render();
 }
@@ -8738,8 +8862,8 @@ function renderExamReport() {
     + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + esc(me.topic) + ' · ' + mm + 'm ' + ss + 's</p></div>';
 
   var scoreSummary = '<div class="card" style="margin-bottom:16px;text-align:center">'
-    + '<p style="font-family:var(--sans);font-size:44px;font-weight:700;color:' + col + '">' + pct + '%</p>'
-    + '<p style="font-family:var(--sans);font-size:14px;color:var(--mut);margin-top:4px">' + rpt.score + ' / ' + rpt.max + ' points &middot; ' + me.questions.length + ' questions</p>'
+    + '<p style="font-family:var(--sans);font-size:44px;font-weight:700;color:' + col + '">' + (rpt.max ? pct + '%' : 'Not graded') + '</p>'
+    + '<p style="font-family:var(--sans);font-size:14px;color:var(--mut);margin-top:4px">' + rpt.score + ' / ' + rpt.max + ' points &middot; ' + me.questions.length + ' questions' + (rpt.ungraded ? ' · ' + rpt.ungraded + ' ungraded (excluded from score)' : '') + '</p>'
     + '</div>';
 
   var topicBreakdown = '<div class="card" style="margin-bottom:16px"><p class="sh">By topic</p>'
@@ -8767,8 +8891,8 @@ function renderExamReport() {
         var expanded = S.examExpandedIdx === i;
         var sc = item.result ? (item.result.score || 0) : null;
         var isSkipped = item.skipped && !item.result;
-        var col = isSkipped ? 'var(--mut)' : scoreColor(sc);
-        var badgeLabel = isSkipped ? 'skipped' : sc + '/3';
+        var col = isSkipped || item.ungraded ? 'var(--mut)' : scoreColor(sc);
+        var badgeLabel = item.ungraded ? 'ungraded' : isSkipped ? 'skipped' : sc + '/3';
         var chevron = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--mut)">'
           + (expanded ? '<polyline points="18 15 12 9 6 15"/>' : '<polyline points="6 9 12 15 18 9"/>') + '</svg>';
 
@@ -8796,6 +8920,8 @@ function renderExamReport() {
             if (item.result.feedback) {
               row += '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);line-height:1.65;margin-bottom:10px">' + _mathNormalize(item.result.feedback) + '</p>';
             }
+          } else if (item.ungraded) {
+            row += '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:10px">Not graded: ' + esc(item.error) + '. Your answer is preserved below; this is not a wrong answer.</p>';
           } else {
             row += '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:10px">Skipped — no answer recorded</p>';
           }
@@ -8840,7 +8966,7 @@ function renderExamReport() {
   var actions = '<div class="row" style="margin-top:20px;gap:10px;flex-wrap:wrap">'
     + '<button class="btn bp" onclick="S.mockExam=null;goStudyIntent(null)">Done</button>'
     + '<button class="btn bg" onclick="retakeExam()">Retake</button>'
-    + (rpt.items.filter(function(i) { return (i.result.score||0)<2; }).length ? '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="S.mockExam=null;redoMistakes()">Drill weak answers</button>' : '')
+    + (rpt.items.filter(function(i) { return i.result && (i.result.score||0)<2; }).length ? '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="S.mockExam=null;redoMistakes()">Drill weak answers</button>' : '')
     + '</div>';
 
   return header + scoreSummary + topicBreakdown + itemList + actions;
@@ -9684,8 +9810,8 @@ function buildSidebar() {
           + '<span style="font-family:var(--sans);font-size:10px;font-weight:600;color:var(--warm)">' + S.streak.count + 'd</span>'
           + '</div>';
   }
-  html += '<div title="Active: ' + esc(am.name) + '" onclick="setTab(\'settings\')" '
-        + 'style="width:8px;height:8px;border-radius:50%;background:' + am.col + ';box-shadow:0 0 6px ' + am.col + ';cursor:pointer;transition:all .4s;margin-bottom:8px"></div>';
+  html += '<button class="sb-model" aria-label="Active model: ' + esc(am.name) + ' — open Settings" title="Active model: ' + esc(am.name) + '" onclick="setTab(\'settings\')">'
+        + '<span aria-hidden="true" style="background:' + am.col + ';box-shadow:0 0 6px ' + am.col + '"></span></button>';
   // Settings gear at the bottom (not a primary tab)
   html += '<button class="nb' + (S.tab === 'settings' ? ' act' : '') + '" aria-label="Settings"' + (S.tab === 'settings' ? ' aria-current="page"' : '') + ' onclick="setTab(\'settings\')" style="margin-bottom:4px">'
         + TAB_ICONS.settings + '<span class="tt">Settings</span></button>';
@@ -10023,13 +10149,13 @@ async function _visionOcrPages(file, badPageNums) {
   // Vision OCR requires a frontier model (Anthropic or OpenAI with vision)
   var visionProv = ['anthropic', 'openai'].indexOf(model.prov) >= 0 ? model.prov : null;
   if (!visionProv || !hasKey(model.prov) || isModelDead(model)) return {};
-  try { _capCheck(); } catch (capErr) { toast(capErr.message); return {}; } // C17: OCR is metered like every other call
-
   // Process up to 6 bad pages in parallel
   var toProcess = badPageNums.slice(0, 6);
+  // Each page reserves before dispatch; image input is an estimate, not a billing guarantee.
   var pageResults = await Promise.all(toProcess.map(async function(pageNum) {
     try {
       var b64 = await _pdfPageToBase64(pdf, pageNum);
+      var reservation = await _reserveUsage(model, 'vision', ' '.repeat(8000), '', 2000);
       var text;
       if (visionProv === 'anthropic') {
         var resp = await fetch('/proxy/anthropic', {
@@ -10045,7 +10171,7 @@ async function _visionOcrPages(file, badPageNums) {
         });
         if (resp.ok) {
           var d = await resp.json();
-          _logUsage(model.id, 'vision', _anthropicUsage(d.usage), false);
+          if (d.usage) await _settleUsage(model.id, 'vision', _anthropicUsage(d.usage), reservation);
           text = (d.content && d.content[0] && d.content[0].text) || '';
         }
       } else {
@@ -10059,7 +10185,7 @@ async function _visionOcrPages(file, badPageNums) {
         });
         if (resp2.ok) {
           var d2 = await resp2.json();
-          _logUsage(model.id, 'vision', _openaiUsage(d2.usage), false);
+          if (d2.usage) await _settleUsage(model.id, 'vision', _openaiUsage(d2.usage), reservation);
           text = (d2.choices && d2.choices[0] && d2.choices[0].message && d2.choices[0].message.content) || '';
         }
       }
@@ -10121,10 +10247,28 @@ function _forgetDocCourse(docName) {
   (S.subjects || []).forEach(function(c) { c.docNames = (c.docNames || []).filter(function(n) { return n !== docName; }); });
 }
 function _docModified(d) { return Number(d.sourceModified) || Number(d.addedAt) || 0; }
+async function _fileFingerprint(file) {
+  try {
+    var digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+  } catch(e) { return ''; } // No stable identity: keep the file local.
+}
+function _docForFile(docs, name, fingerprint) {
+  if (!/^[a-f0-9]{64}$/.test(fingerprint || '')) return null;
+  return docs.find(function(d) { return (d.name === name || d.originalName === name) && d.sourceFingerprint === fingerprint; }) || null;
+}
 function _docImportDecision(docs, incoming) {
+  var knownFile = _docForFile(docs, incoming.name, incoming.sourceFingerprint);
+  if (knownFile) {
+    var refreshed = Object.assign({}, knownFile, incoming, { name: knownFile.name });
+    return { action: 'replace', doc: refreshed, reason: 'newer' };
+  }
   var existing = docs.find(function(d) { return d.name === incoming.name; });
   if (!existing) return { action: 'add', doc: incoming, fresh: true };
-  if (existing.content === incoming.content) return { action: 'keep', doc: existing, reason: 'identical' };
+  if (existing.content === incoming.content) {
+    if (incoming.sourceFingerprint && !existing.sourceFingerprint) return { action: 'replace', doc: Object.assign({}, existing, { sourceFingerprint: incoming.sourceFingerprint }), reason: 'identical' };
+    return { action: 'keep', doc: existing, reason: 'identical' };
+  }
   if (_docSameDocument(existing, incoming)) {
     return _docModified(incoming) >= _docModified(existing)
       ? { action: 'replace', doc: incoming, reason: 'newer' }
@@ -10138,7 +10282,7 @@ function _applyDocImports(docs, incomingList) {
   incomingList.forEach(function(inc) {
     var d = _docImportDecision(out, inc);
     if (d.action === 'add') { out.push(d.doc); if (d.fresh && typeof S !== 'undefined') _forgetDocCourse(d.doc.name); if (d.reason === 'different') notes.push(inc.name + ' is a different document from the one already in the Library — kept both, as "' + d.doc.name + '".'); }
-    else if (d.action === 'replace') { out = out.map(function(x) { return x.name === inc.name ? d.doc : x; }); notes.push(inc.name + ' updated to the newer version.'); }
+    else if (d.action === 'replace') { out = out.map(function(x) { return x.name === d.doc.name ? d.doc : x; }); notes.push(inc.name + ' updated to the newer version.'); }
     else notes.push(inc.name + (d.reason === 'identical' ? ' is already in the Library — kept one copy.' : ' is older than the copy in the Library — kept the newer one.'));
   });
   return { docs: out, notes: notes };
@@ -10151,13 +10295,15 @@ async function handleFiles(files) {
   var warnings = [];
   var results = await Promise.all(Array.from(files).map(async function(f) {
     var text = '';
+    var fingerprint = /\.pdf$/i.test(f.name) ? await _fileFingerprint(f) : '';
     try { text = await extractFile(f); }
     catch(e) { text = '[Could not extract — try pasting text directly. Error: ' + e.message + ']'; }
     var be = _parseBadExtract(text);
     if (be.badPages.length) {
-      // C08-T3: page images go to AI only for a PDF that updates a document already in an
-      // AI-allowed course; a new document is manual only until assigned.
-      if (S.cfg.visionOcr && hasKey(getActiveModel().prov) && f.name.endsWith('.pdf') && _docAiAllowed(f.name)) {
+      // A filename or a few readable pages cannot authorize unseen scanned pages.
+      // Require this exact file to have been imported and assigned before OCR.
+      var knownFile = _docForFile(S.docs, f.name, fingerprint);
+      if (S.cfg.visionOcr && hasKey(getActiveModel().prov) && /\.pdf$/i.test(f.name) && knownFile && _docAiAllowed(knownFile.name)) {
         // Attempt vision OCR for flagged pages
         try {
           var ocrResults = await _visionOcrPages(f, be.badPages);
@@ -10187,10 +10333,10 @@ async function handleFiles(files) {
         }
       } else {
         text = be.clean;
-        warnings.push(f.name + ': pages ' + be.badPages.join(', ') + ' of ' + be.total + ' read poorly (scanned/image PDF?) — enable vision OCR in Settings or paste the text manually.');
+        warnings.push(f.name + ': pages ' + be.badPages.join(', ') + ' of ' + be.total + ' read poorly (scanned/image PDF?). OCR requires this exact file to be imported into an AI-allowed course first: review its course in Library, then re-import the same file with vision OCR enabled, or paste text manually.');
       }
     }
-    return { name: f.name, content: text, addedAt: Date.now(), sourceModified: Number(f.lastModified) || Date.now() };
+    return { name: f.name, content: text, addedAt: Date.now(), sourceModified: Number(f.lastModified) || Date.now(), sourceFingerprint: fingerprint };
   }));
   var applied = _applyDocImports(S.docs, results);
   setDocs(applied.docs);
@@ -10208,6 +10354,7 @@ async function handleFiles(files) {
 // ════════════════════════════════════════════
 async function genQuiz() {
   if (!S.docs.length) return;
+  if (_aiDenied(_scopeInfo().docNames)) return;
   if (!hasKey(getActiveModel().prov)) {
     toast('Add an API key in Settings first.');
     setTab('settings'); return;
@@ -10222,12 +10369,12 @@ async function genQuiz() {
   // C17: one plan drives both the on-screen estimate and what is sent.
   var plan = _batchPlan(ctx, count, now, { rotation: _rotationOpts(insights) });
   var queue = plan.fromBank.map(function(r) { return Object.assign({}, r.item.q, { bankKey: r.key, bankQid: r.item.qid }); });
-  var discarded = 0;
+  var discarded = 0, unattributed = 0;
   if (plan.need > 0) {
     showSpin('Generating ' + plan.need + ' questions' + (queue.length ? ' (' + queue.length + ' from your bank)' : '') + '…');
     try {
       var got = await _generateBankQuestions({ ctx: ctx, sections: plan.genSections, text: plan.text, need: plan.need, maxOut: plan.maxOut, rotated: plan.rotated, totalSections: plan.totalSections, insights: insights, now: now });
-      discarded = got.discarded;
+      discarded = got.discarded; unattributed = got.unattributed || 0;
       queue = queue.concat(got.fresh);
     } catch(e) {
       if (!queue.length) { toast('Question generation failed: ' + e.message); hideSpin(); render(); return; }
@@ -10236,7 +10383,7 @@ async function genQuiz() {
   }
   _bankMarkServed(queue.filter(function(q) { return q.bankKey; }).map(function(q) { return { key: q.bankKey, qid: q.bankQid }; }), now);
   saveQbank();
-  S.lastBatch = { rotated: plan.rotated, sections: plan.sections.map(function(s) { return s.title; }), fromBank: plan.fromBank.length, generated: Math.max(0, queue.length - plan.fromBank.length), discarded: discarded, total: plan.totalSections };
+  S.lastBatch = { rotated: plan.rotated, sections: plan.sections.map(function(s) { return s.title; }), fromBank: plan.fromBank.length, generated: Math.max(0, queue.length - plan.fromBank.length), discarded: discarded, unattributed: unattributed, total: plan.totalSections };
   if (!queue.length) { toast(discarded ? 'Every generated question was too vague to use and was discarded. Try again, or narrow the scope.' : 'No questions were produced.'); hideSpin(); render(); return; }
   S.queue = queue.map(function(q, i) { return Object.assign({ id: Date.now()+i }, q); });
   S.qi = 0; S.ans = ''; S.result = null; S.missedQOffer = null; _hintShown = false;
@@ -10287,13 +10434,16 @@ async function _generateBankQuestions(o) {
   });
   var all = _validateAndFixSections(items);
   var clear = all.filter(function(q) { return !_vagueReasons(q).length; });
-  var refs = _bankAdd(clear, o.sections, o.now);
-  var fresh = clear.map(function(q) {
-    var qid = _hashText(String(q.question || '').trim().toLowerCase());
+  var usable = clear.filter(function(q) { return !_qRetired(_qidOf(q), q.question); }); // flagged earlier: never shown again
+  var refs = _bankAdd(usable, o.sections, o.now), unattributed = 0;
+  var fresh = usable.map(function(q) {
+    var qid = _qidOf(q);
     var ref = refs.find(function(r) { return r.qid === qid; });
-    return ref ? Object.assign({}, q, { bankKey: ref.key, bankQid: ref.qid }) : q;
+    if (ref) return Object.assign({}, q, { bankKey: ref.key, bankQid: ref.qid });
+    unattributed++;
+    return Object.assign({}, q, { sourceUnverified: true });
   });
-  return { fresh: fresh, discarded: all.length - clear.length };
+  return { fresh: fresh, discarded: all.length - clear.length, repeats: clear.length - usable.length, unattributed: unattributed };
 }
 
 // Fill every AI-allowed section in scope to BANK_TARGET available questions, in rotation-sized
@@ -10338,12 +10488,14 @@ async function prepareBank() {
 }
 
 // Student feedback on a question: retire it from the bank for good and drop it from this set.
-function flagQ(reason) {
+async function flagQ(reason) {
   var q = S.queue[S.qi];
   if (!q) return;
-  if (q.bankKey) { _bankRetire(q.bankKey, q.bankQid, reason, Date.now()); saveQbank(); }
-  toast('Flagged as ' + reason + '. It will not be asked again' + (q.bankKey ? ', and new questions for this section will avoid the pattern.' : '.'));
+  _bankRetire(q.bankKey || '', _qidOf(q), reason, Date.now(), q.question);
   deleteQ();
+  var saved = await saveQretired(); saveQbank();
+  toast(saved ? 'Flagged as ' + reason + '. It will not be asked again' + (q.bankKey ? ', and new questions for this section will avoid the pattern.' : '.')
+    : 'Removed from this session, but the flag could not be saved. Reload after resolving the storage issue and flag it again.');
 }
 
 async function submitQ() {
@@ -10754,6 +10906,7 @@ function _makeBackupData() {
     workLog: S.workLog, workDraft: S.workDraft, workExport: S.workExport,
     streak: S.streak, meta: S.meta, profile: S.profile,
     cfg: getSafeCfg(), analytics: S.analytics,
+    qretired: Object.assign({}, typeof lsGet === 'function' ? _qretiredSanitize(lsGet('sd_qretired')) : {}, S.qretired || {}),
   };
 }
 
@@ -10830,6 +10983,8 @@ function _normalizeBackupData(data) {
     // null = this backup predates activity logging, so current activity is kept as-is.
     activityLog: activity ? activity.valid : null, activityPaused: activity ? data.activityPaused : null,
     activityDropped: activity ? activity.dropped : 0, reviews: reviews,
+    // C18: optional; absent = keep current decisions. Restores merge, so none is ever dropped.
+    qretired: data.qretired === undefined ? null : _qretiredSanitize(data.qretired),
     docs: data.docs, cards: data.cards, cmap: data.cmap || null, hist: hist,
     subjects: Array.isArray(data.subjects) ? data.subjects : [],
     subjectDocKey: typeof data.subjectDocKey === 'string' ? data.subjectDocKey : '',
@@ -10899,10 +11054,13 @@ async function _applyBackupData(rawData) {
       autoFallback: data.cfg.autoFallback != null ? data.cfg.autoFallback : S.cfg.autoFallback,
       visionOcr: data.cfg.visionOcr != null ? data.cfg.visionOcr : S.cfg.visionOcr,
       routingMode: data.cfg.routingMode || S.cfg.routingMode,
+      genEconomy: data.cfg.genEconomy != null ? data.cfg.genEconomy !== false : S.cfg.genEconomy !== false,
+      dailyTokenCap: Math.max(0, Number(data.cfg.dailyTokenCap != null ? data.cfg.dailyTokenCap : S.cfg.dailyTokenCap) || 0),
       persona: data.cfg.persona || S.cfg.persona,
       openaiCompatibleBaseUrl: data.cfg.openaiCompatibleBaseUrl || '',
       usage: _isPlainObject(data.cfg.usage) ? data.cfg.usage : {},
     };
+    var qretiredMerged = Object.assign({}, data.qretired || {}, typeof lsGet === 'function' ? _qretiredSanitize(lsGet('sd_qretired')) : {}, S.qretired || {});
     var activityEntries = data.activityLog === null ? [] : [
       ['sd_activity_manifest', {generation: 'restore_' + Date.now() + '_' + Math.random().toString(36).slice(2), records: data.activityLog}],
       ['sd_activity_paused', data.activityPaused]];
@@ -10916,7 +11074,7 @@ async function _applyBackupData(rawData) {
       ['sd_pomolog', data.pomoLog], ['sd_pomocfg', data.pomoCfg],
       ['sd_worklog', data.workLog], ['sd_workdraft', data.workDraft], ['sd_workexport', data.workExport],
       ['sd_streak', data.streak], ['sd_meta', data.meta], ['sd_profile', data.profile],
-      ['sd_cfg', safeCfg], ['sd_analytics', data.analytics],
+      ['sd_cfg', safeCfg], ['sd_analytics', data.analytics], ['sd_qretired', qretiredMerged],
     ]));
   } catch (error) {
     // Part of the backup may be stored while memory still holds the old data: protect all four
@@ -10942,6 +11100,7 @@ async function _applyBackupData(rawData) {
   S.quantBanks = data.quantBanks; S.quantBankFile = data.quantBankFile;
   S.quantLog = data.quantLog; S.quantItemStats = data.quantItemStats;
   S.quantThemeAcks = data.quantThemeAcks; S.nextInterview = data.nextInterview;
+  S.qretired = qretiredMerged;
   S.speedLog = data.speedLog; S.checkpointLog = data.checkpointLog;
   S.pomoLog = data.pomoLog;
   S.pomoCfg = Object.assign({ focus: 25, short: 5, long: 15, longEvery: 4, sound: true }, data.pomoCfg);

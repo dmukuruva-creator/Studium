@@ -1,6 +1,6 @@
 # Studium — handoff
 
-Updated 2026-09-27. Product direction: `GOALS.md`. Study proposal:
+Updated 2026-09-28. Product direction: `GOALS.md`. Study proposal:
 `docs/PLAN_Study.md`. Private task register: `TASK.md`.
 
 ## Run the current app
@@ -28,10 +28,10 @@ cards, session accounting, storage recovery, card/routing presentation and cache
 revalidation. Earlier wording that placed this work on unmerged cycle branches,
 or said no runtime code had changed, is obsolete.
 
-For the live review gate use `.cycle/STATE.md`; do not infer approval from this
-handoff. Cycle 15 theme changes and the requested follow-up improvement loop may
-coexist in the working tree. Follow-up scope and verification live in
-`.cycle/evals/study-polish-2026-09-27/`. Preserve concurrent changes when committing.
+For the live review gate use `.cycle/STATE.md`. Cycles 15–17 are committed. Cycle 18
+closes source attribution, durable rejection, token reservations and audit findings, including
+ungraded exams, OCR permission and restoring cap settings. Evidence and limits are in
+`.cycle/cycles/cycle-18/REPORT.md`. Weekly intake is the approved next cycle (19).
 
 ## Evidence still needed
 
