@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const src = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-const { grab } = require('./_grab');
+const { grab, economySource } = require('./_grab');
 let passed = 0; const ok = (c, m) => { assert(c, m); passed++; console.log('  PASS ' + m); };
 
 let calls = [], behaviour = () => ({ text: '[]' });
@@ -17,6 +17,7 @@ const ctx = {
 const call = prov => async () => { calls.push(prov); const r = behaviour(prov); if (r instanceof Error) throw r; return r; };
 Object.assign(ctx, { apiAnthropic: call('anthropic'), apiOpenAI: call('openai'), apiGoogle: call('google'), apiOpenAICompatible: call('compat'), streamGenerate: async () => { calls.push('stream'); return 'x'; } });
 vm.createContext(ctx);
+vm.runInContext(economySource(), ctx);
 ['isFatal', 'shouldFallback', 'isRetryable', 'withRetry', 'callAI', 'genStructured', '_routeNote'].forEach(n => vm.runInContext(grab(n), ctx));
 
 (async () => {

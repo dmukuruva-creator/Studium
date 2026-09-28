@@ -288,6 +288,8 @@ select.inp[style*="height:3"]{background-position:right 9px center;background-si
 input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer;margin-left:6px}
 .seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--brd);background:var(--card);color:var(--tx);font:700 12.5px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--brd2)}
 .tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--brd);background:var(--card);color:var(--tx);font:600 12px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
+/* C17 — question provenance and feedback */
+.q-head{gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap}.q-prov{flex:1;min-width:200px;margin:0;font:600 12.5px/1.5 var(--sans);color:var(--mut)}.q-prov .bdg{margin-left:6px}.q-flags{gap:6px;flex-wrap:wrap}
 /* C16 — alignment pass: one control-height scale, consistent headers, stable rows */
 .btn{justify-content:center;min-height:36px}.btn-sm{min-height:30px}
 .btn-danger{color:var(--bad)}.btn-danger:hover:not(:disabled){border-color:var(--bad)}
@@ -573,6 +575,9 @@ const S = {
   tab: 'study', cmapSel: null, sectionScope: 'all',
   subjects: [], subjectDocKey: '', subjectsVersion: 0,
   mapSize: { w: 680, h: 460 },
+  lastBatch: null,         // C17: what the last batch drew on (shown on the quiz panel)
+  qbank: {},              // C17: per-section generated-question bank (regenerable cache; not in backups)
+  usageLog: [],            // C17: per-call token ledger, last 500 calls
   quantPaused: true,       // C16: quant-derived cards leave review while paused (device setting, default paused)
   activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
@@ -591,6 +596,7 @@ const S = {
     anthropicKey: '', openaiKey: '', googleKey: '',
     openaiCompatibleKey: '', openaiCompatibleBaseUrl: '',
     autoFallback: true, visionOcr: false, routingMode: 'hybrid', persona: 'tutor', usage: {},
+    genEconomy: true, dailyTokenCap: 0, // C17 token economy (defaults: economy on, cap off)
   },
   // v5 IA state
   progressPeriod: 'week', progressView: 'overview', studySize: 'standard',
@@ -1207,6 +1213,8 @@ function getSafeCfg() {
     persona: S.cfg.persona,
     openaiCompatibleBaseUrl: S.cfg.openaiCompatibleBaseUrl || '',
     usage: S.cfg.usage || {},
+    genEconomy: S.cfg.genEconomy !== false,
+    dailyTokenCap: Number(S.cfg.dailyTokenCap) || 0,
   };
 }
 
@@ -1323,6 +1331,8 @@ async function loadState() {
   S.quantLog        = lsGet('sd_quantlog')        || [];
   S.quantItemStats  = lsGet('sd_quantitemstats')  || {};
   S.quantThemeAcks  = lsGet('sd_quantthemeacks')  || [];
+  S.qbank           = _qbankSanitize(lsGet('sd_qbank'));
+  S.usageLog        = Array.isArray(lsGet('sd_usagelog')) ? lsGet('sd_usagelog') : [];
   S.quantPaused     = lsGet('sd_quantpaused') !== false; // absent → paused (David, 2026-09-27)
   S.nextInterview  = lsGet('sd_nextinterview')   || null;
   S.speedLog        = lsGet('sd_speedlog')        || [];
@@ -1350,6 +1360,8 @@ async function loadState() {
     if (cfg.persona) S.cfg.persona = cfg.persona;
     if (cfg.openaiCompatibleBaseUrl) S.cfg.openaiCompatibleBaseUrl = cfg.openaiCompatibleBaseUrl;
     if (cfg.usage) S.cfg.usage = cfg.usage;
+    if (cfg.genEconomy != null) S.cfg.genEconomy = cfg.genEconomy !== false;
+    if (cfg.dailyTokenCap != null) S.cfg.dailyTokenCap = Math.max(0, Number(cfg.dailyTokenCap) || 0);
   }
   var prof = lsGet('sd_profile');
   if (prof && typeof prof === 'object') S.profile = { level: prof.level || '', goal: prof.goal || '' };
@@ -1931,6 +1943,7 @@ function _recordQuizAttempt(q, answer, result) {
   var topic = _canonicalSection(q.topic || q.sourceSection || '') || q.topic || 'General';
   var sectionTitle = _canonicalSection(q.sourceSection || q.topic || '', q.sourceDoc, q.sourceSectionId) || q.sourceSection || q.topic;
   if (sectionTitle) _bumpCoverage(q, 'quizzed');
+  if (q.bankKey && result && typeof result.score === 'number') { _bankRecordOutcome(q.bankKey, q.bankQid, result.score); saveQbank(); }
   var histEntry = {
     id: String(Date.now()) + String(Math.random()).slice(2),
     question: q.question, topic: topic,
@@ -2358,6 +2371,7 @@ const JSON_SCHEMAS = {
             topic: { type: 'string' },
             sourceSection: { type: 'string' },
             sourceDoc: { type: 'string' },
+            anchor: { type: 'string' },
           },
           required: ['question','hint','answer','topic'],
         } },
@@ -2457,7 +2471,7 @@ async function apiAnthropic(modelId, sys, user, max, temperature, schema) {
   const body = {
     model: modelId, max_tokens: max,
     system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: [{ type: 'text', text: user, cache_control: { type: 'ephemeral' } }] }],
+    messages: [{ role: 'user', content: _anthropicUserContent(user) }],
   };
   if (typeof temperature !== 'undefined' && modelAcceptsSampling(modelId)) body.temperature = temperature;
   if (schema) {
@@ -2474,12 +2488,12 @@ async function apiAnthropic(modelId, sys, user, max, temperature, schema) {
   if (schema) {
     const blk = Array.isArray(d.content) ? d.content.find(function(b) { return b.type === 'tool_use'; }) : null;
     if (!blk) throw new Error('No tool_use block in Anthropic response');
-    return { text: _schemaText(blk.input, schema), tok: (d.usage?.input_tokens || 0) + (d.usage?.output_tokens || 0) };
+    return { text: _schemaText(blk.input, schema), tok: (d.usage?.input_tokens || 0) + (d.usage?.output_tokens || 0), usage: _anthropicUsage(d.usage) };
   }
   const blk = Array.isArray(d.content) ? d.content.find(function(b) { return b.type === 'text'; }) : null;
   if (!blk) throw new Error('No text block in Anthropic response');
   if (d.stop_reason === 'max_tokens') toast('Response cut off at token limit — narrow your scope for full coverage');
-  return { text: blk.text, tok: (d.usage?.input_tokens || 0) + (d.usage?.output_tokens || 0) };
+  return { text: blk.text, tok: (d.usage?.input_tokens || 0) + (d.usage?.output_tokens || 0), usage: _anthropicUsage(d.usage) };
 }
 
 // Shared by ordinary, streaming and vision requests. Compatible endpoints keep
@@ -2498,7 +2512,7 @@ function openAIRequest(modelId, messages, max, temperature, stream) {
 }
 
 async function apiOpenAI(modelId, sys, user, max, temperature, schema) {
-  const body = openAIRequest(modelId, [{ role: 'system', content: sys }, { role: 'user', content: user }], max, temperature, false);
+  const body = openAIRequest(modelId, [{ role: 'system', content: sys }, { role: 'user', content: _flatUser(user) }], max, temperature, false);
   if (schema) {
     var sp = _schemaPayload(schema);
     body.response_format = { type: 'json_schema', json_schema: { name: sp.name, strict: false, schema: sp.schema } };
@@ -2512,7 +2526,7 @@ async function apiOpenAI(modelId, sys, user, max, temperature, schema) {
   if (d.choices?.[0]?.finish_reason === 'length') toast('Response cut off at token limit — narrow your scope for full coverage');
   var content = d.choices?.[0]?.message?.content;
   if (typeof content !== 'string' || !content.trim()) throw new Error(d.choices?.[0]?.message?.refusal || 'No text response from OpenAI; try a larger output budget or another model');
-  return { text: schema ? _schemaText(pj(content), schema) : content, tok: d.usage?.total_tokens || 0 };
+  return { text: schema ? _schemaText(pj(content), schema) : content, tok: d.usage?.total_tokens || 0, usage: _openaiUsage(d.usage) };
 }
 
 async function apiGoogle(modelId, sys, user, max, temperature, schema) {
@@ -2522,7 +2536,7 @@ async function apiGoogle(modelId, sys, user, max, temperature, schema) {
   if (schema) generationConfig.responseSchema = _googleSchema(schema.schema);
   const r = await fetch('/proxy/google', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ _model: modelId, contents: [{ role: 'user', parts: [{ text: sys + '\n\n' + user }] }], generationConfig }),
+    body: JSON.stringify({ _model: modelId, contents: [{ role: 'user', parts: [{ text: sys + '\n\n' + _flatUser(user) }] }], generationConfig }),
     signal: _sig(),
   });
   if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(extractErrMsg(e, r.status)); }
@@ -2531,12 +2545,12 @@ async function apiGoogle(modelId, sys, user, max, temperature, schema) {
   if (!cand?.content?.parts?.[0]) throw new Error(d.promptFeedback?.blockReason || 'No response from Gemini');
   var text = cand.content.parts.filter(function(p) { return !p.thought && typeof p.text === 'string'; }).map(function(p) { return p.text; }).join('');
   if (!text) throw new Error('No text response from Gemini');
-  return { text: schema ? _schemaText(pj(text), schema) : text, tok: d.usageMetadata?.totalTokenCount || 0 };
+  return { text: schema ? _schemaText(pj(text), schema) : text, tok: d.usageMetadata?.totalTokenCount || 0, usage: _googleUsage(d.usageMetadata) };
 }
 
 async function apiOpenAICompatible(modelId, sys, user, max, temperature, schema) {
   var base = String(S.cfg.openaiCompatibleBaseUrl || '').replace(/\/+$/, '');
-  const body = { _base_url: base, model: modelId, max_tokens: max, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] };
+  const body = { _base_url: base, model: modelId, max_tokens: max, messages: [{ role: 'system', content: sys }, { role: 'user', content: _flatUser(user) }] };
   if (typeof temperature !== 'undefined') body.temperature = temperature;
   if (schema) {
     var sp = _schemaPayload(schema);
@@ -2550,7 +2564,7 @@ async function apiOpenAICompatible(modelId, sys, user, max, temperature, schema)
   if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(extractErrMsg(e, r.status)); }
   const d = await r.json();
   var content = d.choices[0].message.content;
-  return { text: schema ? _schemaText(pj(content), schema) : content, tok: d.usage?.total_tokens || 0 };
+  return { text: schema ? _schemaText(pj(content), schema) : content, tok: d.usage?.total_tokens || 0, usage: _openaiUsage(d.usage) };
 }
 
 function modelRole(model) {
@@ -2600,6 +2614,11 @@ function _fallbackCandidates(active) {
   });
 }
 function getModelTryList(task) {
+  if (task === 'question-gen') {
+    // C17: economy tier first (same provider only); the usual list follows as fallback.
+    var econ = _economyModel(), rest = getModelTryList('generation');
+    return [econ.id].concat(rest.filter(function(id) { return id !== econ.id; }));
+  }
   var active = getActiveModel();
   if (!S.cfg.autoFallback) return [active.id];
   var fallbacks = _fallbackCandidates(active);
@@ -2617,6 +2636,7 @@ function getModelTryList(task) {
 // not called, never substitute silently, never claim an answer before it arrives.
 function _announceRoute(task, model) {
   var chosen = getActiveModel();
+  if (task === 'question-gen' && model && model.id === _economyModel().id) return; // deliberate economy tier, shown on the panel
   if (S.cfg.autoFallback && model && model.id !== chosen.id) toast(_routeNote(chosen, model, null));
 }
 function _routeNote(chosen, used, chosenErr) {
@@ -2637,6 +2657,7 @@ function getPreferredModel(task) {
 
 async function callAI(sys, user, max, temperature, schema, task) {
   max = max || 900;
+  _capCheck();
   const tryList = getModelTryList(task);
 
   let lastErr, chosenErr = null;
@@ -2651,6 +2672,7 @@ async function callAI(sys, user, max, temperature, schema, task) {
         return apiOpenAICompatible(model.apiModel || mid, sys, user, max, temperature, schema);
       }, 3);
       if (res.tok) { S.cfg.usage[mid] = (S.cfg.usage[mid] || 0) + res.tok; saveCfg(); }
+      _logUsage(mid, task, res.usage || { in: _estTokens(sys + user), out: _estTokens(res.text) }, !res.usage);
       if (mid !== tryList[0]) toast(_routeNote(getModel(tryList[0]), model, chosenErr));
       return res.text;
     } catch(e) {
@@ -2680,7 +2702,7 @@ async function genStructured(opts) {
     try {
       var raw;
       if (opts.stream) {
-        raw = await streamGenerate(opts.sys, opts.user, opts.max, opts.onChunk || function() {}, a.schema);
+        raw = await streamGenerate(opts.sys, opts.user, opts.max, opts.onChunk || function() {}, a.schema, opts.task);
       } else {
         raw = await callAI(opts.sys, opts.user, opts.max, opts.temp, a.schema, opts.task);
       }
@@ -2789,6 +2811,8 @@ function gradePayload(q, answer) {
 }
 
 async function streamGrade(q, answer, onChunk) {
+  _capCheck();
+  const _streamTask = 'grading';
   const payload = gradePayload(q, answer);
   const sys = payload.sys;
   const user = payload.user;
@@ -2822,43 +2846,45 @@ async function streamGrade(q, answer, onChunk) {
         body: JSON.stringify(Object.assign({
           model: model.id, max_tokens: max, stream: true,
           system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content: [{ type: 'text', text: user, cache_control: { type: 'ephemeral' } }] }],
+          messages: [{ role: 'user', content: _anthropicUserContent(user) }],
         }, modelAcceptsSampling(model.id) ? { temperature: 0 } : {})),
         signal: _sig(),
       });
       if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-      return _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk);
+      return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk));
     }
 
     if (model.prov === 'openai') {
       r = await fetch('/proxy/openai', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(openAIRequest(model.id, [{ role: 'system', content: sys }, { role: 'user', content: user }], max, 0, true)),
+        body: JSON.stringify(openAIRequest(model.id, [{ role: 'system', content: sys }, { role: 'user', content: _flatUser(user) }], max, 0, true)),
         signal: _sig(),
       });
     } else {
       var base = String(S.cfg.openaiCompatibleBaseUrl || '').replace(/\/+$/, '');
       r = await fetch('/proxy/openai-compatible', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ _base_url: base, model: model.apiModel || model.id, max_tokens: max, temperature: 0, stream: true, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] }),
+        body: JSON.stringify({ _base_url: base, model: model.apiModel || model.id, max_tokens: max, temperature: 0, stream: true, messages: [{ role: 'system', content: sys }, { role: 'user', content: _flatUser(user) }] }),
         signal: _sig(),
       });
     }
     if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-    return _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk);
+    return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk));
   } catch (e) {
     return fallbackToCallAI(e);
   }
 }
 
 // ── Streaming generation (like streamGrade but for quiz/card creation) ─────
-async function streamGenerate(sys, user, max, onChunk, schema) {
-  if (schema) return callAI(sys, user, max, 0.7, schema, 'generation');
-  const model = getPreferredModel('generation');
+async function streamGenerate(sys, user, max, onChunk, schema, task) {
+  const _streamTask = task || 'generation';
+  if (schema) return callAI(sys, user, max, 0.7, schema, _streamTask);
+  _capCheck();
+  const model = getPreferredModel(_streamTask);
   if (isModelDead(model)) throw new Error(model.name + ' is unavailable. Choose another model in Settings.');
   if (!hasKey(model.prov)) throw new Error('No API key configured. Add one in Settings.');
-  if (model.prov === 'google') return callAI(sys, user, max, 0.7, undefined, 'generation');
-  _announceRoute('generation', model);
+  if (model.prov === 'google') return callAI(sys, user, max, 0.7, undefined, _streamTask);
+  _announceRoute(_streamTask, model);
 
   try {
     let r;
@@ -2867,36 +2893,36 @@ async function streamGenerate(sys, user, max, onChunk, schema) {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign({ model: model.id, max_tokens: max, stream: true,
           system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content: [{ type: 'text', text: user, cache_control: { type: 'ephemeral' } }] }] },
+          messages: [{ role: 'user', content: _anthropicUserContent(user) }] },
           modelAcceptsSampling(model.id) ? { temperature: 0.7 } : {})),
         signal: _sig(),
       });
       if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-      return _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk);
+      return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.type === 'content_block_delta' && evt.delta?.text ? evt.delta.text : null; }, onChunk));
     }
 
     if (model.prov === 'openai') {
       r = await fetch('/proxy/openai', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(openAIRequest(model.id, [{ role: 'system', content: sys }, { role: 'user', content: user }], max, 0.7, true)),
+        body: JSON.stringify(openAIRequest(model.id, [{ role: 'system', content: sys }, { role: 'user', content: _flatUser(user) }], max, 0.7, true)),
         signal: _sig(),
       });
     } else {
       var base = String(S.cfg.openaiCompatibleBaseUrl || '').replace(/\/+$/, '');
       r = await fetch('/proxy/openai-compatible', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ _base_url: base, model: model.apiModel || model.id, max_tokens: max, temperature: 0.7, stream: true, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] }),
+        body: JSON.stringify({ _base_url: base, model: model.apiModel || model.id, max_tokens: max, temperature: 0.7, stream: true, messages: [{ role: 'system', content: sys }, { role: 'user', content: _flatUser(user) }] }),
         signal: _sig(),
       });
     }
 
     if (!r.ok) { const e = await r.json().catch(function() { return {}; }); throw new Error(extractErrMsg(e, r.status)); }
-    return _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk);
+    return _logStream(model.id, _streamTask, sys, user, await _readSSE(r, function(evt) { return evt.choices?.[0]?.delta?.content ?? null; }, onChunk));
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     if (isFatal(e.message)) throw e;
     if (!S.cfg.autoFallback || !shouldFallback(e.message)) throw e;
-    var raw = await callAI(sys, user, max, 0.7, undefined, 'generation');
+    var raw = await callAI(sys, user, max, 0.7, undefined, _streamTask);
     if (onChunk) onChunk(raw);
     return raw;
   }
@@ -2996,14 +3022,14 @@ function validItems(items, fields, optFields) {
 // Phase 3: send the whole scoped section to a long-context model;
 // only truncate when the content genuinely exceeds the token budget.
 const TOKEN_BUDGET = 24000; // ~96k chars at chars/4 ≈ tokens
-function contextText(text) {
+function contextText(text, quiet) {
   var est = Math.round(text.length / 4);
   if (est <= TOKEN_BUDGET) return text;
   var limit = TOKEN_BUDGET * 4;
   // STU-4 — never truncate silently: surface a visible warning to the user with
   // an estimate of how much was dropped (~1800 chars ≈ one page).
   var omittedPages = Math.max(1, Math.round((text.length - limit) / 1800));
-  if (typeof toast === 'function') {
+  if (!quiet && typeof toast === 'function') {
     toast('Context truncated — ~' + omittedPages + ' page' + (omittedPages === 1 ? '' : 's')
       + ' omitted (exceeds the ' + TOKEN_BUDGET.toLocaleString()
       + '-token budget). Scope to a section for full coverage.');
@@ -3011,6 +3037,327 @@ function contextText(text) {
   return text.slice(0, limit)
     + '\n\n[Content truncated: ~' + est.toLocaleString() + ' estimated tokens exceeds '
     + TOKEN_BUDGET.toLocaleString() + '-token budget. Select a specific section scope for full coverage.]';
+}
+
+// ── Token economy (C17, 2026-09-27) ─────────────────────────────────────────
+// Large scopes are generated from in rotating batches of sections; generated questions are
+// banked per section (keyed by a hash of its text) and re-served before any new call; stable
+// notes precede volatile hints so provider prompt caches can hit; every call is metered.
+var ROTATE_AT_TOKENS = 8000, BATCH_TOKENS = 6000;
+var BANK_REUSE_DAYS = 3, BANK_PER_SECTION = 24, BANK_TOTAL = 1500, USAGE_LOG_MAX = 500, BANK_TARGET = 6, PREPARE_MAX_CALLS = 8;
+var VOLATILE_MARK = '\n\n<<studium:volatile>>\n\n';
+
+function _estTokens(text) { return Math.round(String(text || '').length / 4); }
+function _hashText(text) {
+  var h = 0x811c9dc5, str = String(text || '');
+  for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36) + '.' + str.length.toString(36);
+}
+function _bankKey(section) { return section.doc + '|' + section.id; }
+
+// Split a user message at the volatile marker: [stable part, volatile tail or ''].
+function _splitVolatile(user) {
+  var str = String(user || ''), at = str.indexOf(VOLATILE_MARK);
+  return at < 0 ? [str, ''] : [str.slice(0, at), str.slice(at + VOLATILE_MARK.length)];
+}
+function _flatUser(user) { var parts = _splitVolatile(user); return parts[1] ? parts[0] + '\n\n' + parts[1] : parts[0]; }
+// Anthropic: cache the stable block only, so changing hints never invalidate the cached notes.
+function _anthropicUserContent(user) {
+  var parts = _splitVolatile(user);
+  var out = [{ type: 'text', text: parts[0], cache_control: { type: 'ephemeral' } }];
+  if (parts[1]) out.push({ type: 'text', text: parts[1] });
+  return out;
+}
+
+// Rotation: deterministic priority, then greedy fill to the token budget (at least one section).
+function _rotationPick(sections, opts) {
+  opts = opts || {};
+  var budget = opts.budget || BATCH_TOKENS;
+  var cov = opts.coverage || function() { return 0; };
+  var weak = opts.weak || {};
+  var due = opts.due || function() { return 0; };
+  var served = opts.served || function() { return 0; };
+  var perDoc = {};
+  var ranked = sections.map(function(s, i) {
+    var r = perDoc[s.doc] = (perDoc[s.doc] || 0) + 1; // position within its document: ties interleave courses
+    return { s: s, i: i, r: r, q: cov(s), w: weak[String(s.title || '').toLowerCase()] ? 1 : 0, d: due(s), t: served(s) };
+  }).sort(function(a, b) {
+    return (a.q - b.q) || (b.w - a.w) || (b.d - a.d) || (a.t - b.t) || (a.r - b.r) || (a.i - b.i);
+  });
+  var out = [], used = 0;
+  ranked.forEach(function(r) {
+    var t = _estTokens(r.s.content) + 20;
+    if (!out.length || used + t <= budget) { out.push(r.s); used += t; }
+  });
+  return out;
+}
+
+// Question bank. S.qbank = { key: { hash, items: [{ qid, q, addedAt, servedAt }] } }.
+function _bankEntry(section) {
+  var e = S.qbank && S.qbank[_bankKey(section)];
+  return e && e.hash === _hashText(section.content) ? e : null;
+}
+function _bankEligible(item, nowMs) { return !item.retired && (!item.servedAt || nowMs - item.servedAt >= BANK_REUSE_DAYS * 864e5); }
+function _bankAvailable(section, nowMs) {
+  var e = _bankEntry(section);
+  return e ? e.items.filter(function(it) { return _bankEligible(it, nowMs); }).length : 0;
+}
+// Round-robin across sections; unseen before seen, then oldest served. Does not mark served.
+function _bankTake(sections, n, nowMs) {
+  var pools = sections.map(function(sec) {
+    var e = _bankEntry(sec);
+    return (e ? e.items.filter(function(it) { return _bankEligible(it, nowMs); }) : []).slice().sort(function(a, b) {
+      return (a.servedAt ? 1 : 0) - (b.servedAt ? 1 : 0) || (a.servedAt || 0) - (b.servedAt || 0) || a.addedAt - b.addedAt;
+    }).map(function(it) { return { key: _bankKey(sec), item: it }; });
+  });
+  var out = [];
+  for (var round = 0; out.length < n; round++) {
+    var any = false;
+    for (var p = 0; p < pools.length && out.length < n; p++) {
+      if (pools[p][round]) { out.push(pools[p][round]); any = true; }
+    }
+    if (!any) break;
+  }
+  return out;
+}
+function _bankMarkServed(refs, nowMs) {
+  refs.forEach(function(r) {
+    var e = S.qbank && S.qbank[r.key];
+    var it = e && e.items.find(function(x) { return x.qid === r.qid; });
+    if (it) it.servedAt = nowMs;
+  });
+}
+function _bankSectionFor(q, sections) {
+  var title = String(q.sourceSection || q.topic || '').trim().toLowerCase();
+  var byDoc = sections.filter(function(s) { return !q.sourceDoc || s.doc === q.sourceDoc; });
+  var hit = byDoc.find(function(s) { return s.title.toLowerCase() === title || s.path.toLowerCase() === title; })
+    || sections.find(function(s) { return s.title.toLowerCase() === title || s.path.toLowerCase() === title; });
+  return hit || (sections.length === 1 ? sections[0] : null);
+}
+function _bankAdd(questions, sections, nowMs) {
+  if (!S.qbank || typeof S.qbank !== 'object') S.qbank = {};
+  var refs = [];
+  questions.forEach(function(q) {
+    var sec = _bankSectionFor(q, sections);
+    if (!sec) return;
+    var key = _bankKey(sec), hash = _hashText(sec.content);
+    if (!S.qbank[key] || S.qbank[key].hash !== hash) S.qbank[key] = { hash: hash, items: [] };
+    var qid = _hashText(String(q.question || '').trim().toLowerCase());
+    var items = S.qbank[key].items;
+    if (!items.some(function(x) { return x.qid === qid; })) {
+      items.push({ qid: qid, q: { question: q.question, answer: q.answer, hint: q.hint || '', topic: q.topic || sec.title, sourceSection: sec.title, sourceDoc: sec.doc, sourceSectionId: sec.id, level: q.level || '', anchor: String(q.anchor || '').trim() }, addedAt: nowMs, servedAt: 0, seen: 0, correct: 0 });
+    }
+    refs.push({ key: key, qid: qid });
+    while (items.length > BANK_PER_SECTION) items.splice(_bankOldestIndex(items), 1);
+  });
+  _bankTrimTotal();
+  return refs;
+}
+function _bankOldestIndex(items) {
+  var at = 0;
+  // Retired questions go first (their text is kept only as a pattern to avoid), then the oldest.
+  var age = function(x) { return (x.retired ? -1e15 : 0) + (x.servedAt || x.addedAt); };
+  items.forEach(function(x, i) { if (age(x) < age(items[at])) at = i; });
+  return at;
+}
+function _bankTrimTotal() {
+  var keys = Object.keys(S.qbank || {}), total = keys.reduce(function(n, k) { return n + S.qbank[k].items.length; }, 0);
+  while (total > BANK_TOTAL) {
+    var worst = null;
+    keys.forEach(function(k) { var it = S.qbank[k].items; if (!it.length) return; var i = _bankOldestIndex(it), t = it[i].servedAt || it[i].addedAt; if (!worst || t < worst.t) worst = { k: k, i: i, t: t }; });
+    if (!worst) break;
+    S.qbank[worst.k].items.splice(worst.i, 1); total--;
+  }
+}
+// A damaged stored bank must never break generation or Settings: keep only well-formed entries.
+function _qbankSanitize(b) {
+  var out = {};
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return out;
+  Object.keys(b).forEach(function(k) {
+    var e = b[k];
+    if (!e || typeof e.hash !== 'string' || !Array.isArray(e.items)) return;
+    var items = e.items.filter(function(it) { return it && typeof it.qid === 'string' && it.q && typeof it.q.question === 'string' && typeof it.q.answer === 'string'; });
+    if (items.length) out[k] = { hash: e.hash, items: items };
+  });
+  return out;
+}
+// ── Question quality (C17 rework): anchored, self-contained questions only ──
+var VAGUE_PATTERNS = [
+  [/\b(?:this|that|these|those)\s+(?:theorem|proposition|lemma|corollary|definition|result|equation|formula|claim|statement|proof|example|exercise|argument|problem|passage|figure|table)s?\b/i, 'points at "this …" without naming it'],
+  [/\b(?:the\s+)?(?:above|following|preceding|previous|aforementioned|given)\s+(?:theorem|proposition|lemma|corollary|definition|result|equation|formula|claim|statement|proof|example|exercise|argument|problem|passage|section|figure|table)s?\b/i, 'refers to "the above/following …"'],
+  [/\b(?:in|from|according to|as (?:stated|shown|given) in)\s+(?:the|your|these)\s+(?:notes|lecture|reading|text|passage|section|material)\b/i, 'relies on "the notes" instead of stating the content'],
+  [/\b(?:equation|eq\.|formula)\s*\(?\d+(?:\.\d+)*\)?/i, 'cites an equation number'],
+  [/\bthe\s+(?:theorem|proposition|lemma|corollary|result)\b(?!\s+(?:of|that|on|for|in|about|which|stating)\b)(?!\s*\()/i, 'says "the theorem" without which one'],
+];
+var ANCHOR_GENERIC = { theorem: 1, proposition: 1, lemma: 1, corollary: 1, definition: 1, result: 1, example: 1, exercise: 1, the: 1, of: 1, and: 1, for: 1, def: 1, thm: 1, prop: 1 };
+function _anchorNamedIn(anchor, question) {
+  var q = String(question || '').toLowerCase();
+  return String(anchor || '').toLowerCase().split(/[^a-z0-9.À-ɏ]+/).filter(function(t) {
+    t = t.replace(/^\.+|\.+$/g, '');
+    return t && !ANCHOR_GENERIC[t] && (t.length >= 4 || /\d/.test(t));
+  }).some(function(t) { return q.indexOf(t.replace(/^\.+|\.+$/g, '')) >= 0; });
+}
+// Reasons a question would leave the student unsure what it asks about; [] = acceptable.
+function _vagueReasons(q) {
+  var text = String((q && q.question) || '');
+  var reasons = VAGUE_PATTERNS.filter(function(p) { return p[0].test(text); }).map(function(p) { return p[1]; });
+  if (reasons.length && q && q.anchor && _anchorNamedIn(q.anchor, text)) return [];
+  return reasons;
+}
+// What the student sees above a question: course · section path · named anchor.
+function _questionProvenance(q) {
+  var course = q && q.sourceDoc && typeof _docCourse === 'function' ? _docCourse(q.sourceDoc) : null;
+  var sec = typeof _sectionForSource === 'function' ? _sectionForSource(q.sourceSection, q.sourceDoc, q.sourceSectionId, false) : null;
+  return [course ? course.name : (q.sourceDoc || ''), sec ? sec.path : (q.sourceSection || q.topic || ''), q.anchor || ''].filter(Boolean);
+}
+function _bankFind(key, qid) {
+  var e = S.qbank && S.qbank[key];
+  return e && Array.isArray(e.items) ? e.items.find(function(x) { return x.qid === qid; }) : null;
+}
+function _bankRetire(key, qid, reason, nowMs) {
+  var it = _bankFind(key, qid);
+  if (!it) return false;
+  it.retired = reason; it.retiredAt = nowMs;
+  return true;
+}
+function _bankRecordOutcome(key, qid, score) {
+  var it = _bankFind(key, qid);
+  if (!it) return;
+  it.seen = (it.seen || 0) + 1;
+  if (score >= 2) it.correct = (it.correct || 0) + 1;
+}
+// Up to n retired questions from these sections, quoted to the model as patterns to avoid.
+function _retiredExamples(sections, n) {
+  var out = [];
+  sections.forEach(function(sec) {
+    var e = S.qbank && S.qbank[_bankKey(sec)];
+    (e && e.items || []).forEach(function(it) { if (it.retired && out.length < (n || 3)) out.push({ reason: it.retired, question: it.q.question }); });
+  });
+  return out;
+}
+// Sections still short of BANK_TARGET available questions, and how many each needs.
+function _bankShortfall(sections, nowMs) {
+  return sections.map(function(s) { return { s: s, need: Math.max(0, BANK_TARGET - _bankAvailable(s, nowMs)) }; }).filter(function(x) { return x.need > 0; });
+}
+
+function saveQbank() { lsSet('sd_qbank', S.qbank || {}); }
+
+function _rotationOpts(insights) {
+  var weak = {};
+  ((insights && insights.weakTopics) || []).forEach(function(w) { weak[String(w.topic || '').toLowerCase()] = true; });
+  return {
+    budget: BATCH_TOKENS, weak: weak,
+    coverage: function(sec) { return (_coverageForSection(sec) || {}).quizzed || 0; },
+    due: function(sec) { return (S.cards || []).filter(function(c) { return c.sourceSectionId === sec.id && !_cardPaused(c) && !isCardSuspended(c) && _isReviewDue(c); }).length; },
+    served: function(sec) { var e = S.qbank && S.qbank[_bankKey(sec)]; return e ? e.items.reduce(function(m, it) { return Math.max(m, it.servedAt || 0); }, 0) : 0; },
+  };
+}
+function setGenEconomy(on) { S.cfg.genEconomy = !!on; saveCfg(); render(); }
+function setDailyTokenCap(v) { S.cfg.dailyTokenCap = Math.max(0, Math.round(Number(v) || 0)); saveCfg(); render(); }
+function clearQbank() {
+  if (!confirm('Clear the question bank? Banked questions will be generated again when needed (this costs tokens).')) return;
+  S.qbank = {}; saveQbank(); render();
+}
+function _tokenEconomySettings() {
+  var t = _usageToday(), prompt = t.in + t.cacheRead + t.cacheWrite;
+  var banked = Object.keys(S.qbank || {}).reduce(function(n, k) { return n + ((S.qbank[k] && S.qbank[k].items) || []).length; }, 0);
+  var econ = _economyModel(), active = getActiveModel();
+  return '<section class="card" aria-labelledby="token-heading"><h2 id="token-heading" class="sh">Token economy</h2>'
+    + '<div class="theme-control"><label for="gen-economy">Question generation</label><select class="inp" id="gen-economy" onchange="setGenEconomy(this.value === \'economy\')">'
+    + '<option value="economy"' + (S.cfg.genEconomy !== false ? ' selected' : '') + '>Economy · fast tier of your provider</option>'
+    + '<option value="selected"' + (S.cfg.genEconomy === false ? ' selected' : '') + '>Selected model</option></select></div>'
+    + '<p class="mode-meta">Questions and cards are generated with <strong>' + esc(econ.name) + '</strong>' + (econ.id !== active.id ? ' (economy)' : '') + '. Grading and explanations always use ' + esc(active.name) + '.</p>'
+    + '<div class="theme-control" style="margin-top:14px"><label for="daily-cap">Daily token cap</label><input class="inp" id="daily-cap" type="number" min="0" step="10000" value="' + (Number(S.cfg.dailyTokenCap) || 0) + '" onchange="setDailyTokenCap(this.value)"></div>'
+    + '<p class="mode-meta">0 = off. Once reached, AI calls stop for the day with a message; nothing is sent.</p>'
+    + '<p class="mode-meta" role="status">Today: ' + t.calls + ' call' + (t.calls === 1 ? '' : 's') + ' · ' + t.total.toLocaleString() + ' tokens (' + t.in.toLocaleString() + ' in, ' + t.out.toLocaleString() + ' out'
+    + (prompt ? ', ' + Math.round(t.cacheRead / prompt * 100) + '% of prompt tokens read from cache' : '') + ')'
+    + (t.est ? ' · ' + t.est + ' streamed call' + (t.est === 1 ? '' : 's') + ' estimated' : '') + '.</p>'
+    + '<div class="row" style="gap:10px;flex-wrap:wrap"><p class="mode-meta" style="margin:0;flex:1">Question bank: ' + banked + ' question' + (banked === 1 ? '' : 's') + ' across ' + Object.keys(S.qbank || {}).length + ' section' + (Object.keys(S.qbank || {}).length === 1 ? '' : 's') + '. Reused after ' + BANK_REUSE_DAYS + ' days; dropped when a section changes. Not included in backups.</p>'
+    + (banked ? '<button class="btn bg btn-sm" onclick="clearQbank()">Clear bank</button>' : '') + '</div></section>';
+}
+function _batchEstimateHtml(ctx, planned) {
+  var plan;
+  try { plan = _batchPlan(ctx, planned, Date.now(), { rotation: _rotationOpts(getScopedAnalyticsInsights()) }); } catch (e) { plan = null; }
+  if (!plan) return '<p class="mode-meta" style="margin:-6px 0 14px">Next session: ' + planned + ' questions · ' + esc(ctx.label) + '</p>';
+  var m = plan.need ? _economyModel() : null;
+  var bits = [planned + ' questions · ' + esc(ctx.label)];
+  if (plan.fromBank.length) bits.push(plan.fromBank.length + ' from your question bank (no tokens)');
+  if (plan.need) bits.push(plan.need + ' new · ≈' + plan.estIn.toLocaleString() + ' tokens in, ≤' + plan.maxOut.toLocaleString() + ' out · ' + esc(m ? m.name : '') + (m && m.id !== getActiveModel().id ? ' (economy)' : ''));
+  else bits.push('no AI call needed');
+  if (plan.rotated) bits.push('rotating: ' + plan.sections.length + ' of ' + plan.totalSections + ' sections this batch (' + esc(plan.sections.slice(0, 3).map(function(x) { return x.title; }).join(', ')) + (plan.sections.length > 3 ? ', …' : '') + ')');
+  var cap = Number(S.cfg.dailyTokenCap) || 0;
+  if (cap) bits.push('today ' + _usageToday().total.toLocaleString() + ' / ' + cap.toLocaleString() + ' tokens');
+  var eligible = (ctx.sections || []).filter(function(x) { return String(x.content || '').length >= 40 && _docAiAllowed(x.doc); });
+  var ready = eligible.length - _bankShortfall(eligible, Date.now()).length;
+  var bank = eligible.length ? '<div class="paused-line" style="margin:0 0 14px"><p>Question bank: ' + ready + ' of ' + eligible.length + ' section' + (eligible.length === 1 ? '' : 's') + ' ready (' + BANK_TARGET + '+ unused questions).</p>'
+    + (ready < eligible.length && hasKey(getActiveModel().prov) ? '<button class="btn bg btn-sm" onclick="prepareBank()">Prepare bank</button>' : '') + '</div>' : '';
+  return '<p class="mode-meta" id="batch-estimate" style="margin:-6px 0 14px">Next batch: ' + bits.join(' · ') + '</p>' + bank;
+}
+function _lastBatchHtml() {
+  var b = S.lastBatch;
+  return '<p class="mode-meta" style="margin:-8px 0 14px">This set: ' + b.fromBank + ' from your bank · ' + b.generated + ' new' + (b.discarded ? ' · ' + b.discarded + ' too vague, discarded' : '')
+    + (b.rotated ? ' · ' + b.sections.length + ' of ' + b.total + ' sections (' + esc(b.sections.slice(0, 3).join(', ')) + (b.sections.length > 3 ? ', …' : '') + ')' : '') + '</p>';
+}
+// One batch plan, shared by the estimate on screen and the request that is sent.
+function _batchPlan(ctx, count, nowMs, opts) {
+  opts = opts || {};
+  var eligible = (ctx.sections || []).filter(function(s) { return String(s.content || '').length >= 40 && _docAiAllowed(s.doc); });
+  var rotated = _estTokens(ctx.text) > ROTATE_AT_TOKENS && eligible.length > 1;
+  var chosen = rotated ? _rotationPick(eligible, opts.rotation) : eligible;
+  var fromBank = chosen.length ? _bankTake(chosen, count, nowMs) : [];
+  var need = Math.max(0, count - fromBank.length);
+  var lacking = chosen.filter(function(s) { return _bankAvailable(s, nowMs) === 0; });
+  var genFrom = rotated ? (lacking.length ? lacking : chosen) : chosen;
+  var text = rotated ? genFrom.map(function(s) { return '### ' + s.doc + ' — ' + s.path + '\n' + s.content; }).join('\n---\n') : ctx.text;
+  return {
+    rotated: rotated, sections: chosen, genSections: genFrom, fromBank: fromBank, need: need, text: text,
+    estIn: need ? _estTokens(contextText(text, true)) + 700 : 0,
+    maxOut: need ? Math.min(16000, Math.max(2400, need * 640)) : 0,
+    totalSections: eligible.length,
+  };
+}
+
+// Provider usage → one shape. Cache fields are what the provider reports, never inferred.
+function _anthropicUsage(u) { u = u || {}; return { in: u.input_tokens || 0, out: u.output_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0 }; }
+function _openaiUsage(u) { u = u || {}; var cached = (u.prompt_tokens_details && u.prompt_tokens_details.cached_tokens) || 0; return { in: Math.max(0, (u.prompt_tokens || 0) - cached), out: u.completion_tokens || 0, cacheRead: cached, cacheWrite: 0 }; }
+function _googleUsage(u) { u = u || {}; var cached = u.cachedContentTokenCount || 0; return { in: Math.max(0, (u.promptTokenCount || 0) - cached), out: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0), cacheRead: cached, cacheWrite: 0 }; }
+// Usage ledger: one row per call. Estimated rows (streaming) are flagged.
+function _logUsage(modelId, task, u, estimated) {
+  if (!Array.isArray(S.usageLog)) S.usageLog = [];
+  S.usageLog.push({ ts: Date.now(), model: modelId, task: task || '', in: u.in || 0, out: u.out || 0, cacheRead: u.cacheRead || 0, cacheWrite: u.cacheWrite || 0, est: !!estimated });
+  if (S.usageLog.length > USAGE_LOG_MAX) S.usageLog = S.usageLog.slice(-USAGE_LOG_MAX);
+  lsSet('sd_usagelog', S.usageLog);
+}
+// Streaming responses carry no usage we read, so the row is an estimate (chars/4) and says so.
+function _logStream(modelId, task, sys, user, text) {
+  _logUsage(modelId, task, { in: _estTokens(sys + _flatUser(user)), out: _estTokens(text) }, true);
+  return text;
+}
+function _usageToday(nowMs) {
+  var day = new Date(nowMs || Date.now()).toDateString(), t = { calls: 0, in: 0, out: 0, cacheRead: 0, cacheWrite: 0, est: 0 };
+  (S.usageLog || []).forEach(function(r) {
+    if (new Date(r.ts).toDateString() !== day) return;
+    t.calls++; t.in += r.in; t.out += r.out; t.cacheRead += r.cacheRead; t.cacheWrite += r.cacheWrite; if (r.est) t.est++;
+  });
+  t.total = t.in + t.out + t.cacheRead + t.cacheWrite;
+  return t;
+}
+function _capCheck(nowMs) {
+  var cap = Number(S.cfg && S.cfg.dailyTokenCap) || 0;
+  if (cap > 0 && _usageToday(nowMs).total >= cap) {
+    var e = new Error('Daily token cap reached (' + cap.toLocaleString() + ' tokens). Nothing was sent. Raise the cap in Settings › Token economy, or continue tomorrow.');
+    e.capReached = true; throw e;
+  }
+}
+
+// Economy generation: the Fast tier of the active model's provider, never another provider,
+// never cloud for a local model. Grading and explanations keep the selected model.
+function _economyModel() {
+  var active = getActiveModel();
+  if (!active || (S.cfg && S.cfg.genEconomy === false)) return active;
+  if (active.tier === 'Fast' || active.tier === 'Free' || active.prov === 'openai-compatible') return active;
+  var fast = MODELS.find(function(m) { return m.prov === active.prov && m.tier === 'Fast' && !m.optIn && hasKey(m.prov) && !isModelDead(m); });
+  return fast || active;
 }
 
 // ── Model validation ────────────────────────────────────────────────────────
@@ -3332,7 +3679,7 @@ async function _generateWeakTopicQs(N) {
   var items = _validateAndFixSections(await genStructured({
     sys: 'Generate exactly ' + count + ' quiz questions specifically targeting these weak topics: ' + topicStr + '. Reply ONLY with a valid JSON array:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"one of the given topics","sourceSection":"exact section heading","sourceDoc":"exact document name"}]' + topicConstraint,
     user: 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text),
-    max: Math.min(16000, Math.max(2000, count * 640)), temp: 0.7, schema: JSON_SCHEMAS.quizList, task: 'generation', stream: false,
+    max: Math.min(16000, Math.max(2000, count * 640)), temp: 0.7, schema: JSON_SCHEMAS.quizList, task: 'question-gen', stream: false,
     parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc']); },
   })).slice(0, N);
   return items.map(function(q, i) {
@@ -4169,8 +4516,9 @@ function renderQuiz() {
     + (S.queue.length ? '<div class="prog" style="margin-bottom:18px"><div class="pf" style="width:' + Math.round((S.qi+1)/S.queue.length*100) + '%;background:var(--gold)"></div></div>' : '');
 
   var q = S.queue[S.qi];
+  if (q && S.lastBatch && S.qi === 0) header += _lastBatchHtml();
   if (!q) {
-    return warn + header + picker + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:-6px 0 14px">Next session: ' + planned + ' questions · ' + esc(ctx.label) + '</p>'
+    return warn + header + picker + _batchEstimateHtml(ctx, planned)
       + empty(SVG_ICONS.check, 'Ready to quiz?', 'Click Generate to pull questions from your documents');
   }
 
@@ -4185,11 +4533,16 @@ function renderQuiz() {
   }
 
   var levelBadge = q.level && q.level !== 'recall' ? ' <span class="bdg bdg-neutral">' + esc(q.level) + '</span>' : '';
+  var prov = _questionProvenance(q);
   var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
-    + '<div class="rowsb" style="margin-bottom:' + (q.topic || q.sourceSection ? '10px' : '0') + '">'
-    + '<div>' + (q.topic ? badge(q.topic, 'var(--info)') : '') + (q.sourceSection ? _srcCiteLink(q.sourceSection, q.sourceDoc, q.sourceSectionId) : '') + levelBadge + '</div>'
-    + (!S.result && !_gradingStream ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--dim)" title="Remove this question" onclick="deleteQ()">Remove</button>' : '')
-    + '</div>'
+    + '<div class="rowsb q-head">'
+    + '<p class="q-prov" title="Course · section · what this question is about">' + (prov.length ? prov.map(esc).join(' <span aria-hidden="true">·</span> ') : 'Source not recorded') + levelBadge + '</p>'
+    + '<div class="row q-flags">'
+    + (q.sourceSection ? _srcCiteLink(q.sourceSection, q.sourceDoc, q.sourceSectionId) : '')
+    + (!_gradingStream ? '<button class="btn bg btn-sm" title="Unclear what this refers to: retire it and avoid the pattern" onclick="flagQ(\'vague\')">Vague</button>'
+      + '<button class="btn bg btn-sm" title="Incorrect or not from your notes: retire it" onclick="flagQ(\'wrong\')">Wrong</button>' : '')
+    + (!S.result && !_gradingStream ? '<button class="btn bg btn-sm" title="Skip this question for now" onclick="deleteQ()">Remove</button>' : '')
+    + '</div></div>'
     + questionDisplay
     + (q.hint ? '<div style="margin-top:14px;border-top:1px solid var(--brd);padding-top:12px">'
       + '<button class="btn bg btn-sm" style="font-size:12px;color:var(--mut)" onclick="toggleHint()">' + (_hintShown ? 'Hide hint' : 'Show hint') + '</button>'
@@ -5456,6 +5809,8 @@ function renderSettings() {
     + '<p id="quant-pause-status" class="mode-meta" role="status">' + (S.quantPaused
         ? 'Paused: quant cards (' + S.cards.filter(_isQuantCard).length + ') stay out of review, due counts, the daily new-card limit and suggestions. Their schedules, banks and drill history are kept unchanged.'
         : 'Active: cards added from quant drills are reviewed with the rest of your deck.') + '</p></section>'
+
+    + _tokenEconomySettings()
 
     + '<div class="card" style="margin-bottom:16px;border-left:3px solid ' + am.col + '">'
     + '<div class="rowsb"><div><p class="sh" style="margin-bottom:4px">Active model</p>'
@@ -9668,6 +10023,7 @@ async function _visionOcrPages(file, badPageNums) {
   // Vision OCR requires a frontier model (Anthropic or OpenAI with vision)
   var visionProv = ['anthropic', 'openai'].indexOf(model.prov) >= 0 ? model.prov : null;
   if (!visionProv || !hasKey(model.prov) || isModelDead(model)) return {};
+  try { _capCheck(); } catch (capErr) { toast(capErr.message); return {}; } // C17: OCR is metered like every other call
 
   // Process up to 6 bad pages in parallel
   var toProcess = badPageNums.slice(0, 6);
@@ -9689,6 +10045,7 @@ async function _visionOcrPages(file, badPageNums) {
         });
         if (resp.ok) {
           var d = await resp.json();
+          _logUsage(model.id, 'vision', _anthropicUsage(d.usage), false);
           text = (d.content && d.content[0] && d.content[0].text) || '';
         }
       } else {
@@ -9702,6 +10059,7 @@ async function _visionOcrPages(file, badPageNums) {
         });
         if (resp2.ok) {
           var d2 = await resp2.json();
+          _logUsage(model.id, 'vision', _openaiUsage(d2.usage), false);
           text = (d2.choices && d2.choices[0] && d2.choices[0].message && d2.choices[0].message.content) || '';
         }
       }
@@ -9860,42 +10218,132 @@ async function genQuiz() {
   var count = quizQuestionCount(ctx.text);
   startAnalyticsSession();
   var insights = getScopedAnalyticsInsights();
-  var weakHint = insights.weakTopics.length
-    ? '\n\nPrioritize questions on these weak topics (student struggles here): ' + insights.weakTopics.slice(0, 3).map(function(w) { return w.topic + ' (' + w.accuracy + '% accuracy)'; }).join(', ') + '.'
+  var now = Date.now();
+  // C17: one plan drives both the on-screen estimate and what is sent.
+  var plan = _batchPlan(ctx, count, now, { rotation: _rotationOpts(insights) });
+  var queue = plan.fromBank.map(function(r) { return Object.assign({}, r.item.q, { bankKey: r.key, bankQid: r.item.qid }); });
+  var discarded = 0;
+  if (plan.need > 0) {
+    showSpin('Generating ' + plan.need + ' questions' + (queue.length ? ' (' + queue.length + ' from your bank)' : '') + '…');
+    try {
+      var got = await _generateBankQuestions({ ctx: ctx, sections: plan.genSections, text: plan.text, need: plan.need, maxOut: plan.maxOut, rotated: plan.rotated, totalSections: plan.totalSections, insights: insights, now: now });
+      discarded = got.discarded;
+      queue = queue.concat(got.fresh);
+    } catch(e) {
+      if (!queue.length) { toast('Question generation failed: ' + e.message); hideSpin(); render(); return; }
+      toast('New questions were not generated (' + String(e.message).slice(0, 80) + '); continuing with ' + queue.length + ' from your bank.');
+    }
+  }
+  _bankMarkServed(queue.filter(function(q) { return q.bankKey; }).map(function(q) { return { key: q.bankKey, qid: q.bankQid }; }), now);
+  saveQbank();
+  S.lastBatch = { rotated: plan.rotated, sections: plan.sections.map(function(s) { return s.title; }), fromBank: plan.fromBank.length, generated: Math.max(0, queue.length - plan.fromBank.length), discarded: discarded, total: plan.totalSections };
+  if (!queue.length) { toast(discarded ? 'Every generated question was too vague to use and was discarded. Try again, or narrow the scope.' : 'No questions were produced.'); hideSpin(); render(); return; }
+  S.queue = queue.map(function(q, i) { return Object.assign({ id: Date.now()+i }, q); });
+  S.qi = 0; S.ans = ''; S.result = null; S.missedQOffer = null; _hintShown = false;
+  if (S.tab === 'study' && !S.studyIntent) S.studyIntent = 'drill';
+  hideSpin(); render();
+}
+
+// Generate `need` anchored questions from these sections, drop vague ones, bank the rest.
+// Returns { fresh: [question with bankKey/bankQid], discarded }. Shared by genQuiz and prepareBank.
+async function _generateBankQuestions(o) {
+  var genTitles = o.sections.map(function(s) { return s.title; }).filter(function(t, i, arr) { return arr.indexOf(t) === i; });
+  var weak = (o.insights && o.insights.weakTopics) || [];
+  var weakHint = weak.length
+    ? '\n\nPrioritize questions on these weak topics (student struggles here): ' + weak.slice(0, 3).map(function(w) { return w.topic + ' (' + w.accuracy + '% accuracy)'; }).join(', ') + '.'
     : '';
-  var sectionTitles = ctx.sections ? ctx.sections.map(function(s) { return s.title; }).filter(function(t, i, a) { return a.indexOf(t) === i; }) : [];
-  var topicConstraint = sectionTitles.length
-    ? '\n\nFor the "topic" field, use ONLY one of these section headings (exact text): ' + sectionTitles.slice(0, 20).map(function(t) { return '"' + t + '"'; }).join(', ') + '.'
+  var topicConstraint = genTitles.length
+    ? '\n\nFor the "topic" and "sourceSection" fields, use ONLY one of these section headings (exact text): ' + genTitles.slice(0, 20).map(function(t) { return '"' + t + '"'; }).join(', ') + '.'
     : '';
-  var underCovered = _undercoveredSections('quizzed', 4).filter(function(t) { return sectionTitles.indexOf(t) >= 0; });
+  var underCovered = o.rotated ? [] : _undercoveredSections('quizzed', 4).filter(function(t) { return genTitles.indexOf(t) >= 0; });
   var coverageHint = underCovered.length
     ? '\n\nThese sections have NOT been quizzed yet or are under-tested — prioritize them: ' + underCovered.map(function(t) { return '"' + t + '"'; }).join(', ') + '.'
     : '';
-  var qMax = Math.min(16000, Math.max(2400, count * 640));
+  var avoid = _retiredExamples(o.sections, 3);
+  var avoidHint = avoid.length
+    ? '\n\nThe student flagged these earlier questions from this material; do not repeat their pattern:\n' + avoid.map(function(x) { return '- (' + x.reason + ') ' + x.question; }).join('\n')
+    : '';
   // G2: Bloom-tiered question mix: ~50% recall, ~30% apply, ~20% analyze
   var bloomInstr = '\n\nTag each question with a "level" field: "recall" for definitions/facts, "apply" for using concepts in a new context or calculation, "analyze" for multi-step reasoning or comparing ideas. Aim for a mix: at least 1-2 "apply" or "analyze" questions per set. Multi-step problems should include intermediate steps in the answer.';
-  var quizSys = _personaSys() + 'You are a rigorous academic tutor. Generate exactly ' + count + ' questions that test deep understanding. If a selected section is provided, focus questions on that primary section. Use dependency context only when a question needs earlier definitions, prerequisites, notation, or assumptions; do not ignore dependencies that are required to answer correctly. Use LaTeX delimiters for math when helpful, such as \\(...\\) for inline math and $$...$$ for display math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"question":"...","hint":"short nudge","answer":"model answer","topic":"subject area","sourceSection":"exact section heading","sourceDoc":"exact document name","level":"recall|apply|analyze"}]' + weakHint + coverageHint + topicConstraint + bloomInstr;
-  var quizUser = 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text);
-  showSpin('Generating ' + count + ' questions\u2026');
+  // Stable system prompt (cacheable). Anchoring rules come first: a question must make sense on its own.
+  var sys = _personaSys() + 'You are a rigorous academic tutor. Generate the number of questions requested at the end of the message, testing deep understanding. '
+    + 'Every question must be self-contained: name what it tests exactly as the notes name it (for example "Theorem 3.2 (Lagrange)", "the definition of a normal subgroup", "Durkheim\'s concept of a social fact"), restate any hypotheses or setup the student needs, and never write "this theorem", "the proposition above", "the following", "in the notes" or an equation number without saying which result it is. '
+    + 'Put that name in an "anchor" field: the label or name used in the notes (e.g. "Proposition 2.4", "Definition: group action"). '
+    + 'If a selected section is provided, focus questions on that primary section. Use dependency context only when a question needs earlier definitions, prerequisites, notation, or assumptions; do not ignore dependencies that are required to answer correctly. Use LaTeX delimiters for math when helpful, such as \\(...\\) for inline math and $$...$$ for display math. Reply ONLY with a valid JSON array. No prose, markdown, bullets, comments, or unescaped quotation marks inside values:\n[{"question":"...","anchor":"name of the result or concept as in the notes","hint":"short nudge","answer":"model answer","topic":"subject area","sourceSection":"exact section heading","sourceDoc":"exact document name","level":"recall|apply|analyze"}]' + bloomInstr;
+  var user = 'Study scope: ' + o.ctx.label + (o.rotated ? ' (this batch: ' + genTitles.length + ' of ' + o.totalSections + ' sections)' : '') + '\n\nStudy material:\n' + contextText(o.text)
+    + VOLATILE_MARK + 'Generate exactly ' + o.need + ' questions.' + weakHint + coverageHint + topicConstraint + avoidHint;
   var _qTokens = 0;
+  var items = await genStructured({
+    sys: sys, user: user, max: o.maxOut, temp: 0.7, schema: JSON_SCHEMAS.quizList,
+    task: 'question-gen', stream: true,
+    onChunk: function(partial) {
+      _qTokens++;
+      if (_qTokens % 20 === 0) {
+        var el = document.getElementById('spin-msg');
+        if (el) el.textContent = 'Generating… (' + partial.length + ' chars)';
+      }
+    },
+    parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc','anchor']); },
+  });
+  var all = _validateAndFixSections(items);
+  var clear = all.filter(function(q) { return !_vagueReasons(q).length; });
+  var refs = _bankAdd(clear, o.sections, o.now);
+  var fresh = clear.map(function(q) {
+    var qid = _hashText(String(q.question || '').trim().toLowerCase());
+    var ref = refs.find(function(r) { return r.qid === qid; });
+    return ref ? Object.assign({}, q, { bankKey: ref.key, bankQid: ref.qid }) : q;
+  });
+  return { fresh: fresh, discarded: all.length - clear.length };
+}
+
+// Fill every AI-allowed section in scope to BANK_TARGET available questions, in rotation-sized
+// calls. Asks first with an estimate; stops at the daily cap; at most PREPARE_MAX_CALLS per click.
+async function prepareBank() {
+  if (!S.docs.length) return;
+  if (!hasKey(getActiveModel().prov)) { toast('Add an API key in Settings first.'); return; }
+  var ctx = studyContext(), now = Date.now();
+  var eligible = (ctx.sections || []).filter(function(s) { return String(s.content || '').length >= 40 && _docAiAllowed(s.doc); });
+  var short = _bankShortfall(eligible, now);
+  if (!short.length) { toast('The bank already has ' + BANK_TARGET + ' ready questions for every section in this scope.'); return; }
+  var shortTokens = short.reduce(function(n, x) { return n + _estTokens(x.s.content); }, 0);
+  var calls = Math.min(PREPARE_MAX_CALLS, Math.max(1, Math.ceil(shortTokens / BATCH_TOKENS)));
+  var m = _economyModel();
+  if (!confirm('Prepare the question bank for ' + short.length + ' section' + (short.length === 1 ? '' : 's') + ' in ' + ctx.label + '?\n\n'
+    + 'About ' + calls + ' call' + (calls === 1 ? '' : 's') + ' to ' + m.name + ', roughly ' + (shortTokens + calls * 700).toLocaleString() + ' input tokens'
+    + (short.length && calls === PREPARE_MAX_CALLS ? ' (this click stops after ' + PREPARE_MAX_CALLS + ' calls; press again to continue)' : '') + '.\n'
+    + 'Questions are banked, not shown now, and served in later Free Recall sets.')) return;
+  var insights = getScopedAnalyticsInsights(), made = 0, dropped = 0, done = 0;
   try {
-    var qItems = await genStructured({
-      sys: quizSys, user: quizUser, max: qMax, temp: 0.7, schema: JSON_SCHEMAS.quizList,
-      task: 'generation', stream: true,
-      onChunk: function(partial) {
-        _qTokens++;
-        if (_qTokens % 20 === 0) {
-          var el = document.getElementById('spin-msg');
-          if (el) el.textContent = 'Generating\u2026 (' + partial.length + ' chars)';
-        }
-      },
-      parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc']); },
-    });
-    S.queue = _validateAndFixSections(qItems).map(function(q, i) { return Object.assign({ id: Date.now()+i }, q); });
-    S.qi = 0; S.ans = ''; S.result = null; S.missedQOffer = null; _hintShown = false;
-    if (S.tab === 'study' && !S.studyIntent) S.studyIntent = 'drill';
-  } catch(e) { toast('Question generation failed: ' + e.message); }
-  finally { hideSpin(); render(); }
+    for (var i = 0; i < PREPARE_MAX_CALLS; i++) {
+      now = Date.now();
+      var left = _bankShortfall(eligible, now);
+      if (!left.length) break;
+      var pick = _rotationPick(left.map(function(x) { return x.s; }), _rotationOpts(insights));
+      var need = Math.min(16, pick.reduce(function(n, s) { return n + Math.max(0, BANK_TARGET - _bankAvailable(s, now)); }, 0));
+      showSpin('Preparing bank … call ' + (i + 1) + ' · ' + made + ' questions banked');
+      var text = pick.map(function(s) { return '### ' + s.doc + ' — ' + s.path + '\n' + s.content; }).join('\n---\n');
+      var got = await _generateBankQuestions({ ctx: ctx, sections: pick, text: text, need: need, maxOut: Math.min(16000, Math.max(2400, need * 640)), rotated: true, totalSections: eligible.length, insights: insights, now: now });
+      made += got.fresh.filter(function(q) { return q.bankKey; }).length; dropped += got.discarded; done++;
+      saveQbank();
+      if (!got.fresh.length) break; // nothing usable came back: stop rather than spend more
+    }
+  } catch (e) {
+    toast('Bank preparation stopped: ' + String(e.message).slice(0, 120));
+  } finally {
+    saveQbank(); hideSpin();
+    var remaining = _bankShortfall(eligible, Date.now()).length;
+    toast('Banked ' + made + ' question' + (made === 1 ? '' : 's') + ' in ' + done + ' call' + (done === 1 ? '' : 's') + (dropped ? ' · ' + dropped + ' too vague, discarded' : '') + (remaining ? ' · ' + remaining + ' section' + (remaining === 1 ? '' : 's') + ' still short' : ' · every section ready') + '.');
+    render();
+  }
+}
+
+// Student feedback on a question: retire it from the bank for good and drop it from this set.
+function flagQ(reason) {
+  var q = S.queue[S.qi];
+  if (!q) return;
+  if (q.bankKey) { _bankRetire(q.bankKey, q.bankQid, reason, Date.now()); saveQbank(); }
+  toast('Flagged as ' + reason + '. It will not be asked again' + (q.bankKey ? ', and new questions for this section will avoid the pattern.' : '.'));
+  deleteQ();
 }
 
 async function submitQ() {
@@ -10086,7 +10534,7 @@ async function genCloze() {
     var items = await genStructured({
       sys: 'You are a study-card generator. Extract ' + count + ' cloze-deletion items from the notes. Each item must be a real sentence from the notes with ONE key term blanked out. Use "___" as the blank placeholder. Reply ONLY with a valid JSON array:\n[{"sentence":"The _____ is defined as...","blank":"exact term replaced","hint":"one-word nudge","topic":"topic","sourceSection":"section heading","sourceDoc":"exact document name"}]' + topicConstraint,
       user: 'Study scope: ' + ctx.label + '\n\nStudy material:\n' + contextText(ctx.text),
-      max: Math.min(6000, Math.max(2000, count * 400)), temp: 0.5, schema: schema, task: 'generation',
+      max: Math.min(6000, Math.max(2000, count * 400)), temp: 0.5, schema: schema, task: 'question-gen',
       parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['sentence', 'blank'], ['hint', 'topic', 'sourceSection', 'sourceDoc']); },
     });
     S.queue = _validateAndFixSections(items).map(function(q, i) {
@@ -10124,7 +10572,7 @@ async function genCards() {
   try {
     var cardItems = await genStructured({
       sys: cardSys, user: cardUser, max: 6000, temp: 0.7, schema: JSON_SCHEMAS.cardList,
-      task: 'generation', stream: true,
+      task: 'question-gen', stream: true,
       onChunk: function(partial) {
         _cTokens++;
         if (_cTokens % 20 === 0) {

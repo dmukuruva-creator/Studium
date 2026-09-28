@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
 
-const { grab } = require('./_grab');
+const { grab, economySource } = require('./_grab');
 
 let passed = 0, failed = 0;
 function ok(name, cond, detail) {
@@ -70,6 +70,7 @@ function toast() {}
 function _schemaPayload(s) { return { name: 'x', schema: {}, unwrap: null }; }
 function _schemaText(v) { return v; }
 if (!havePredicate) global.modelAcceptsSampling = function () { return true; };
+eval(economySource());
 eval(grab('apiAnthropic'));
 
 async function bodyFor(modelId, temperature) {

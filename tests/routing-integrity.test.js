@@ -2,6 +2,7 @@
 // No network or credentials: adversarial routing fixtures.
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const { economySource } = require('./_grab');
 const src = fs.readFileSync('studium.html', 'utf8');
 function grab(name) {
   const at = src.search(new RegExp('\\n(?:async )?function ' + name + '\\(')) + 1;
@@ -20,6 +21,7 @@ const ctx = { S:{cfg:{activeModel:'chosen',autoFallback:false}}, MODELS:[chosen,
   gradePayload:()=>({sys:'s',user:'u',max:10}), console,
 };
 vm.createContext(ctx);
+vm.runInContext(economySource(), ctx);
 for(const n of ['modelRole','getModelPriority','_tierRank','_fallbackCandidates','validateModels','isModelDead','streamGenerate','streamGrade','isFatal','shouldFallback']) vm.runInContext(grab(n),ctx);
 (async()=>{
   await ctx.validateModels();

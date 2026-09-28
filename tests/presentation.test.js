@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const src = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-const { grab } = require('./_grab');
+const { grab, economySource } = require('./_grab');
 function tryGrab(ctx, name) { try { vm.runInContext(grab(name), ctx); return true; } catch (e) { return false; } }
 
 let pass = 0, fail = 0;
@@ -154,6 +154,7 @@ t('T4 the note reader routes through the shared pass', /math-rich[^\n]*_mathNorm
     const ctx = { S: { cfg: Object.assign({ autoFallback: true, routingMode: 'hybrid', usage: {} }, cfg) }, _deadModels: new Set(),
       saveCfg: () => {}, toast: m => toasts.push(m), console: { warn: () => {} }, setTimeout: f => f() };
     vm.createContext(ctx);
+    vm.runInContext(economySource(), ctx);
     vm.runInContext(src.slice(mstart, mend).replace('const MODELS', 'var MODELS'), ctx);
     ['hasKeyValue', 'hasKey', 'getModel', 'getActiveModel', 'modelRole', 'getModelPriority', '_tierRank', '_fallbackCandidates', 'getModelTryList',
      'isModelDead', 'isFatal', 'shouldFallback', 'isRetryable', 'withRetry', 'callAI', '_routeNote'].forEach(n => tryGrab(ctx, n));
@@ -179,6 +180,7 @@ t('T4 the note reader routes through the shared pass', /math-rich[^\n]*_mathNorm
     const ctx = { S: { cfg: Object.assign({ activeModel: active, autoFallback: true }, keys) }, _deadModels: new Set(), _liveModelIds: {},
       saveCfg: () => {}, toast: m => toasts.push(m), render: () => {} };
     vm.createContext(ctx);
+    vm.runInContext(economySource(), ctx);
     vm.runInContext(src.slice(mstart, mend).replace('const MODELS', 'var MODELS'), ctx);
     ['hasKeyValue', 'hasKey', 'getModel', 'getActiveModel', 'modelRole', '_tierRank', '_fallbackCandidates', 'validateModels'].forEach(n => tryGrab(ctx, n));
     ctx.fetch = async (url) => { const prov = url.split('/').pop(); return { ok: true, json: async () => ({ models: ctx.MODELS.filter(m => m.prov === prov && dead.indexOf(m.id) < 0).map(m => m.id) }) }; };

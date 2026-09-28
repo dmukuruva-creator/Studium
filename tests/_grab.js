@@ -47,4 +47,14 @@ function grab(name, src = SRC) {
 // Self-check: a regex literal after a keyword must not be read as division (cycle 13 audit).
 if (grab('f', 'function f(s) {\n  return /}/.test(s);\n}\n') !== 'function f(s) {\n  return /}/.test(s);\n}\n') throw new Error('_grab: regex after keyword mis-extracted');
 
-module.exports = { SRC, grab };
+// C17: the token-economy helpers that callAI and every transport now call (cap check, volatile
+// split, usage normalisers, ledger). Fixtures that load those functions load these with them.
+const ECONOMY_HELPERS = ['_estTokens', '_splitVolatile', '_flatUser', '_anthropicUserContent', '_anthropicUsage',
+  '_openaiUsage', '_googleUsage', '_logUsage', '_logStream', '_usageToday', '_capCheck'];
+function economySource(src = SRC) {
+  return src.slice(src.indexOf('var ROTATE_AT_TOKENS'), src.indexOf('function _estTokens'))
+    + "var lsSet = typeof lsSet === 'function' ? lsSet : function() {};\n"
+    + ECONOMY_HELPERS.map((n) => grab(n, src)).join('');
+}
+
+module.exports = { SRC, grab, economySource };

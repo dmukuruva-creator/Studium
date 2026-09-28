@@ -10,7 +10,7 @@ const ctx = { console, Set, AbortController, TextDecoder, Uint8Array,
   S: { cfg: { autoFallback:false, activeModel:'gpt-6-sol' } },
   fetch: async (url, opts) => { sent = { url, body:JSON.parse(opts.body) }; return {ok:true, json:async()=>({choices:[{message:{content:'answer'}}],content:[{type:'text',text:'answer'}],candidates:[{content:{parts:[{thought:true,text:'hidden'},{text:'answer'}]}}]})}; },
   gradePayload:()=>({sys:'system',user:'user',max:100}),
-  _sig:()=>undefined, toast:()=>{}, pj:JSON.parse, extractErrMsg:()=>'',
+  lsSet:()=>{}, _sig:()=>undefined, toast:()=>{}, pj:JSON.parse, extractErrMsg:()=>'',
   hasKey:()=>true, isModelDead:()=>false, getPreferredModel:()=>selected, _announceRoute:()=>{},
   _readSSE:async()=> 'answer', isFatal:()=>false,
   _schemaPayload:s=>({name:'fixture',schema:s.schema}), _schemaText:x=>x,
@@ -20,7 +20,8 @@ const ctx = { console, Set, AbortController, TextDecoder, Uint8Array,
 vm.createContext(ctx);
 const registry = source.slice(source.indexOf('const MODELS = ['),source.indexOf('// Sampling parameters'));
 vm.runInContext(registry + '\nthis.registry=MODELS; this.aliases=MODEL_ID_ALIASES;',ctx);
-for(const name of ['modelAcceptsSampling','openAIRequest','_googleSchema','apiOpenAI','apiGoogle','apiAnthropic','streamGrade','streamGenerate','_visionOcrPages']) vm.runInContext(grab(name),ctx);
+vm.runInContext(source.slice(source.indexOf('var ROTATE_AT_TOKENS'), source.indexOf("function _estTokens")), ctx);
+for(const name of ['_estTokens','_splitVolatile','_flatUser','_anthropicUserContent','_anthropicUsage','_openaiUsage','_googleUsage','_logUsage','_logStream','_usageToday','_capCheck','modelAcceptsSampling','openAIRequest','_googleSchema','apiOpenAI','apiGoogle','apiAnthropic','streamGrade','streamGenerate','_visionOcrPages']) vm.runInContext(grab(name),ctx);
 (async()=>{
   for(const id of ['gpt-6-sol','gpt-6-luna','gpt-6-astra']) {
     selected={id,prov:'openai'};
