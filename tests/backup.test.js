@@ -12,7 +12,7 @@ if (start < 0 || end < 0) throw new Error('Could not extract backup implementati
 const local = new Map();
 const writes = [];
 const seed = {
-  docs: [{ name: 'notes', content: 'x' }], cards: [{ id: 'c1', front: 'q', sourceDoc: 'notes', sourceSection: 'Intro', sourceSectionId: 'sec-x' }], cmap: { nodes: [] },
+  docs: [{ name: 'notes', content: 'x', weeks: ['3', 'Unit 2'] }], cards: [{ id: 'c1', front: 'q', sourceDoc: 'notes', sourceSection: 'Intro', sourceSectionId: 'sec-x' }], cmap: { nodes: [] },
   hist: [{ id: 'h1', ts: 1 }], subjects: [{ id: 's1', name: 'Math' }], subjectDocKey: 'notes',
   extractWarnings: [{ page: 2 }], coverage: { 'cov2|notes|sec-x': { quizzed: 1 } },
   quantBanks: [{ id: 'b1', items: [] }], quantBankFile: 'bank.json', quantLog: [{ ts: 2 }],
@@ -137,6 +137,7 @@ function ok(name, condition, detail) {
   const restoredCfg = JSON.parse(local.get('sd_cfg'));
   ok('token cap and economy survive durable restore/reload', restoredCfg.dailyTokenCap === 50000 && restoredCfg.genEconomy === false);
   ok('all four IndexedDB-backed stores finish before apply resolves', writes.join(',') === 'docs,cards,cmap,hist', writes.join(','));
+  ok('week metadata survives a backup round trip', context.S.docs[0].weeks.join(',') === '3,Unit 2');
   ok('documents/cards/history/cmap restore', context.S.docs[0].name === 'notes' && context.S.cards[0].id === 'c1' && context.S.cards[0].sourceSectionId === 'sec-x' && context.S.hist[0].id === 'h1' && Array.isArray(context.S.cmap.nodes));
   ok('Quant/interview/speed/checkpoint state restores', context.S.quantBanks[0].id === 'b1' && context.S.quantItemStats.q1.seen === 1 && context.S.nextInterview.firm === 'X' && context.S.speedLog[0].val === 42 && context.S.checkpointLog[0].week === '2026-W35');
   ok('profile/coverage/subject identity restore', context.S.profile.goal === 'proofs' && context.S.coverage['cov2|notes|sec-x'].quizzed === 1 && context.S.subjectDocKey === 'notes');

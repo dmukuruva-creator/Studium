@@ -8,6 +8,19 @@ The top-bar Pomodoro can also be bound to a dispatched or ad-hoc task. Completed
 focus sessions are kept locally, remain visible in Progress, and are exported idempotently to the
 canonical System metrics JSONL file. Studium reads task identity but never edits the task store.
 
+## Study a week
+
+Import notes in **Library → Documents**, then confirm the suggested course and week.
+Blank weeks stay unassigned; unit labels and documents spanning several weeks are supported.
+Open a week beneath its course to see notes, saved material and named coverage gaps.
+**Practice saved material** needs no provider: attempt, check the reference and self-rate.
+Self-ratings are logged separately from checked correctness; they do not establish proof validity.
+
+For an AI-allowed course, **Prepare week with AI…** previews sources, the effective model and a
+maximum request/token allowance. Only gaps are prepared. Successful sections survive partial
+failure; exhausted sections need a new, explicitly confirmed retry budget. No background top-ups.
+The existing full-library/course/document/section scopes remain available for cumulative study.
+
 ## Run locally
 
 Studium must be served over HTTP (not opened as `file://`) so PDF.js and API calls work correctly.

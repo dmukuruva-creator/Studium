@@ -31,7 +31,9 @@ or said no runtime code had changed, is obsolete.
 For the live review gate use `.cycle/STATE.md`. Cycles 15–17 are committed. Cycle 18
 closes source attribution, durable rejection, token reservations and audit findings, including
 ungraded exams, OCR permission and restoring cap settings. Evidence and limits are in
-`.cycle/cycles/cycle-18/REPORT.md`. Weekly intake is the approved next cycle (19).
+`.cycle/cycles/cycle-18/REPORT.md`. Cycle 19 adds course/week confirmation, week coverage, finite manual practice and bounded
+optional preparation. Engineering verification is in `.cycle/cycles/cycle-19/REPORT.md`;
+the representative real-study pilot remains unmeasured. Navigation consolidation is next (20).
 
 ## Evidence still needed
 

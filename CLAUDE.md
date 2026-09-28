@@ -37,7 +37,7 @@ node tests/sections.test.js      # heading discipline, list items, .tex markers 
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
 node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 9
-node tests/backup.test.js        # complete validated restore — 21
+node tests/backup.test.js        # complete validated restore — 22
 node tests/diagnostics.test.js   # provider/grader truth states — 12
 node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
 node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
@@ -69,6 +69,7 @@ node tests/cap-reservations.test.js   # concurrent reservations, failed storage 
 node tests/exam-ungraded.test.js      # unavailable grading is not a wrong answer
 node tests/import-permission.test.js # OCR requires exact-file permission
 node tests/retirement-attribution.test.js # source identity and durable rejection
+node tests/weekly-flow.test.js        # week scopes, no-AI practice, bounded preparation/recovery
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export

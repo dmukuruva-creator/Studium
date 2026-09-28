@@ -576,6 +576,7 @@ const S = {
   qi: 0, ans: '', result: null,
   fcIdx: 0, fcFlipped: false, fcFilt: 'all', editingCardId: null,
   tab: 'study', cmapSel: null, sectionScope: 'all',
+  weekIntake: [], weekView: '', weekPractice: null, weekPrepPreview: null, weekPrepNote: '', weekPreparing: false,
   subjects: [], subjectDocKey: '', subjectsVersion: 0,
   mapSize: { w: 680, h: 460 },
   lastBatch: null,         // C17: what the last batch drew on (shown on the quiz panel)
@@ -1423,7 +1424,7 @@ function _personaSys() {
   return parts.join(' ') + '\n\n';
 }
 function bumpSubjectsVersion() { S.subjectsVersion = (S.subjectsVersion || 0) + 1; _studyContextCache.version = -1; }
-function saveSubjects()    { bumpSubjectsVersion(); lsSet('sd_subjects',     S.subjects);       }
+function saveSubjects()    { bumpSubjectsVersion(); return lsSet('sd_subjects',     S.subjects);       }
 
 function bumpDocsVersion() {
   S.docsVersion = (S.docsVersion || 0) + 1;
@@ -1518,6 +1519,10 @@ function studyContext() {
   var subjs = activeSubjects();
 
   var result;
+  if (S.sectionScope && S.sectionScope.startsWith('wk:')) {
+    var week = _scopeInfo(S.sectionScope);
+    return {label:week.label, text:S.docs.filter(function(d){return week.docNames.includes(d.name);}).map(function(d){return '### '+d.name+'\n'+d.content;}).join('\n---\n'), section:null, sections:secs.filter(function(s){return week.docNames.includes(s.doc);})};
+  }
   if (S.sectionScope && S.sectionScope.startsWith('subj:')) {
     var subjId = S.sectionScope.slice(5);
     var subj = subjs.find(function(s) { return s.id === subjId; });
@@ -1645,6 +1650,277 @@ function isLeechCard(card) {
   return !isCardSuspended(card) && _leechLapses(card) >= 4;
 }
 
+// C19 — weekly organization and finite saved-material practice, AI optional.
+function _weekLabels(value) {
+  var rows = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
+  return Array.from(new Set(rows.filter(function(x) { return typeof x === 'string'; }).map(function(x) {
+    x = x.trim().slice(0, 60);
+    if (/^(?:week\s*|wk\s*|w)?0*\d+$/i.test(x)) return String(Number(x.replace(/^(?:week|wk|w)\s*/i, '')));
+    return x.replace(/^unit\s*/i, 'Unit ');
+  }).filter(Boolean))).slice(0, 20);
+}
+function _inferWeeks(doc) {
+  var text = String(doc.originalName || doc.name || '') + '\n' + _docTitle(doc.content);
+  if (/\b(?:week|wk|w)\s*\d+\s*[-–]\s*\d+/i.test(text)) return [];
+  var found = [], re = /(?:^|[^a-z0-9])((?:week|wk|w)\s*0*\d+|unit\s+\d+)(?![a-z0-9])/ig, m;
+  while ((m = re.exec(text))) found = found.concat(_weekLabels(m[1]));
+  found = Array.from(new Set(found));
+  return found.length === 1 ? found : [];
+}
+function _inferWeekCourse(doc) {
+  var text = (String(doc.originalName || doc.name || '') + ' ' + _docTitle(doc.content)).replace(/[_-]/g, ' ');
+  var hits = (S.subjects || []).filter(function(c) {
+    var name = c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+    return new RegExp('(?:^|[^a-z0-9])' + name + '(?:$|[^a-z0-9])', 'i').test(text);
+  });
+  return hits.length === 1 ? hits[0].id : '';
+}
+function _weekScope(course, label) { return 'wk:' + encodeURIComponent(course) + ':' + encodeURIComponent(label || ''); }
+function _weekScopeInfo(scope) {
+  var parts = scope.slice(3).split(':'), course = '', label = '';
+  try { course = decodeURIComponent(parts[0]); label = decodeURIComponent(parts[1] || ''); } catch(e) {}
+  var c = (S.subjects || []).find(function(x) { return x.id === course; });
+  var names = c ? S.docs.filter(function(d) {
+    var weeks = _weekLabels(d.weeks);
+    return (c.docNames || []).includes(d.name) && (label ? weeks.includes(label) : !weeks.length);
+  }).map(function(d) { return d.name; }) : [];
+  return { type: 'week', scope: scope, courseId: course, week: label, label: (c ? c.name : 'Missing course') + ' › ' + _weekName(label), docNames: names };
+}
+function _weekName(label) { return !label ? 'Unassigned' : /^\d+$/.test(label) ? 'Week ' + label : label; }
+function _courseWeeks(c) {
+  var labels = [];
+  S.docs.filter(function(d) { return (c.docNames || []).includes(d.name); }).forEach(function(d) { labels = labels.concat(_weekLabels(d.weeks)); });
+  return Array.from(new Set(labels)).sort(function(a,b) { return a.localeCompare(b, undefined, { numeric: true }); }).concat(['']);
+}
+function _weekLinks(c) {
+  return '<div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0 16px">' + _courseWeeks(c).map(function(label) {
+    var scope = _weekScope(c.id, label);
+    return '<button class="btn bg btn-sm" onclick="openWeek(\'' + esc(jsEsc(scope)) + '\')">' + esc(_weekName(label)) + '</button>';
+  }).join('') + '</div>';
+}
+function openWeek(scope) {
+  if (!confirmStudyNavigation()) return;
+  if (S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
+  S.weekView = scope; S.readingDoc = ''; S.tab = 'library'; S.librarySection = 'docs'; render();
+}
+function _weekBeginIntake(names) {
+  S.weekIntake = names.map(function(name) {
+    var d = S.docs.find(function(x) { return x.name === name; });
+    if (!d) return null;
+    return { name: name, course: (_docCourse(name) || {}).id || _inferWeekCourse(d), weeks: (Array.isArray(d.weeks) ? _weekLabels(d.weeks) : _inferWeeks(d)).join(', ') };
+  }).filter(Boolean);
+  S.weekView = ''; S.readingDoc = ''; S.tab = 'library'; S.librarySection = 'docs';
+}
+function renderWeekIntake() {
+  if (!S.weekIntake.length) return '';
+  return '<section class="card" style="margin-bottom:18px" aria-label="Confirm course and week"><h2 class="sh">Organize imported notes</h2><p class="mode-meta">Notes are already saved. Confirm the suggestions; blank means unassigned. Use comma-separated weeks or unit labels. This makes no AI call.</p>'
+    + S.weekIntake.map(function(row,i) {
+      return '<div style="margin:12px 0"><p style="overflow-wrap:anywhere">' + esc(row.name) + '</p><div class="row" style="gap:8px;flex-wrap:wrap">'
+      + '<label>Course <select class="inp" aria-label="Course for imported ' + esc(row.name) + '" onchange="S.weekIntake[' + i + '].course=this.value"><option value="">No course</option>'
+      + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === row.course ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>'
+      + '<label>Weeks / units <input class="inp" value="' + esc(row.weeks) + '" placeholder="3, 4 or Unit 2" oninput="S.weekIntake[' + i + '].weeks=this.value"></label></div></div>';
+    }).join('') + '<div class="row" style="gap:8px"><button class="btn bp" onclick="confirmWeekIntake()">Confirm organization</button><button class="btn bg" onclick="S.weekIntake=[];render()">Later · keep imports</button></div></section>';
+}
+async function confirmWeekIntake() {
+  if (_protectedStoreNames('docs').length || _localRestoreProtected('sd_subjects')) { toast('Reload before organizing these protected documents.'); return; }
+  S.weekIntake.forEach(function(row) {
+    var d = S.docs.find(function(x) { return x.name === row.name; }); if (!d) return;
+    d.weeks = _weekLabels(row.weeks);
+    _forgetDocCourse(row.name);
+    var c = (S.subjects || []).find(function(x) { return x.id === row.course; });
+    if (c) c.docNames.push(row.name);
+  });
+  bumpDocsVersion(); var coursesSaved=saveSubjects();
+  var saved = await saveDocs();
+  if (coursesSaved===false || !saved || !saved.ok) { toast('Organization could not be fully saved. Keep this page open and resolve the storage warning.'); render(); return; }
+  S.weekIntake = []; toast('Course and week saved.'); render();
+}
+async function setDocWeeks(name, value) {
+  if (_protectedStoreNames('docs').length) { toast('Reload before changing protected documents.'); return; }
+  var d = S.docs.find(function(x) { return x.name === name; }); if (!d) return;
+  d.weeks = _weekLabels(value); bumpDocsVersion();
+  var saved = await saveDocs();
+  if (!saved || !saved.ok) toast('Week assignment could not be saved. Resolve the storage warning.');
+  render();
+}
+function _weekMaterial(scope) {
+  var sections = _sectionsForScope(scope).filter(function(s) { return s.content.trim(); });
+  return sections.map(function(sec) {
+    var entry = _bankEntry(sec);
+    var questions = entry ? entry.items.filter(function(it) { return !it.retired && !_qRetired(it.qid,it.q.question); }).map(function(it) {
+      return Object.assign({}, it.q, {sourceDoc:sec.doc, sourceSectionId:sec.id, sourceSection:sec.title});
+    }) : [];
+    (S.cards || []).filter(function(c) { return !_cardPaused(c) && !isCardSuspended(c) && _cardInScope(c,sec.id); }).forEach(function(c) {
+      questions.push({ cardId:c.id, question:c.front, answer:c.back, sourceDoc:sec.doc, sourceSectionId:sec.id, sourceSection:sec.title, origin:c.origin || 'card' });
+    });
+    return { section:sec, questions:questions };
+  });
+}
+function _weekQuestions(scope) {
+  var questions=[];
+  _weekMaterial(scope).forEach(function(r){questions=questions.concat(r.questions);});
+  _cardsForScope(scope).forEach(function(c) {
+    if (!questions.some(function(q){return q.cardId===c.id;})) questions.push({cardId:c.id,question:c.front,answer:c.back,sourceDoc:c.sourceDoc||'',sourceSection:c.sourceSection||c.sourceLocator||'Unlocated card',sourceSectionId:c.sourceSectionId||''});
+  });
+  return questions;
+}
+function writeWeekCard(sectionId) {
+  S.sectionScope=sectionId || S.weekView; S.librarySection='cards'; openNewCard();
+}
+function renderWeekView() {
+  var info = _scopeInfo(S.weekView), rows = _weekMaterial(S.weekView), gaps = rows.filter(function(r) { return !r.questions.length; });
+  var count = _weekQuestions(S.weekView).length;
+  var allowed = _aiAllowedForDocs(info.docNames);
+  return '<button class="btn bg btn-sm" onclick="S.weekView=\'\';render()">← Courses</button><h1 class="ph" style="margin-top:16px">' + esc(info.label) + '</h1>'
+    + '<p class="mode-meta">' + (rows.length-gaps.length) + ' of ' + rows.length + ' sections have practice · ' + gaps.length + ' gaps. Saved material is not a measure of mastery.</p>'
+    + (gaps.length ? '<p class="mode-meta">Needs material: ' + gaps.map(function(r) { return esc(r.section.doc+' / '+r.section.path) + ' <button class="btn bg btn-sm" onclick="writeWeekCard(\''+esc(jsEsc(r.section.id))+'\')">Write card</button>'; }).join(' · ') + '</p>' : '')
+    + '<div class="row" style="gap:8px;flex-wrap:wrap;margin:14px 0"><button class="btn bp" onclick="startWeekPractice()"' + (count ? '' : ' disabled') + '>Practice saved material (' + count + ')</button>'
+    + (allowed && gaps.length ? '<button class="btn bg" onclick="previewWeekPreparation()">Prepare week with AI…</button>' : '')
+    + '<button class="btn bg" onclick="writeWeekCard()">Write a recall card</button></div>'
+    + (allowed ? '<p class="mode-meta">AI output remains source-linked draft material. Proofs are never automatically verified.</p>' : '<p class="mode-meta">Manual study · no provider required.</p>')
+    + (S.weekPrepPreview && S.weekPrepPreview.scope===S.weekView ? renderWeekPreparation() : '')
+    + (S.weekPrepNote ? '<p class="mode-meta" role="status">' + esc(S.weekPrepNote) + '</p>' : '')
+    + info.docNames.map(function(n) { var d=S.docs.find(function(x){return x.name===n;}); return docRow(d); }).join('')
+    + (!rows.length ? '<p class="mode-meta">No readable sections yet. Import notes or assign documents to this week.</p>' : '');
+}
+function startWeekPractice() {
+  var scope=S.weekView, questions=_weekQuestions(scope);
+  if (!questions.length) return;
+  if (!confirmStudyNavigation()) return;
+  S.weekPractice={scope:scope,questions:questions,index:0,answer:'',revealed:false,assisted:false};
+  activityEnd('interrupted'); activityStart('drill',scope);
+  S.tab='study'; S.studyIntent='drill'; render();
+}
+function renderWeekPractice() {
+  var p=S.weekPractice, q=p.questions[p.index];
+  if (!q) return '<div class="card"><h2 class="sh">Practice complete</h2><p class="mode-meta">Self-ratings logged separately from checked correctness. No new questions generated.</p><button class="btn bp" onclick="endWeekPractice()">Back to week</button></div>';
+  return '<button class="btn bg btn-sm" onclick="endWeekPractice()">End practice</button><p class="mode-meta">' + esc(_scopeInfo(p.scope).label) + ' · ' + (p.index+1) + ' / ' + p.questions.length + ' · Self-assessed recall</p>'
+    + '<section class="card"><p class="mode-meta">' + esc(q.sourceDoc+' / '+q.sourceSection) + '</p><div class="math-rich">' + _mathNormalize(q.question) + '</div>'
+    + '<label style="display:block;margin-top:16px">Your attempt<textarea class="inp" id="week-answer" style="min-height:130px" oninput="S.weekPractice.answer=this.value">' + esc(p.answer) + '</textarea></label>'
+    + (p.revealed ? '<div class="math-rich" style="margin:16px 0">' + _mathNormalize(q.answer || 'Check your source notes.') + '</div><p class="mode-meta">Compare with the reference; this is your assessment, not proof verification.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn bg" onclick="rateWeekPractice(false)">Needs work</button><button class="btn bp" onclick="rateWeekPractice(true)">Recalled</button></div>'
+      : '<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn bp" onclick="revealWeekPractice(false)">Check my attempt</button><button class="btn bg" onclick="revealWeekPractice(true)">I’m stuck · show reference</button></div>') + '</section>';
+}
+function revealWeekPractice(assisted) {
+  var p=S.weekPractice; if (!p || !p.questions[p.index]) return;
+  if (!assisted && !p.answer.trim()) { toast('Write an attempt first, or choose “I’m stuck”.'); return; }
+  p.assisted=!!assisted; p.revealed=true; render();
+}
+function rateWeekPractice(recalled) {
+  var p=S.weekPractice; if (!p || !p.revealed) return;
+  var q=p.questions[p.index], context=_activityContext('drill','week:'+p.index,p.scope);
+  _activityRecord(context,q,{grading:'self',outcome:recalled?'correct':'incorrect',assisted:p.assisted});
+  p.index++; p.answer=''; p.revealed=false; p.assisted=false;
+  if (p.index===p.questions.length) activityEnd('completed');
+  render();
+}
+function endWeekPractice() {
+  var p=S.weekPractice; if (!p) return;
+  if (p.index<p.questions.length && p.answer && !confirm('End this practice? The current unrecorded answer will be discarded.')) return;
+  if (p.index<p.questions.length) activityEnd('abandoned');
+  S.weekView=p.scope; S.weekPractice=null; S.studyIntent=null; S.tab='library'; S.librarySection='docs'; render();
+}
+function _weekPrepKey(sec) { return 'sd_weekprep_' + _bankKey(sec) + '_' + _hashText(sec.content); }
+function _weekPrepAttempts(sec) {
+  var raw=localStorage.getItem(_weekPrepKey(sec));
+  if (!raw) return 0;
+  var value=JSON.parse(raw);
+  if (!value || !Number.isInteger(value.attempts) || value.attempts<0 || value.attempts>2) throw new Error('Preparation history is unreadable; no AI request was sent.');
+  return value.attempts;
+}
+function _weekPrepPrompt(sec) {
+  return { sys:'Write two self-contained recall or reasoning questions grounded only in the supplied section. Name the concept or claim and its assumptions explicitly. Do not refer vaguely to "the theorem". Questions are drafts, not verified mathematics. Return a JSON array of objects with question, answer, sourceDoc, sourceSection, sourceSectionId. Copy all three source identifiers exactly.',
+    user:JSON.stringify({sourceDoc:sec.doc,sourceSection:sec.title,sourceSectionId:sec.id,notes:sec.content}), max:1600 };
+}
+function _weekPreparationPlan(scope, retryExhausted) {
+  var info=_scopeInfo(scope), model=getPreferredModel('question-gen');
+  var rows=_weekMaterial(scope).filter(function(r) { return !r.questions.length; }).map(function(r) {
+    var p=_weekPrepPrompt(r.section), remaining=Math.max(0,2-_weekPrepAttempts(r.section));
+    if (!remaining && retryExhausted) remaining=2;
+    var output=model.id==='gpt-6-astra'?p.max+4096:p.max;
+    return {section:r.section,hash:_hashText(r.section.content),remaining:remaining,tokens:(_estTokens(p.sys+p.user)+output)*remaining};
+  });
+  return {scope:scope,retryExhausted:!!retryExhausted,model:model.id,modelName:model.name,allowed:_aiAllowedForDocs(info.docNames),rows:rows,
+    calls:rows.reduce(function(n,r){return n+r.remaining;},0),tokens:rows.reduce(function(n,r){return n+r.tokens;},0)};
+}
+function previewWeekPreparation(retryExhausted) {
+  try { S.weekPrepPreview=_weekPreparationPlan(S.weekView,retryExhausted); S.weekPrepNote=''; render(); }
+  catch(e) { toast(e.message); }
+}
+function renderWeekPreparation() {
+  var p=S.weekPrepPreview;
+  return '<section class="card" style="margin:16px 0"><h2 class="sh">Preparation preview</h2><p class="mode-meta">Model: ' + esc(p.modelName) + '. At most ' + p.calls + ' requests (one retry per section included); approximately ' + p.tokens.toLocaleString() + ' tokens including maximum outputs. No fallback or background top-ups.</p>'
+    + '<p class="mode-meta">Sources: ' + p.rows.map(function(r) { return esc(r.section.doc+' / '+r.section.path) + (r.remaining?'':' (quarantined after two attempts)'); }).join(' · ') + '</p>'
+    + '<button class="btn bp" onclick="prepareWeek()"' + (!p.allowed || !p.calls || S.weekPreparing ? ' disabled':'') + '>Prepare these sections</button>' + (!p.retryExhausted && p.rows.some(function(r){return !r.remaining;}) ? '<button class="btn bg" style="margin:8px" onclick="previewWeekPreparation(true)">Review a new retry budget</button>' : '') + (p.retryExhausted ? '<p class="mode-meta">Confirming authorizes up to two more calls for each previously exhausted section.</p>' : '') + '</section>';
+}
+async function _weekSourceCurrent(sec, scope) {
+  var info=_scopeInfo(scope), local=S.docs.find(function(d){return d.name===sec.doc;});
+  if (!local || !_aiAllowedForScope(scope)) return false;
+  var courses=JSON.parse(localStorage.getItem('sd_subjects') || '[]');
+  if (!Array.isArray(courses) || !info.docNames.every(function(name){return courses.some(function(c){return c.id===info.courseId && c.ai==='allowed' && Array.isArray(c.docNames) && c.docNames.includes(name);});})) return false;
+  var docs;
+  if (typeof _db!=='undefined' && _db && !_idbFallbackActive('docs')) {
+    var read=await _dbAll('docs'); if (!read.ok) return false; docs=read.value;
+  } else docs=JSON.parse(localStorage.getItem('sd_docs') || '[]');
+  var stored=Array.isArray(docs) && docs.find(function(d){return d.name===sec.doc;});
+  return !!stored && stored.content===local.content && JSON.stringify(_weekLabels(stored.weeks))===JSON.stringify(_weekLabels(local.weeks));
+}
+async function prepareWeek() {
+  var preview=S.weekPrepPreview;
+  if (!preview || S.weekPreparing) return;
+  if (!navigator.locks) { toast('This browser cannot coordinate preparation across tabs. Use a browser with Web Locks support.'); return; }
+  S.weekPreparing=true; render();
+  try {
+    await navigator.locks.request('studium-week-prepare',{ifAvailable:true},async function(lock) {
+      if (!lock) { toast('Another tab is preparing material. Wait for it to finish.'); return; }
+      if (_localRestoreProtected('sd_subjects') || _protectedStoreNames('docs').length) throw new Error('Reload before preparing protected material.');
+      // Refresh the disposable bank inside the lock, before deciding what is missing.
+      var stored=lsGet('sd_qbank'); if (stored) S.qbank=_qbankSanitize(stored);
+      var current=_weekPreparationPlan(preview.scope,preview.retryExhausted);
+      if (!current.allowed) throw new Error('AI is no longer allowed for every document in this week.');
+      if (current.model!==preview.model || current.rows.some(function(r) { return !preview.rows.some(function(old) { return old.section.id===r.section.id && old.hash===r.hash; }); })) {
+        throw new Error('Sources or model changed. Review a new preparation preview first.');
+      }
+      var model=MODELS.find(function(m){return m.id===preview.model;});
+      if (!model || !hasKey(model.prov) || isModelDead(model)) throw new Error('The previewed model is unavailable. Configure it in Settings.');
+      var lease={owner:Date.now()+'-'+Math.random(),expires:Date.now()+120000};
+      localStorage.setItem('sd_weekprep_lease',JSON.stringify(lease));
+      try {
+        for (var row of current.rows) {
+          var sec=row.section;
+          if (preview.retryExhausted && _weekPrepAttempts(sec)>=2) localStorage.setItem(_weekPrepKey(sec),JSON.stringify({attempts:0,at:Date.now()}));
+          for (var retry=0; retry<row.remaining; retry++) {
+            var live=_sectionsForScope(preview.scope).find(function(s){return s.id===sec.id;});
+            if (!(await _weekSourceCurrent(sec,preview.scope)) || _protectedStoreNames('docs').length || _localRestoreProtected('sd_subjects') || !live || _hashText(live.content)!==row.hash || !_aiAllowedForScope(preview.scope)) throw new Error('Source or permission changed; preparation stopped.');
+            if (_weekMaterial(preview.scope).some(function(r){return r.section.id===sec.id && r.questions.length;})) break;
+            var attempts=_weekPrepAttempts(sec), key=_weekPrepKey(sec);
+            if (attempts>=2) break;
+            localStorage.setItem(key,JSON.stringify({attempts:attempts+1,at:Date.now()}));
+            lease.expires=Date.now()+120000;localStorage.setItem('sd_weekprep_lease',JSON.stringify(lease));
+            try {
+              var p=_weekPrepPrompt(sec);
+              var raw=await callAI(p.sys,p.user,p.max,0.3,null,'question-gen',{singleAttempt:true,modelId:preview.model,beforeSend:async function(){if (!(await _weekSourceCurrent(sec,preview.scope))) throw new Error('Source or permission changed; preparation stopped.');}});
+              live=_sectionsForScope(preview.scope).find(function(s){return s.id===sec.id;});
+              if (!(await _weekSourceCurrent(sec,preview.scope)) || _protectedStoreNames('docs').length || _localRestoreProtected('sd_subjects') || !live || _hashText(live.content)!==row.hash || !_aiAllowedForScope(preview.scope)) throw new Error('Source or permission changed; response discarded.');
+              var parsed=pj(raw);
+              var items=validItems(unwrapStructuredOutput(parsed),['question','answer'],['sourceDoc','sourceSection','sourceSectionId']);
+              items=items.slice(0,2).filter(function(q){return !_vagueReasons(q).length && q.sourceDoc===sec.doc && q.sourceSectionId===sec.id && _bankSectionFor(q,[sec])===sec;});
+              _bankAdd(items,[sec],Date.now());
+              if (saveQbank()===false) throw new Error('Question bank could not be saved. Resolve the storage issue.');
+            } catch(e) {
+              if (e.capReached) { localStorage.setItem(key,JSON.stringify({attempts:attempts,at:Date.now()})); throw e; }
+              S.weekPrepNote=sec.doc+' / '+sec.path+': '+e.message;
+              if (/Source or permission|could not be saved/.test(e.message)) throw e;
+            }
+          }
+        }
+        var finalRows=_weekMaterial(preview.scope), gaps=finalRows.filter(function(r){return !r.questions.length;});
+        S.weekPrepNote=(finalRows.length-gaps.length)+' of '+finalRows.length+' sections have practice · '+gaps.length+' gaps. Failed sections remain visible; successful material was saved.';
+      } finally { localStorage.removeItem('sd_weekprep_lease'); }
+    });
+  } catch(e) { S.weekPrepNote=e.message; toast(e.message); }
+  finally { S.weekPreparing=false; S.weekPrepPreview=null; render(); }
+}
+
 function activeSubjects() {
   // Courses persist across imports (C08-T3): a new lecture must not hide every course.
   var names = {};
@@ -1763,6 +2039,7 @@ function assignDocCourse(docName, courseId) {
 
 function _scopeInfo(scope) {
   scope = scope || S.sectionScope || 'all';
+  if (scope.startsWith('wk:')) return _weekScopeInfo(scope);
   if (scope.startsWith('doc:')) {
     var docName = '';
     try { docName = decodeURIComponent(scope.slice(4)); } catch (e) {}
@@ -1781,7 +2058,7 @@ function _sectionsForScope(scope) {
   var info = _scopeInfo(scope);
   var sections = studySections();
   if (info.type === 'section') return [info.section];
-  if (info.type === 'document' || info.type === 'subject') {
+  if (info.type === 'document' || info.type === 'subject' || info.type === 'week') {
     return sections.filter(function(s) { return info.docNames.indexOf(s.doc) >= 0; });
   }
   return sections;
@@ -2660,9 +2937,10 @@ function getPreferredModel(task) {
   return getActiveModel();
 }
 
-async function callAI(sys, user, max, temperature, schema, task) {
+async function callAI(sys, user, max, temperature, schema, task, callOptions) {
   max = max || 900;
-  const tryList = getModelTryList(task);
+  callOptions = callOptions || {};
+  const tryList = callOptions.modelId ? [callOptions.modelId] : getModelTryList(task);
 
   let lastErr, chosenErr = null;
   for (const mid of tryList) {
@@ -2670,6 +2948,7 @@ async function callAI(sys, user, max, temperature, schema, task) {
     if (!model || !hasKey(model.prov) || isModelDead(model)) continue;
     try {
       const res = await withRetry(async function() {
+        if (callOptions.beforeSend) await callOptions.beforeSend();
         var reservation = await _reserveUsage(model, task, sys, user, max);
         var result;
         if (model.prov === 'anthropic') result = await apiAnthropic(mid, sys, user, max, temperature, schema);
@@ -2678,7 +2957,7 @@ async function callAI(sys, user, max, temperature, schema, task) {
         else result = await apiOpenAICompatible(model.apiModel || mid, sys, user, max, temperature, schema);
         if (result.usage) await _settleUsage(mid, task, result.usage, reservation);
         return result;
-      }, 3);
+      }, callOptions.singleAttempt ? 1 : 3);
       if (res.tok) { S.cfg.usage[mid] = (S.cfg.usage[mid] || 0) + res.tok; saveCfg(); }
       if (mid !== tryList[0]) toast(_routeNote(getModel(tryList[0]), model, chosenErr));
       return res.text;
@@ -3305,7 +3584,7 @@ function _bankShortfall(sections, nowMs) {
   return sections.map(function(s) { return { s: s, need: Math.max(0, BANK_TARGET - _bankAvailable(s, nowMs)) }; }).filter(function(x) { return x.need > 0; });
 }
 
-function saveQbank() { lsSet('sd_qbank', S.qbank || {}); }
+function saveQbank() { return lsSet('sd_qbank', S.qbank || {}); }
 
 function _rotationOpts(insights) {
   var weak = {};
@@ -4139,6 +4418,7 @@ function sectionPicker() {
     subjs.forEach(function(subj) {
       opts += '<optgroup label="' + esc(subj.name) + '">';
       opts += '<option value="subj:' + esc(subj.id) + '"' + (sel === 'subj:' + subj.id ? ' selected' : '') + '>All of ' + esc(subj.name) + '</option>';
+      _courseWeeks(subj).forEach(function(label) { var wk=_weekScope(subj.id,label); opts += '<option value="' + esc(wk) + '"' + (sel===wk?' selected':'') + '> '+esc(_weekName(label))+'</option>'; });
       subj.docNames.forEach(function(dn) {
         var docScope = 'doc:' + encodeURIComponent(dn);
         opts += '<option value="' + esc(docScope) + '"' + (sel === docScope ? ' selected' : '') + '>&nbsp;&nbsp;All of ' + esc(dn) + '</option>';
@@ -4503,7 +4783,7 @@ function updateMapSize() {
 // RENDER — UPLOAD
 // ════════════════════════════════════════════
 function docRow(d) {
-  return '<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd)">'
+  return '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd)">'
        + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
        + '<div style="flex:1;overflow:hidden">'
        + '<p style="font-family:var(--sans);font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(d.name) + '</p>'
@@ -4511,6 +4791,7 @@ function docRow(d) {
        + '</div>'
        + (S.subjects && S.subjects.length ? '<select class="inp" aria-label="Course for ' + esc(d.name) + '" style="width:auto;max-width:150px;height:32px;padding:2px 8px;font-size:12px" onchange="assignDocCourse(\'' + esc(jsEsc(d.name)) + '\', this.value)"><option value="">No course</option>'
          + S.subjects.map(function(c) { return '<option value="' + esc(c.id) + '"' + (_docCourse(d.name) && _docCourse(d.name).id === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' : '')
+       + '<label style="font-size:12px;max-width:150px">Weeks / units<input class="inp" aria-label="Weeks for ' + esc(d.name) + '" value="' + esc(_weekLabels(d.weeks).join(', ')) + '" placeholder="Unassigned" onchange="setDocWeeks(\'' + esc(jsEsc(d.name)) + '\',this.value)"></label>'
        + '<button class="btn bg btn-sm" onclick="openReader(\'' + esc(jsEsc(d.name)) + '\')">Read</button>'
        + '<button class="btn bg btn-sm btn-danger" onclick="removeDoc(\'' + esc(jsEsc(d.name)) + '\')">Remove</button>'
        + '</div>';
@@ -4552,6 +4833,7 @@ function renderCoursesPanel() {
 }
 
 function renderUpload() {
+  if (S.weekView && !S.readingDoc) return renderWeekView();
   if (S.readingDoc) {
     var reading = S.docs.find(function(d) { return d.name === S.readingDoc; });
     if (reading) return renderReader(reading);
@@ -4566,6 +4848,7 @@ function renderUpload() {
                   + ' value="' + esc(subj.examDate || '') + '" onchange="setSubjectExamDate(\'' + esc(jsEsc(subj.id)) + '\', this.value || null)">'
                   + (subj.examDate ? ' <span style="color:var(--mut);font-size:12px;margin-left:8px">(' + esc(examDaysLeftForSubject(subj)) + ' days)</span>' : '')
                   + '</p>';
+      docListHTML += _weekLinks(subj);
       subj.docNames.forEach(function(dn) {
         var d = S.docs.find(function(x) { return x.name === dn; });
         if (d) docListHTML += docRow(d);
@@ -4609,7 +4892,7 @@ function renderUpload() {
     + '<textarea class="inp" id="paste-text" placeholder="Paste notes, exercises, or study material&hellip;" style="height:110px;margin-bottom:12px"></textarea>'
     + '<button class="btn bp" onclick="addPaste()">Add to Library</button>'
     + '</div>'
-    + renderCoursesPanel()
+    + renderWeekIntake() + renderCoursesPanel()
     + (S.docs.length
         ? '<div class="card"><p class="sh">Documents &middot; ' + S.docs.length + '</p>' + docListHTML + '</div>'
         : empty(SVG_ICONS.file, 'No documents yet', 'Upload files or paste text to begin'));
@@ -6171,6 +6454,7 @@ var TABS = [
 // RENDER — STUDY (intent home + session handoff)
 // ════════════════════════════════════════════
 function renderStudy() {
+  if (S.weekPractice && S.studyIntent === 'drill') return renderWeekPractice();
   if (S.todayActive || S.todayBuilding) return renderToday();
   if (S.mockExam && S.mockExam.active) return renderMockExam();
   if (S.mockExam && S.mockExam.finished) return renderExamReport();
@@ -9929,14 +10213,15 @@ function _quantTeardown() {
 
 function confirmStudyNavigation() {
   if (S.tab !== 'study') return true;
-  var typed = ['q-ans','typed-card-ans','today-q-ans','exam-ans','eb-text','solve-in','quant-input'].some(function(id) {
+  var typed = ['week-answer','q-ans','typed-card-ans','today-q-ans','exam-ans','eb-text','solve-in','quant-input'].some(function(id) {
     var el = document.getElementById(id); return el && String(el.value || '').trim();
   });
-  var active = S.todayActive || S.todayBuilding || (S.mockExam && S.mockExam.active) || (S.quant && S.quant.active) || (S.queue && S.queue.length && !S.result) || S.solveBusy || (S.explainBack && S.explainBack.loading);
+  var active = (S.weekPractice && S.weekPractice.index < S.weekPractice.questions.length) || S.todayActive || S.todayBuilding || (S.mockExam && S.mockExam.active) || (S.quant && S.quant.active) || (S.queue && S.queue.length && !S.result) || S.solveBusy || (S.explainBack && S.explainBack.loading);
   return !(typed || active || (S.ans && !S.result)) || confirm('Leave this study view? An in-progress answer or session may be interrupted.');
 }
 function setTab(id) {
   if (id !== S.tab && !confirmStudyNavigation()) return;
+  if (id !== S.tab && S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
   S.tab = id;
   if (id !== 'study') { S.studyIntent = null; _quantTeardown(); }
   var c = document.getElementById('content');
@@ -9945,10 +10230,12 @@ function setTab(id) {
 }
 function goStudyIntent(intent) {
   if (intent !== S.studyIntent && !confirmStudyNavigation()) return;
+  if (intent !== S.studyIntent && S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
   if (intent !== 'quant') _quantTeardown();
   S.studyIntent = intent;
   S.tab = 'study';
   if (!intent) {
+    S.weekPractice = null;
     S.todayActive = false;
     if (S.mockExam) { S.mockExam.active = false; S.mockExam.finished = false; }
     // Clear per-session drill state so stale questions/results don't bleed into the next session
@@ -10032,7 +10319,7 @@ function removeDoc(name) {
   render();
 }
 
-function addPaste() {
+async function addPaste() {
   if (typeof _protectedStoreNames === 'function' && _protectedStoreNames('docs').length) {
     toast('Documents are protected until Studium reloads, so a pasted document would not be kept — see the notice at the top.'); return;
   }
@@ -10042,7 +10329,9 @@ function addPaste() {
   var now = Date.now();
   var applied = _applyDocImports(S.docs, [{ name: n, content: t, addedAt: now, sourceModified: now }]);
   setDocs(applied.docs);
-  saveDocs();
+  var importSaved=await saveDocs();
+  if (importSaved && importSaved.ok) _weekBeginIntake(applied.imported);
+  else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.');
   if (applied.notes.length) toast(applied.notes.join(' '));
   render();
 }
@@ -10271,21 +10560,22 @@ function _docImportDecision(docs, incoming) {
   }
   if (_docSameDocument(existing, incoming)) {
     return _docModified(incoming) >= _docModified(existing)
-      ? { action: 'replace', doc: incoming, reason: 'newer' }
+      ? { action: 'replace', doc: Object.assign({}, existing, incoming), reason: 'newer' }
       : { action: 'keep', doc: existing, reason: 'older' };
   }
   var renamed = Object.assign({}, incoming, { name: _docUniqueName(incoming.name, _docTitle(incoming.content), docs), originalName: incoming.name });
   return { action: 'add', doc: renamed, reason: 'different' };
 }
 function _applyDocImports(docs, incomingList) {
-  var out = docs.slice(), notes = [];
+  var out = docs.slice(), notes = [], imported = [];
   incomingList.forEach(function(inc) {
     var d = _docImportDecision(out, inc);
+    if (!imported.includes(d.doc.name)) imported.push(d.doc.name);
     if (d.action === 'add') { out.push(d.doc); if (d.fresh && typeof S !== 'undefined') _forgetDocCourse(d.doc.name); if (d.reason === 'different') notes.push(inc.name + ' is a different document from the one already in the Library — kept both, as "' + d.doc.name + '".'); }
     else if (d.action === 'replace') { out = out.map(function(x) { return x.name === d.doc.name ? d.doc : x; }); notes.push(inc.name + ' updated to the newer version.'); }
     else notes.push(inc.name + (d.reason === 'identical' ? ' is already in the Library — kept one copy.' : ' is older than the copy in the Library — kept the newer one.'));
   });
-  return { docs: out, notes: notes };
+  return { docs: out, notes: notes, imported: imported };
 }
 
 async function handleFiles(files) {
@@ -10340,7 +10630,9 @@ async function handleFiles(files) {
   }));
   var applied = _applyDocImports(S.docs, results);
   setDocs(applied.docs);
-  saveDocs();
+  var importSaved=await saveDocs();
+  if (importSaved && importSaved.ok) _weekBeginIntake(applied.imported);
+  else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.');
   if (applied.notes.length) toast(applied.notes.join(' '));
   if (warnings.length) {
     S.extractWarnings = (S.extractWarnings || []).concat(warnings);
@@ -11179,10 +11471,11 @@ function _cardsProtectedToast() {
   return true;
 }
 function openNewCard() { if (_cardsProtectedToast()) return; S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus(); }
-function closeNewCard() { S.newCardOpen = false; render(); }
+function closeNewCard() { S.newCardOpen = false; if (S.weekView) S.sectionScope='all'; render(); }
 function renderNewCardForm() {
-  var scope = _scopeInfo(), scopedCourse = scope.type === 'subject' ? scope.scope.slice(5) : '';
-  var docOpts = '<option value="">No document</option>' + S.docs.map(function(d) { return '<option value="' + esc(d.name) + '"' + (scope.type === 'document' && scope.docNames[0] === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('');
+  var scope = _scopeInfo(), scopedCourse = scope.type === 'subject' ? scope.scope.slice(5) : scope.courseId || '';
+  if (!scopedCourse && scope.docNames.length===1) scopedCourse=(_docCourse(scope.docNames[0])||{}).id||'';
+  var docOpts = '<option value="">No document</option>' + S.docs.map(function(d) { return '<option value="' + esc(d.name) + '"' + (scope.type !== 'all' && scope.docNames.length===1 && scope.docNames[0] === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('');
   var courseOpts = '<option value="">No course</option>' + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === scopedCourse ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
   var label = function(t) { return '<p class="sh" style="margin-bottom:4px">' + t + '</p>'; };
   return '<div class="card" id="new-card-form" style="margin-bottom:16px">'
@@ -11194,7 +11487,7 @@ function renderNewCardForm() {
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:10px">'
     + '<label class="study-label">Source document<select class="inp" id="new-doc">' + docOpts + '</select></label>'
     + '<label class="study-label">Course<select class="inp" id="new-course">' + courseOpts + '</select></label>'
-    + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" placeholder="e.g. D&amp;F §1.4, p. 34"></label></div>'
+    + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" value="' + esc(scope.section ? scope.section.path : '') + '" placeholder="e.g. D&amp;F §1.4, p. 34"></label></div>'
     + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--brd);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--mut)">Preview appears here.</div>'
     + '<div class="row" style="gap:8px"><button class="btn bp" onclick="saveNewCard()">Add card</button><button class="btn bg" onclick="closeNewCard()">Done</button></div></div>';
 }
@@ -11207,8 +11500,10 @@ function updateNewCardPreview() {
 function _newSelfCard(fields, now) {
   var doc = fields.doc || '', course = doc ? _docCourse(doc) : null;
   var lib = typeof fsrsLib === 'function' ? fsrsLib() : null;
+  var candidates=typeof studySections==='function' ? studySections().filter(function(s){return s.doc===doc && (s.path===fields.locator || s.title===fields.locator);}) : [];
+  var sec=candidates.find(function(s){return s.id===fields.section;}) || (candidates.length===1?candidates[0]:null);
   return { id: now, authored: 'self', front: fields.front.trim(), back: fields.back.trim(), note: (fields.note || '').trim(),
-    sourceDoc: doc, sourceSection: '', sourceLocator: (fields.locator || '').trim(),
+    sourceDoc: doc, sourceSection: sec?sec.title:'', sourceSectionId:sec?sec.id:'', sourceLocator: (fields.locator || '').trim(),
     courseId: course ? course.id : (fields.course || ''), typed: false, fsrs: lib ? lib.createEmptyCard() : null };
 }
 function _selfCardDuplicate(cards, front) {
@@ -11220,7 +11515,7 @@ function saveNewCard() {
   if (_cardsProtectedToast()) return;
   var v = function(id) { return ((document.getElementById(id) || {}).value || ''); };
   if (!v('new-front').trim() || !v('new-back').trim()) { toast('Front and back are required.'); return; }
-  var card = _newSelfCard({ front: v('new-front'), back: v('new-back'), note: v('new-note'), doc: v('new-doc'), course: v('new-course'), locator: v('new-locator') }, Date.now());
+  var card = _newSelfCard({ front: v('new-front'), back: v('new-back'), note: v('new-note'), doc: v('new-doc'), course: v('new-course'), locator: v('new-locator'), section: (_scopeInfo().section || {}).id }, Date.now());
   if (_selfCardDuplicate(S.cards, card.front)) { toast('A card with this front already exists.'); return; }
   S.cards = S.cards.concat([card]);
   saveCards(); render();
@@ -11432,9 +11727,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     if (e.key === 'Escape' && S.attnOpen) { e.preventDefault(); S.attnOpen = false; rebuildTopbar(); return; }
     if (e.key === 'Escape' && S.pomoOpen) { e.preventDefault(); S.pomoOpen = false; renderPomo(); return; }
-    if (e.ctrlKey && e.key === 'Enter' && S.tab === 'study' && S.studyIntent === 'drill' && !S.result && _gradingStream === null) { submitQ(); return; }
+    if (e.ctrlKey && e.key === 'Enter' && S.tab === 'study' && S.studyIntent === 'drill' && !S.weekPractice && !S.result && _gradingStream === null) { submitQ(); return; }
     // After grading in Drill, plain Enter advances to the next question (completes the keyboard loop).
-    if (e.key === 'Enter' && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && S.tab === 'study' && S.studyIntent === 'drill' && S.result && _gradingStream === null && !typing) { e.preventDefault(); nextQ(); return; }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && S.tab === 'study' && S.studyIntent === 'drill' && !S.weekPractice && S.result && _gradingStream === null && !typing) { e.preventDefault(); nextQ(); return; }
 
     if (S.tab === 'study' && !typing && S.todayActive) {
       var todayItem = S.todayQ[S.todayIdx];
