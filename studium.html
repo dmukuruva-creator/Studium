@@ -584,7 +584,7 @@ const S = {
   qretired: {},           // C18: Vague/Wrong decisions by question id — outlive the bank; in backups
   usageLog: [],            // C17: per-call token ledger, last 500 calls
   quantPaused: true,       // C16: quant-derived cards leave review while paused (device setting, default paused)
-  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, readingDoc: '', coursesPanelOpen: false,
+  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, newCardDraft: null, readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
@@ -1765,6 +1765,7 @@ function _weekQuestions(scope) {
   return questions;
 }
 function writeWeekCard(sectionId) {
+  if (!_scopeInfo(sectionId || S.weekView).docNames.length) { toast('Add notes to this week before linking a recall card.'); return; }
   S.sectionScope=sectionId || S.weekView; S.librarySection='cards'; openNewCard();
 }
 function renderWeekView() {
@@ -1776,7 +1777,7 @@ function renderWeekView() {
     + (gaps.length ? '<p class="mode-meta">Needs material: ' + gaps.map(function(r) { return esc(r.section.doc+' / '+r.section.path) + ' <button class="btn bg btn-sm" onclick="writeWeekCard(\''+esc(jsEsc(r.section.id))+'\')">Write card</button>'; }).join(' · ') + '</p>' : '')
     + '<div class="row" style="gap:8px;flex-wrap:wrap;margin:14px 0"><button class="btn bp" onclick="startWeekPractice()"' + (count ? '' : ' disabled') + '>Practice saved material (' + count + ')</button>'
     + (allowed && gaps.length ? '<button class="btn bg" onclick="previewWeekPreparation()">Prepare week with AI…</button>' : '')
-    + '<button class="btn bg" onclick="writeWeekCard()">Write a recall card</button></div>'
+    + '<button class="btn bg" onclick="writeWeekCard()"' + (info.docNames.length ? '' : ' disabled title="Add notes to this week first"') + '>Write a recall card</button></div>'
     + (allowed ? '<p class="mode-meta">AI output remains source-linked draft material. Proofs are never automatically verified.</p>' : '<p class="mode-meta">Manual study · no provider required.</p>')
     + (S.weekPrepPreview && S.weekPrepPreview.scope===S.weekView ? renderWeekPreparation() : '')
     + (S.weekPrepNote ? '<p class="mode-meta" role="status">' + esc(S.weekPrepNote) + '</p>' : '')
@@ -1877,8 +1878,8 @@ async function prepareWeek() {
       var stored=lsGet('sd_qbank'); if (stored) S.qbank=_qbankSanitize(stored);
       var current=_weekPreparationPlan(preview.scope,preview.retryExhausted);
       if (!current.allowed) throw new Error('AI is no longer allowed for every document in this week.');
-      if (current.model!==preview.model || current.rows.some(function(r) { return !preview.rows.some(function(old) { return old.section.id===r.section.id && old.hash===r.hash; }); })) {
-        throw new Error('Sources or model changed. Review a new preparation preview first.');
+      if (current.model!==preview.model || current.rows.some(function(r) { return !preview.rows.some(function(old) { return old.section.id===r.section.id && old.hash===r.hash && old.remaining>=r.remaining && old.tokens>=r.tokens; }); })) {
+        throw new Error('Sources, model or request allowance changed. Review a new preparation preview first.');
       }
       var model=MODELS.find(function(m){return m.id===preview.model;});
       if (!model || !hasKey(model.prov) || isModelDead(model)) throw new Error('The previewed model is unavailable. Configure it in Settings.');
@@ -1904,8 +1905,12 @@ async function prepareWeek() {
               var parsed=pj(raw);
               var items=validItems(unwrapStructuredOutput(parsed),['question','answer'],['sourceDoc','sourceSection','sourceSectionId']);
               items=items.slice(0,2).filter(function(q){return !_vagueReasons(q).length && q.sourceDoc===sec.doc && q.sourceSectionId===sec.id && _bankSectionFor(q,[sec])===sec;});
-              _bankAdd(items,[sec],Date.now());
-              if (saveQbank()===false) throw new Error('Question bank could not be saved. Resolve the storage issue.');
+              var previousBank=S.qbank;
+              S.qbank=JSON.parse(JSON.stringify(previousBank || {}));
+              try {
+                _bankAdd(items,[sec],Date.now());
+                if (saveQbank()===false) throw new Error('Question bank could not be saved. Resolve the storage issue.');
+              } catch(saveError) { S.qbank=previousBank; throw saveError; }
             } catch(e) {
               if (e.capReached) { localStorage.setItem(key,JSON.stringify({attempts:attempts,at:Date.now()})); throw e; }
               S.weekPrepNote=sec.doc+' / '+sec.path+': '+e.message;
@@ -11470,28 +11475,42 @@ function _cardsProtectedToast() {
   toast('Cards are protected until Studium reloads, so a new card would not be kept — see the notice at the top.');
   return true;
 }
-function openNewCard() { if (_cardsProtectedToast()) return; S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus(); }
-function closeNewCard() { S.newCardOpen = false; if (S.weekView) S.sectionScope='all'; render(); }
+function openNewCard() {
+  if (_cardsProtectedToast()) return;
+  if (S.newCardDraft && !S.newCardDraft.dirty && !S.newCardDraft.saving) S.newCardDraft=null;
+  else if (S.newCardDraft && S.newCardDraft.dirty) toast('Resuming your unfinished card draft. Save or discard it before starting another.');
+  S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus();
+}
+function closeNewCard(discard) {
+  if (S.newCardDraft && S.newCardDraft.saving) return;
+  if (discard) { if (!confirm('Discard this unsaved card draft?')) return; S.newCardDraft=null; }
+  S.newCardOpen = false; if (S.weekView) S.sectionScope='all'; render();
+}
 function renderNewCardForm() {
   var scope = _scopeInfo(), scopedCourse = scope.type === 'subject' ? scope.scope.slice(5) : scope.courseId || '';
   if (!scopedCourse && scope.docNames.length===1) scopedCourse=(_docCourse(scope.docNames[0])||{}).id||'';
-  var docOpts = '<option value="">No document</option>' + S.docs.map(function(d) { return '<option value="' + esc(d.name) + '"' + (scope.type !== 'all' && scope.docNames.length===1 && scope.docNames[0] === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('');
-  var courseOpts = '<option value="">No course</option>' + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === scopedCourse ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+  if (!S.newCardDraft) S.newCardDraft={dirty:false,front:'',back:'',note:'',doc:scope.type !== 'all' && scope.docNames.length===1 ? scope.docNames[0] : '',course:scopedCourse,locator:scope.section ? scope.section.path : '',section:scope.section ? scope.section.id : '',weekScope:scope.type==='week' ? scope.scope : S.weekView && scope.type==='section' && _scopeInfo(S.weekView).docNames.includes(scope.docNames[0]) ? S.weekView : ''};
+  var draft=S.newCardDraft, week=draft.weekScope ? _scopeInfo(draft.weekScope) : null;
+  var docs=S.docs.filter(function(d){return !week || week.docNames.includes(d.name);});
+  var docOpts = '<option value="">' + (week ? 'Choose a document for this week' : 'No document') + '</option>' + docs.map(function(d) { return '<option value="' + esc(d.name) + '"' + (draft.doc === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('');
+  var courseOpts = '<option value="">No course</option>' + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === draft.course ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
   var label = function(t) { return '<p class="sh" style="margin-bottom:4px">' + t + '</p>'; };
   return '<div class="card" id="new-card-form" style="margin-bottom:16px">'
     + '<p class="sh" style="margin-bottom:6px">New card — written by you</p>'
+    + (week ? '<p class="mode-meta">For ' + esc(week.label) + '. Choose its source document to include this card in weekly practice.</p>' : '')
     + '<p class="mode-meta" style="margin-bottom:10px">Use $…$ for inline maths and $$…$$ for a separate equation. Wide equations scroll horizontally. Nothing here is sent to AI.</p>'
-    + label('Front') + '<textarea class="inp" id="new-front" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. State Lagrange\'s theorem."></textarea>'
-    + label('Back') + '<textarea class="inp" id="new-back" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()"></textarea>'
-    + label('Note (optional)') + '<input class="inp" id="new-note" style="margin-bottom:8px">'
+    + label('Front') + '<textarea class="inp" id="new-front" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. State Lagrange\'s theorem.">' + esc(draft.front) + '</textarea>'
+    + label('Back') + '<textarea class="inp" id="new-back" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()">' + esc(draft.back) + '</textarea>'
+    + label('Note (optional)') + '<input class="inp" id="new-note" style="margin-bottom:8px" oninput="updateNewCardPreview()" value="' + esc(draft.note) + '">'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:10px">'
-    + '<label class="study-label">Source document<select class="inp" id="new-doc">' + docOpts + '</select></label>'
-    + '<label class="study-label">Course<select class="inp" id="new-course">' + courseOpts + '</select></label>'
-    + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" value="' + esc(scope.section ? scope.section.path : '') + '" placeholder="e.g. D&amp;F §1.4, p. 34"></label></div>'
-    + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--brd);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--mut)">Preview appears here.</div>'
-    + '<div class="row" style="gap:8px"><button class="btn bp" onclick="saveNewCard()">Add card</button><button class="btn bg" onclick="closeNewCard()">Done</button></div></div>';
+    + '<label class="study-label">Source document<select class="inp" id="new-doc" onchange="updateNewCardPreview()">' + docOpts + '</select></label>'
+    + '<label class="study-label">Course<select class="inp" id="new-course" onchange="updateNewCardPreview()">' + courseOpts + '</select></label>'
+    + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" oninput="updateNewCardPreview()" value="' + esc(draft.locator) + '" placeholder="e.g. D&amp;F §1.4, p. 34"></label></div>'
+    + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--brd);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--mut)">' + (draft.front || draft.back ? '<p><strong>Front:</strong> ' + _mathNormalize(draft.front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(draft.back) + '</p>' : 'Preview appears here.') + '</div>'
+    + '<div class="row" style="gap:8px"><button class="btn bp" onclick="saveNewCard()"' + (draft.saving ? ' disabled' : '') + '>Add card</button><button class="btn bg" onclick="closeNewCard()">Done · keep draft</button><button class="btn bg" onclick="closeNewCard(true)">Discard draft</button></div></div>';
 }
 function updateNewCardPreview() {
+  if (S.newCardDraft) ['front','back','note','doc','course','locator'].forEach(function(key){var field=document.getElementById('new-'+key);if(field && S.newCardDraft[key]!==field.value) { S.newCardDraft.dirty=true; S.newCardDraft[key]=field.value; }});
   var el = document.getElementById('new-preview'); if (!el) return;
   var front = (document.getElementById('new-front') || {}).value || '', back = (document.getElementById('new-back') || {}).value || '';
   el.innerHTML = '<p><strong>Front:</strong> ' + _mathNormalize(front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(back) + '</p>';
@@ -11511,15 +11530,26 @@ function _selfCardDuplicate(cards, front) {
   var same = function(t) { return String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
   return cards.some(function(c) { return same(c.front) === same(front); });
 }
-function saveNewCard() {
-  if (_cardsProtectedToast()) return;
-  var v = function(id) { return ((document.getElementById(id) || {}).value || ''); };
-  if (!v('new-front').trim() || !v('new-back').trim()) { toast('Front and back are required.'); return; }
-  var card = _newSelfCard({ front: v('new-front'), back: v('new-back'), note: v('new-note'), doc: v('new-doc'), course: v('new-course'), locator: v('new-locator'), section: (_scopeInfo().section || {}).id }, Date.now());
+async function saveNewCard() {
+  if (_cardsProtectedToast() || (S.newCardDraft && S.newCardDraft.saving)) return;
+  updateNewCardPreview();
+  var draft=S.newCardDraft; if (!draft) return;
+  if (!draft.front.trim() || !draft.back.trim()) { toast('Front and back are required.'); return; }
+  if (draft.weekScope && !_scopeInfo(draft.weekScope).docNames.includes(draft.doc)) { toast('Choose a document from this week so the card appears in weekly practice.'); return; }
+  var card = _newSelfCard(draft, Date.now());
   if (_selfCardDuplicate(S.cards, card.front)) { toast('A card with this front already exists.'); return; }
-  S.cards = S.cards.concat([card]);
-  saveCards(); render();
-  toast('Card added — it is due for review now.');
+  var submitted=JSON.stringify(draft);
+  S.cards = S.cards.concat([card]); draft.saving=true;
+  var saved;
+  try { saved=await saveCards(); } catch(e) { saved={ok:false}; }
+  delete draft.saving;
+  if (!saved || !saved.ok) {
+    S.cards=S.cards.filter(function(c){return c!==card;});
+    toast('Card could not be saved. Your draft is retained; resolve the storage warning and try again.'); render(); return;
+  }
+  // Keep any edits made while the durable save was in flight.
+  if (S.newCardDraft===draft && JSON.stringify(draft)===submitted) S.newCardDraft=null;
+  render(); toast('Card added — it is due for review now.');
   var f = document.getElementById('new-front'); if (f) f.focus();
 }
 

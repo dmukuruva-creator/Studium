@@ -33,7 +33,9 @@ closes source attribution, durable rejection, token reservations and audit findi
 ungraded exams, OCR permission and restoring cap settings. Evidence and limits are in
 `.cycle/cycles/cycle-18/REPORT.md`. Cycle 19 adds course/week confirmation, week coverage, finite manual practice and bounded
 optional preparation. Engineering verification is in `.cycle/cycles/cycle-19/REPORT.md`;
-the representative real-study pilot remains unmeasured. Navigation consolidation is next (20).
+The corrective pass pins request allowances to the preview, prevents unsaved bank material
+from appearing ready, and retains in-session card drafts with validated week sources. Drafts
+do not survive browser reload. The representative real-study pilot remains unmeasured. Navigation consolidation is next (20).
 
 ## Evidence still needed
 

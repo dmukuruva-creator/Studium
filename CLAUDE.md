@@ -70,6 +70,7 @@ node tests/exam-ungraded.test.js      # unavailable grading is not a wrong answe
 node tests/import-permission.test.js # OCR requires exact-file permission
 node tests/retirement-attribution.test.js # source identity and durable rejection
 node tests/weekly-flow.test.js        # week scopes, no-AI practice, bounded preparation/recovery
+node tests/weekly-authoring.test.js   # week source, retained drafts, durable card saves
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
