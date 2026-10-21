@@ -50,3 +50,6 @@ do not survive browser reload. The representative real-study pilot remains unmea
 
 No improvement in learning outcomes has been measured merely by shipping these
 features. Keep the manual-first 26F study workflow and each course's AI policy.
+
+## GRE completion — 2026-10-20
+Quant home now offers **Load / refresh GRE practice**. Load the 132-item ETS pointer bank, filter a topic, and choose **15-min GRE repair**. Open the question page, work independently, select A–E and Submit. End after 4–6 items, review, then recheck later with unseen items. Guide and refresher links are on the GRE card. Reserved diagnostics stay separate; use the canonical score_form.py. Automated verification passed; browser smoke unavailable in this session. See `.cycle/cycles/gre-2026-10-20/REPORT.md`.

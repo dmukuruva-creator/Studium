@@ -569,6 +569,9 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if self.path.startswith("/models/"):
             self._handle_models()
             return
+        if urlparse(self.path).path == "/gre/resource":
+            self._handle_gre_resource()
+            return
         if self.path.startswith("/quant/problem-bank"):
             self._handle_quant_problem_bank()
             return
@@ -634,6 +637,37 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             self._send_json(500, {"error": str(exc)})
         except ValueError as exc:
             self._send_json(422, {"error": str(exc)})
+
+    def _handle_gre_resource(self):
+        # Fixed public study-resource names only; reserved forms are never served here.
+        root = Path.home() / "Academics/Academic Work/Graduate School Meditation/GRE Math Subject"
+        resources = {
+            "start": ("START_HERE.md", "text/plain; charset=utf-8"),
+            "reference": ("07 Refresher/tex/GRE_Refresher_Reference.pdf", "application/pdf"),
+            "GR9768": ("02 Released Forms/GR9768_ETS_Practice_Book_archived-2005.pdf", "application/pdf"),
+            "GR0568": ("02 Released Forms/GR0568_ETS_Practice_Book_archived-2008.pdf", "application/pdf"),
+        }
+        name = parse_qs(urlparse(self.path).query).get("name", [""])[0]
+        resource = resources.get(name)
+        if resource is None:
+            self._send_json(404, {"error": "Unknown GRE resource"})
+            return
+        path = (root / resource[0]).resolve()
+        if not path.is_relative_to(root.resolve()):
+            self._send_json(403, {"error": "GRE resource outside study folder"})
+            return
+        try:
+            body = path.read_bytes()
+        except OSError:
+            self._send_json(404, {"error": "GRE resource is unavailable on this device"})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", resource[1])
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
 
     def _handle_quant_problem_bank(self):
         """

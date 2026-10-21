@@ -1,0 +1,36 @@
+"""GRE resource allowlist, actual local assets, and origin guard."""
+import http.client
+import os
+import socket
+import sys
+import threading
+from pathlib import Path
+with socket.socket() as sock:
+    sock.bind(('127.0.0.1', 0))
+    port = sock.getsockname()[1]
+os.environ['STUDIUM_PORT'] = str(port)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import studium_server as app
+server = app.ThreadingHTTPServer(('127.0.0.1', port), app.StudiumHandler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+def get(name, origin=None):
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+    headers = {'Origin': origin} if origin else {}
+    conn.request('GET', '/gre/resource?name='+name, headers=headers)
+    res = conn.getresponse()
+    body = res.read()
+    conn.close()
+    return res, body
+try:
+    for name in ['GR3768','GR1768','GR1268','../START_HERE.md','%2Fetc%2Fpasswd','']:
+        assert get(name)[0].status == 404, name
+    assert get('start', 'https://example.org')[0].status == 403
+    for name in ['GR9768','GR0568','reference']:
+        res, body = get(name)
+        assert res.status == 200 and body.startswith(b'%PDF'), name
+        assert res.getheader('Content-Type') == 'application/pdf'
+    res, body = get('start')
+    assert res.status == 200 and b'next sitting' in body
+    print('GRE resources: 14 checks passed')
+finally:
+    server.shutdown()

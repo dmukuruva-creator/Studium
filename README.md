@@ -212,3 +212,6 @@ are never reported as exported before the JSONL append is flushed.
 | `tests/` | JS logic, Worklog, persistence, backup, diagnostics, launcher/package, bundle-freshness and offline tests; lint; Python security/export/path tests |
 | `TASK.md` | Private current task triage (gitignored); public direction in `GOALS.md` |
 | `docs/` | `PLAN_Study.md` (study proposal), `PLAN_Worklog.md` (Worklog spec), `MODELS.md` (catalog), `PLAN_MockInterview.md` / `PLAN_PrepPipeline.md` (deferred quant proposals, still cited by System tasks), `archive/` (pre-realignment GOALS) |
+
+### GRE Mathematics preparation
+In Quant practice, choose **Load / refresh GRE practice**. This loads the official GR9768/GR0568 pointer bank from the graduate-school workspace. Each question links to its practice-book page; A–E buttons fill the answer before Submit. Filter by topic and choose **15-min GRE repair**, stopping after 4–6 items for review. The GRE card links the attempt/review guide and refresher reference. Reserved diagnostics and authored questions are excluded from this preset. Drill accuracy is not a GRE score.
