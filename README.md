@@ -214,4 +214,18 @@ are never reported as exported before the JSONL append is flushed.
 | `docs/` | `PLAN_Study.md` (study proposal), `PLAN_Worklog.md` (Worklog spec), `MODELS.md` (catalog), `PLAN_MockInterview.md` / `PLAN_PrepPipeline.md` (deferred quant proposals, still cited by System tasks), `archive/` (pre-realignment GOALS) |
 
 ### GRE Mathematics preparation
-In Quant practice, choose **Load / refresh GRE practice**. This loads the official GR9768/GR0568 pointer bank from the graduate-school workspace. Each question links to its practice-book page; A–E buttons fill the answer before Submit. Filter by topic and choose **15-min GRE repair**, stopping after 4–6 items for review. The GRE card links the attempt/review guide and refresher reference. Reserved diagnostics and authored questions are excluded from this preset. Drill accuracy is not a GRE score.
+**Study → GRE Mathematics** (or the "Open GRE practice" banner on the Study home within 14 days of the exam) is a mode of its own, added 2026-10-29. It runs on the same drill engine, grading and per-question memory as Quant practice.
+
+- **Today:** a countdown to the exam date (editable; default 2026-10-31) with day-aware guidance: repair + stretch while two or more days remain, a taper the day before, no new practice on exam day.
+- **Practice:**
+  - *15-min topic repair*: up to 6 items on one topic, freshest first.
+  - *Hard stretch*: up to 8 Hard items, 20 min. For ETS items Hard means P+ < 40; with the authored opt-in, authored items rated Hard by estimate are included too.
+  - *Pacing set*: 10 items in 26 min (the real test's 2.6 min/item): 5 Calculus, 2 Algebra, 2 Additional and 1 of either (50/25/25 on average).
+  - *Untimed learn*.
+
+  Sets end at their item cap or when the clock runs out. Each ETS question links to its practice-book page (authored items show their full text instead), and the A–E buttons fill the answer.
+- **Bank:** the official GR9768/GR0568 pointer bank loads on first use. Authored items appear only after **Include authored items (plan §4 opt-in)** is ticked and the confirmation accepted; the choice is stored with its date.
+- **Study materials:** the attempt/review guide, refresher reference and notes, endgame protocol, scoring tables, exam log and the two drill practice books. The server serves a fixed allowlist; the reserved forms GR3768/GR1768 are never served.
+- **Progress:** GRE sets only (sets, items, accuracy by area, weakest topics with one-click repair). Quant analytics no longer include GRE sets, and Quant recommendations and repairs prefer your non-GRE banks (the GRE bank is used only when it is the only bank loaded).
+
+Drill accuracy is practice evidence, not a GRE score.

@@ -6469,6 +6469,7 @@ function renderStudy() {
   if (S.studyIntent === 'solve') return renderSolve();
   if (S.studyIntent === 'drill') return renderDrill();
   if (S.studyIntent === 'quant') return renderQuant();
+  if (S.studyIntent === 'gre') return renderGRE();
   return renderStudyHome();
 }
 
@@ -6485,14 +6486,15 @@ function studyModeDefinitions() {
     ['learn', 'Understand a section', 'Use this when you need a guided explanation before independent practice.', 'AI required. Explanations available immediately; check against your notes.'],
     ['explain', 'Explain from memory', 'Use this when you want to reconstruct a concept, argument or proof.', 'AI required for feedback after your explanation. A verdict does not establish understanding.'],
     ['solve', 'Work through a problem', 'Use this after your own attempt to compare a worked solution.', 'AI required. Shows a worked solution immediately; this is assisted study.'],
-    ['quant', 'Quant practice', 'Use this for short numerical questions from your own bank.', 'No AI needed. Immediate checks, or timed practice.']
+    ['quant', 'Quant practice', 'Use this for short numerical questions from your own bank.', 'No AI needed. Immediate checks, or timed practice.'],
+    ['gre', 'GRE Mathematics', 'Use this to practise for the GRE Mathematics Subject Test until exam day.', 'No AI needed. Official ETS items by default; timed repair, stretch and pacing sets.']
   ];
 }
 function studyModeAvailable(id) {
   var cards = _cardsForScope();
   var docs = _sectionsForScope().length > 0;
   var keyed = hasKey(getActiveModel().prov);
-  if (id === 'library' || id === 'quant') return true;
+  if (id === 'library' || id === 'quant' || id === 'gre') return true;
   // Offer review only when a session would have items: something due, or new cards the daily cap still allows.
   if (id === 'review') return cards.some(_isReviewDue) || (cards.some(_isNewCard) && _newCapRemaining() > 0);
   var aiOk = keyed && _aiAllowedForScope();
@@ -6549,6 +6551,7 @@ function renderStudyHome() {
     + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
     + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : rec.id === 'reload' ? 'Reload Studium first' : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
     + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + rec.cta + '</button></section>'
+    + (typeof _greHomeBanner === 'function' ? _greHomeBanner() : '')
     + '<details class="mode-chooser"><summary>Choose a different mode · ' + shown.length + ' options</summary><div class="mode-grid">' + modes + '</div></details>'
     + (S.quantPaused ? '<div class="paused-line"><p>Quant is paused · its cards are out of review.</p><button class="btn bg btn-sm" onclick="goStudyIntent(\'quant\')">Open Quant practice</button><button class="btn bg btn-sm" onclick="setQuantPaused(false)">Resume</button></div>' : '')
     + '<p class="mode-meta" style="margin-top:18px">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>';
@@ -6779,6 +6782,9 @@ function _quantPickNext(sess) {
   var items = sess.items, n = items.length;
   if (n <= 1) return 0;
   var stats = sess.stats || {};
+  // Ordered sets (the GRE module) walk their prepared order — freshest first —
+  // instead of the weighted random pick; only a drained set falls through.
+  if (sess.ordered) { for (var j = (sess.idx || 0) + 1; j < n; j++) if (!(stats[j] && stats[j].sessionSeen)) return j; }
   var unseenPool = false;
   for (var k = 0; k < n; k++) { if (k !== sess.idx && !(stats[k] && stats[k].sessionSeen)) { unseenPool = true; break; } }
   var weights = items.map(function(_, i) {
@@ -6992,10 +6998,266 @@ function selectGRELetter(letter) {
 function renderGREPrep() {
   return '<div class="card" id="qp-gre"><p class="sh">GRE Mathematics</p>'
     + '<p class="mode-meta">Official practice: 132 pointers from GR9768 and GR0568. Open the question, attempt it independently, then enter A–E. Drill results are practice evidence, not a GRE score.</p>'
-    + '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn bp" onclick="loadGREBank()">Load / refresh GRE practice</button>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn bp" onclick="goStudyIntent(\'gre\')">Open GRE practice</button><button class="btn bg" onclick="loadGREBank()">Load / refresh GRE practice</button>'
     + '<a class="btn bg" href="/gre/resource?name=start" target="_blank" rel="noopener">Attempt and review guide</a>'
     + '<a class="btn bg" href="/gre/resource?name=reference" target="_blank" rel="noopener">Refresher reference</a></div>'
-    + '<p class="mode-meta">Repair: select a topic below, work 4–6 items within 15 minutes, end the set, then review for at most 15 minutes. Recheck later with unseen items; repeated answers are not transfer. Keep reserved diagnostics separate. Avoid topology during the October 23–26 MATH 54 take-home window.</p></div>';
+    + '<p class="mode-meta">Repair: select a topic below, work 4–6 items within 15 minutes, end the set, then review for at most 15 minutes. Recheck later with unseen items; repeated answers are not transfer. Keep reserved diagnostics separate. The full GRE module is under Study → GRE Mathematics.</p></div>';
+}
+
+// ── GRE module (cycle gre-module-2026-10-29) ────────────────────────────────
+// A Study mode of its own, running on the shared drill engine (S.quant with
+// origin 'gre'). ETS items by default; authored items only behind an explicit,
+// recorded opt-in (plan §4). Reserved diagnostic forms are never loaded or served.
+var GRE_AUTHORED_FILE = 'Academics/Academic Work/Graduate School Meditation/GRE Math Subject/06 Problem Bank/gre_bank_authored.jsonl';
+var GRE_DEFAULT_EXAM = '2026-10-31';
+var GRE_AREA_ORDER = ['Calculus', 'Algebra', 'Additional'];
+var GRE_TOPIC_ORDER = ['Limits & Derivatives', 'Integration', 'Series', 'Multivariable & Vector Calculus', 'Differential Equations',
+  'Elementary Algebra & Precalculus', 'Linear Algebra', 'Abstract Algebra', 'Number Theory',
+  'Real Analysis', 'Topology', 'Complex Analysis', 'Combinatorics & Discrete Math', 'Probability & Statistics', 'Numerical Analysis', 'Geometry'];
+var GRE_MATERIALS = [
+  ['start', 'Attempt and review guide', 'How to take, score and repair a set'],
+  ['reference', 'Refresher reference', 'Source-cited formulas and facts, all 16 topics'],
+  ['notes', 'Refresher notes', 'Longer notes for diagnosed gaps'],
+  ['protocol', 'Endgame protocol', 'Final-days schedule and scoring rubric'],
+  ['scoring', 'Scoring tables', 'Raw → scaled conversions and ETS percentiles'],
+  ['attempts', 'Exam logistics', 'Your booked sitting: time, ID, recipients'],
+  ['GR9768', 'Practice book GR9768', 'Official ETS form (drill items)'],
+  ['GR0568', 'Practice book GR0568', 'Official ETS form (drill items)'],
+];
+function _greEtsBank() {
+  return (S.quantBanks || []).find(function(b) { return _isGREBank(b) && /(^|\/)gre_bank\.jsonl$/.test(b.sourcePath || ''); }) || null;
+}
+function _greAuthoredBank() {
+  return (S.quantBanks || []).find(function(b) { return _isGREBank(b) && /(^|\/)gre_bank_authored\.jsonl$/.test(b.sourcePath || ''); }) || null;
+}
+function _greAuthoredOptIn() {
+  if (S.greAuthored === undefined) S.greAuthored = lsGet('sd_greauthored') || null;
+  return !!(S.greAuthored && S.greAuthored.on);
+}
+function _greItems() {
+  var ets = _greEtsBank(), out = ets ? ets.items.slice() : [];
+  var au = _greAuthoredBank();
+  if (_greAuthoredOptIn() && au) out = out.concat(au.items);
+  return out;
+}
+function _greArea(it) {
+  var tr = (it && it.tracks) || [];
+  if (tr.indexOf('calculus') >= 0) return 'Calculus';
+  if (tr.indexOf('algebra') >= 0) return 'Algebra';
+  if (tr.indexOf('additional') >= 0) return 'Additional';
+  return '';
+}
+function _greTopics(items) {
+  var seen = {};
+  items.forEach(function(it) { if (it.topic) seen[it.topic] = 1; });
+  return GRE_TOPIC_ORDER.filter(function(tp) { return seen[tp]; })
+    .concat(Object.keys(seen).filter(function(tp) { return GRE_TOPIC_ORDER.indexOf(tp) < 0; }).sort());
+}
+function _greExamDate() {
+  if (!S.greExamDate) S.greExamDate = lsGet('sd_greexamdate') || GRE_DEFAULT_EXAM;
+  return S.greExamDate;
+}
+function setGREExamDate(v) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
+  if (!m) return;
+  var d = new Date(+m[1], +m[2] - 1, +m[3]);
+  if (d.getFullYear() !== +m[1] || d.getMonth() !== +m[2] - 1 || d.getDate() !== +m[3]) { toast('That is not a calendar date.'); render(); return; }
+  S.greExamDate = v; lsSet('sd_greexamdate', v); render();
+}
+// Whole days from today (local) to the exam date; negative once it has passed.
+function _greDaysLeft(now) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(_greExamDate());
+  if (!m) return null;
+  var d = now ? new Date(now) : new Date();
+  var today = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  var exam = new Date(+m[1], +m[2] - 1, +m[3]);
+  return Math.round((exam - today) / 864e5);
+}
+function _greGuidance(days) {
+  if (days === null) return 'Set your exam date to see today’s plan.';
+  if (days < 0) return 'The exam is behind you. Scores are released on the ETS date; record pacing and fatigue notes in the exam log, never question content.';
+  if (days === 0) return 'Exam day. No new practice: eat, check ID and appointment time, and arrive early. Answer every question — there is no penalty for guessing.';
+  if (days === 1) return 'Taper day. At most one short set, then logistics: ID, appointment time, equipment or route. Sleep is worth more than another set.';
+  return days + ' days left. Today: one 15-minute repair on your weakest topic, then a Hard stretch or a pacing set. Cap review at 15 minutes and stop before coursework or sleep suffers.';
+}
+// Prefer items you have not attempted, then fewest attempts; random within ties.
+function _greFreshFirst(items) {
+  var st = S.quantItemStats || {};
+  return items.map(function(it) { var p = st[_quantItemKey(it)]; return { it: it, seen: (p && p.seen) || 0, r: Math.random() }; })
+    .sort(function(a, b) { return a.seen - b.seen || a.r - b.r; })
+    .map(function(x) { return x.it; });
+}
+// n items at the test's weighting: about 50% Calculus, 25% Algebra, 25% Additional.
+function _grePacingSample(items, n) {
+  n = n || 10;
+  var byArea = { Calculus: [], Algebra: [], Additional: [] };
+  _greFreshFirst(items).forEach(function(it) { var a = _greArea(it); if (byArea[a]) byArea[a].push(it); });
+  var want = { Calculus: Math.round(n / 2), Algebra: Math.floor(n / 4), Additional: Math.floor(n / 4) };
+  var out = [];
+  GRE_AREA_ORDER.forEach(function(a) { out = out.concat(byArea[a].splice(0, want[a])); });
+  // An odd remainder (10 → 5/2/2 + 1) goes to Algebra or Additional at random, so
+  // the expected split stays 50/25/25 rather than tilting to one area.
+  var extra = Math.random() < 0.5 ? ['Algebra', 'Additional'] : ['Additional', 'Algebra'];
+  var rest = byArea[extra[0]].concat(byArea[extra[1]], byArea.Calculus);
+  while (out.length < n && rest.length) out.push(rest.shift());
+  return out;
+}
+var GRE_KINDS = {
+  repair: { label: '15-min topic repair', mode: 'timed', sec: 900, max: 6 },
+  hard:   { label: 'Hard stretch', mode: 'timed', sec: 1200, max: 8 },
+  pacing: { label: 'Pacing set', mode: 'timed', sec: 1560, max: 10 },
+  learn:  { label: 'Untimed learn', mode: 'learn', sec: 0, max: 0 },
+};
+async function startGREDrill(kind, opts) {
+  opts = opts || {};
+  var spec = GRE_KINDS[kind];
+  if (!spec) return;
+  if (!_greEtsBank()) {
+    await greLoadEtsBank();
+    if (!_greEtsBank()) return; // import already reported the failure
+  }
+  var pool = _greItems(), items;
+  if (kind === 'repair') {
+    if (!opts.topic) { toast('Choose a topic for the repair first.'); return; }
+    items = _greFreshFirst(pool.filter(function(it) { return it.topic === opts.topic; }));
+  } else if (kind === 'hard') {
+    items = _greFreshFirst(pool.filter(function(it) { return it.difficulty === 'Hard'; }));
+  } else if (kind === 'pacing') {
+    items = _grePacingSample(pool, spec.max);
+  } else {
+    items = _greFreshFirst(opts.topic ? pool.filter(function(it) { return it.topic === opts.topic; }) : pool);
+  }
+  if (!items.length) { toast('No GRE items match that choice.'); return; }
+  // Never recycle inside a set: a repeat answered from memory is not transfer, and it
+  // would log false accuracy and mastery. Small topics give shorter sets.
+  var cap = spec.max ? Math.min(spec.max, items.length) : items.length;
+  if (spec.max && items.length < spec.max) toast('Only ' + items.length + ' item' + (items.length === 1 ? '' : 's') + ' here — the set ends after ' + (items.length === 1 ? 'it' : 'them') + '.');
+  S.greLast = { kind: kind, opts: { topic: opts.topic || '' } };
+  var withAuthored = _greAuthoredOptIn() && !!_greAuthoredBank();
+  _startQuantSession(_greEtsBank(), items, spec.mode, spec.sec, {
+    origin: 'gre',
+    bankName: 'GRE Mathematics · ' + spec.label + (withAuthored ? ' · ETS + authored' : ' · ETS practice'),
+    scope: { topic: opts.topic || '', difficulty: kind === 'hard' ? 'Hard' : '', firm: '' },
+    maxItems: cap,
+    ordered: true,
+  });
+}
+// The GRE module loads its bank without touching Quant's import-file field.
+var GRE_ETS_FILE = 'Academics/Academic Work/Graduate School Meditation/GRE Math Subject/06 Problem Bank/gre_bank.jsonl';
+function greLoadEtsBank() { return importQuantProblemBank(GRE_ETS_FILE); }
+function greRepeat() {
+  var last = S.greLast;
+  if (!last) { render(); return; }
+  startGREDrill(last.kind, last.opts);
+}
+function _greAnalytics() { return _quantAnalytics((S.quantLog || []).filter(_isGRELogEntry)); }
+function startGRERecommended() {
+  var a = _greAnalytics();
+  var weak = a.topics.filter(function(r) { return r.topic !== '(untagged)' && r.seen >= 2; });
+  if (weak.length) { startGREDrill('repair', { topic: weak[0].topic }); return; }
+  startGREDrill('pacing');
+}
+async function toggleGREAuthored(on) {
+  if (on) {
+    var ok = confirm('Include authored practice items?\n\nYour GRE plan §4 says AI may not generate practice problems as a source. '
+      + 'The 132 authored items were prepared with AI; their keys are script-checked, but their difficulty is uncalibrated. '
+      + 'Including them amends §4 for your own practice, and results from them support no score or readiness claim.\n\nInclude them?');
+    if (!ok) { render(); return; }
+    S.greAuthored = { on: true, ts: new Date().toISOString() };
+    lsSet('sd_greauthored', S.greAuthored);
+    if (!_greAuthoredBank()) await importQuantProblemBank(GRE_AUTHORED_FILE);
+    if (!_greAuthoredBank()) { S.greAuthored = { on: false, ts: S.greAuthored.ts }; lsSet('sd_greauthored', S.greAuthored); }
+  } else {
+    S.greAuthored = { on: false, ts: new Date().toISOString() };
+    lsSet('sd_greauthored', S.greAuthored);
+  }
+  render();
+}
+function _greHomeBanner() {
+  var days = _greDaysLeft();
+  if (days === null || days < 0 || days > 14) return '';
+  return '<div class="paused-line"><p>GRE Mathematics · ' + (days === 0 ? 'exam today' : days === 1 ? 'exam tomorrow' : days + ' days to the exam') + '</p>'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(\'gre\')">Open GRE practice</button></div>';
+}
+function _greBack() {
+  return '<div class="rowsb" style="margin-bottom:20px"><div style="display:flex;align-items:center;gap:10px">'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Study modes</button>'
+    + '<p class="ph" style="margin:0">GRE Mathematics</p></div></div>';
+}
+function renderGRE() {
+  var sess = S.quant;
+  if (sess && sess.origin === 'gre' && (sess.active || sess.finished)) return _greBack() + (sess.finished ? renderQuantSummary() : renderQuantActive());
+  return _greBack() + renderGREHome();
+}
+function renderGREHome() {
+  var days = _greDaysLeft(), ets = _greEtsBank(), au = _greAuthoredBank(), pool = _greItems();
+  var countdown = '<section class="card next-action"><p class="eyebrow">'
+    + (days === null ? 'Exam date not set' : days > 1 ? days + ' days to the exam' : days === 1 ? 'Exam tomorrow' : days === 0 ? 'Exam today' : 'Exam completed')
+    + '</p><h2>Today</h2><p>' + esc(_greGuidance(days)) + '</p>'
+    + '<label class="study-label">Exam date <input class="inp" type="date" id="gre-exam-date" value="' + esc(_greExamDate()) + '" onchange="setGREExamDate(this.value)" style="max-width:180px"></label></section>';
+  var bankLine = ets
+    ? ets.items.length + ' official ETS items' + (au && _greAuthoredOptIn() ? ' + ' + au.items.length + ' authored' : '') + ' · ' + pool.filter(function(it) { return it.difficulty === 'Hard'; }).length + ' Hard'
+    : 'Not loaded yet — any launcher loads it.';
+  var bank = '<section class="card"><p class="sh">Practice bank</p><p class="mode-meta">' + esc(bankLine) + '</p>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn bg btn-sm" onclick="greLoadEtsBank()">Load / refresh ETS items</button>'
+    + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="gre-authored"' + (_greAuthoredOptIn() ? ' checked' : '')
+    + ' onchange="toggleGREAuthored(this.checked)"> Include authored items (plan §4 opt-in)</label></div>'
+    + (S.greAuthored && S.greAuthored.ts ? '<p class="mode-meta">Authored items ' + (S.greAuthored.on ? 'included' : 'excluded') + ' since ' + esc(String(S.greAuthored.ts).slice(0, 10)) + '.</p>' : '')
+    + '</section>';
+  var topics = _greTopics(pool.length ? pool : (ets ? ets.items : []));
+  var sel = S.greTopic && topics.indexOf(S.greTopic) >= 0 ? S.greTopic : '';
+  var topicSelect = '<select class="inp" id="gre-topic" onchange="S.greTopic=this.value" style="max-width:280px"><option value="">Choose a topic…</option>'
+    + (topics.length ? topics : GRE_TOPIC_ORDER).map(function(tp) { return '<option' + (tp === sel ? ' selected' : '') + '>' + esc(tp) + '</option>'; }).join('') + '</select>';
+  var launch = function(kind, detail, extraHtml, onclick) {
+    return '<article class="card mode-card"><h3>' + GRE_KINDS[kind].label + '</h3><p>' + detail + '</p>' + (extraHtml || '')
+      + '<button class="btn bp" onclick="' + onclick + '">Start</button></article>';
+  };
+  var launchers = '<p class="sh" style="margin:18px 0 10px">Practice</p><div class="mode-grid">'
+    + launch('repair', 'Up to 6 items on one topic in 15 minutes, freshest items first. Then review the misses for at most 15 minutes.', topicSelect,
+        "startGREDrill('repair',{topic:(document.getElementById('gre-topic')||{}).value})")
+    + launch('hard', 'Up to 8 Hard items in 20 minutes: ETS items with P+ under 40 (most test takers missed them)'
+        + (_greAuthoredOptIn() && au ? ', plus authored items rated Hard by estimate.' : '.'), '', "startGREDrill('hard')")
+    + launch('pacing', '10 items in 26 minutes — the real test’s 2.6 minutes per question, weighted 5 Calculus / 2 Algebra / 2 Additional + 1 of either (50/25/25 on average).', '', "startGREDrill('pacing')")
+    + launch('learn', 'No clock. Check each answer before moving on; uses the topic above if one is chosen.', '',
+        "startGREDrill('learn',{topic:(document.getElementById('gre-topic')||{}).value})")
+    + '</div><p class="mode-meta">Open each question in its practice book (button under the question), work it on paper, then choose A–E. Answer every question: the test has no guessing penalty.</p>';
+  var materials = '<p class="sh" style="margin:18px 0 10px">Study materials</p><div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">'
+    + GRE_MATERIALS.map(function(m) {
+        return '<a class="btn bg" style="display:block;text-align:left;white-space:normal" target="_blank" rel="noopener" href="/gre/resource?name=' + m[0] + '"><b>' + esc(m[1]) + '</b><br><span class="mode-meta">' + esc(m[2]) + '</span></a>';
+      }).join('')
+    + '</div><p class="mode-meta" style="margin-top:10px">Reserved diagnostic forms (GR3768, GR1768) are not served here.</p></div>';
+  return countdown + bank + launchers + materials + renderGREProgress();
+}
+function renderGREProgress() {
+  var log = (S.quantLog || []).filter(_isGRELogEntry), a = _greAnalytics();
+  var head = '<p class="sh" style="margin:18px 0 10px">Progress</p>';
+  if (!log.length) return head + '<div class="card"><p class="mode-meta">No GRE sets logged yet. Your first finished set appears here.</p></div>';
+  var weekAgo = Date.now() - 7 * 864e5;
+  var recent = log.filter(function(s) { return (s.ts || 0) >= weekAgo; });
+  var items = log.reduce(function(n, s) { return n + (s.answered || 0); }, 0);
+  var areas = {};
+  a.topics.forEach(function(r) {
+    var area = '';
+    GRE_TOPIC_ORDER.forEach(function(tp, i) { if (tp === r.topic) area = i < 5 ? 'Calculus' : i < 9 ? 'Algebra' : 'Additional'; });
+    if (!area) return;
+    var x = areas[area] || (areas[area] = { seen: 0, correct: 0 });
+    x.seen += r.seen; x.correct += r.correct;
+  });
+  var pct = function(c, s) { return s ? Math.round(c / s * 100) + '%' : '—'; };
+  var areaRow = GRE_AREA_ORDER.map(function(ar) {
+    var x = areas[ar] || { seen: 0, correct: 0 };
+    return '<div style="text-align:center;flex:1"><p style="font-family:var(--sans);font-size:20px;font-weight:700">' + pct(x.correct, x.seen) + '</p>'
+      + '<p class="mode-meta">' + ar + ' · ' + x.seen + ' items</p></div>';
+  }).join('');
+  var weak = a.topics.filter(function(r) { return r.topic !== '(untagged)' && r.seen; }).slice(0, 5).map(function(r) {
+    return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12.5px"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
+      + '<button class="btn bg btn-sm" onclick="startGREDrill(\'repair\',{topic:' + esc(JSON.stringify(r.topic)) + '})">Repair</button></div>';
+  }).join('');
+  return head + '<div class="card"><p class="mode-meta">' + log.length + ' set' + (log.length === 1 ? '' : 's') + ' · ' + items + ' items answered · '
+    + recent.length + ' set' + (recent.length === 1 ? '' : 's') + ' in the last 7 days</p>'
+    + '<div class="row" style="gap:8px;margin:10px 0">' + areaRow + '</div>'
+    + (weak ? '<p class="sh" style="margin:8px 0 2px">Repair first</p>' + weak : '')
+    + '<p class="mode-meta" style="margin-top:10px">Accuracy on practice items is not a GRE score or a prediction of one.</p></div>';
 }
 
 function setQuantImport(v) { S.quantImport = v; }
@@ -7049,7 +7311,7 @@ async function importQuantProblemBank(file) {
     if (!items.length) throw new Error('No drillable question/answer pairs found in ' + (data.name || file));
     var total = _quantRawEntryCount(data.text || '');
     var skipped = Math.max(0, total - items.length);
-    var name = data.name === 'gre_bank.jsonl' ? 'GRE Mathematics · ETS practice' : data.name === 'problems.json' ? 'Quant Prep Problem Bank' : 'Quant Prep · ' + data.name;
+    var name = data.name === 'gre_bank.jsonl' ? 'GRE Mathematics · ETS practice' : data.name === 'gre_bank_authored.jsonl' ? 'GRE Mathematics · authored (opt-in)' : data.name === 'problems.json' ? 'Quant Prep Problem Bank' : 'Quant Prep · ' + data.name;
     var existing = S.quantBanks.find(function(b) { return b.sourcePath === data.path; });
     var bank = { id: existing ? existing.id : Date.now(), name: name, items: items, createdAt: existing ? existing.createdAt : Date.now(), updatedAt: Date.now(), sourcePath: data.path };
     if (existing) S.quantBanks = S.quantBanks.map(function(b) { return b.id === existing.id ? bank : b; });
@@ -7330,7 +7592,7 @@ function _checkpointStatus(now) {
   var log = S.checkpointLog || [];
   var done = null;
   for (var i = 0; i < log.length; i++) if (log[i].week === key) done = log[i];
-  var live = _weekDrillAcc(S.quantLog, key);
+  var live = _weekDrillAcc((S.quantLog || []).filter(function(s) { return !/^GRE Mathematics/.test((s && s.bank) || ''); }), key);
   return { week: key, done: done, live: live, history: log.slice(-6) };
 }
 function saveCheckpointLog() { lsSet('sd_checkpointlog', S.checkpointLog); }
@@ -7374,7 +7636,7 @@ function openHistoricalTracker() {
 }
 // Aggregate drill performance per topic from S.quantLog (the assistant's analytics).
 function _prepPerf() {
-  var log = S.quantLog || [], byTopic = {}, lastTs = 0, totAns = 0, totCorr = 0;
+  var log = (S.quantLog || []).filter(function(s) { return !/^GRE Mathematics/.test((s && s.bank) || ''); }), byTopic = {}, lastTs = 0, totAns = 0, totCorr = 0;
   log.forEach(function (s) {
     lastTs = Math.max(lastTs, s.ts || 0);
     totAns += s.answered || 0; totCorr += s.correct || 0;
@@ -7396,8 +7658,9 @@ function _prepPerf() {
   };
 }
 
-function _quantAnalytics() {
-  var log = S.quantLog || [], topics = {}, diffs = {}, recent = [], total = { seen: 0, correct: 0, skips: 0, ms: 0, unsure: 0 };
+function _isGRELogEntry(s) { return /^GRE Mathematics/.test((s && s.bank) || ''); }
+function _quantAnalytics(logArg) {
+  var log = logArg || (S.quantLog || []).filter(function(s) { return !/^GRE Mathematics/.test((s && s.bank) || ''); }), topics = {}, diffs = {}, recent = [], total = { seen: 0, correct: 0, skips: 0, ms: 0, unsure: 0 };
   log.forEach(function(s) {
     recent.push(s);
     var bt = s.byTopic || {};
@@ -7537,10 +7800,16 @@ function _quantRecommendation() {
   return { kind: 'maintenance', label: 'Do a cold mixed sprint', detail: 'You are in maintenance territory. Keep speed and recall fresh.' };
 }
 
+// The largest non-GRE bank: Quant recommendations and repairs never land in the
+// GRE bank (and the GRE module never in a Quant bank). Null when only GRE banks exist.
+function _quantPrimaryBank() {
+  var bySize = function(a, b) { return b.items.length - a.items.length; };
+  return S.quantBanks.filter(function(b) { return !_isGREBank(b); }).sort(bySize)[0] || null;
+}
 function startQuantRecommended() {
   var rec = _quantRecommendation();
   if (rec.kind === 'import') { importQuantProblemBank(); return; }
-  var bank = S.quantBanks.slice().sort(function(a, b) { return b.items.length - a.items.length; })[0];
+  var bank = _quantPrimaryBank();
   if (!bank) { toast('Load a quant bank first.'); return; }
   S.quantFilters = S.quantFilters || {};
   var flt = {};
@@ -7554,7 +7823,8 @@ function startQuantRecommended() {
 }
 
 function startQuantWeakTopic(topic) {
-  var bank = S.quantBanks.slice().sort(function(a, b) { return b.items.length - a.items.length; })[0];
+  if (S.studyIntent === 'gre') { startGREDrill('repair', { topic: topic }); return; }
+  var bank = _quantPrimaryBank();
   if (!bank) { toast('Load a quant bank first.'); return; }
   S.quantFilters = S.quantFilters || {};
   S.quantFilters[bank.id] = { topic: topic };
@@ -7818,7 +8088,8 @@ function renderPrepToday() {
 // Launch a drill scoped to this week's roadmap focus, reusing the tag filter.
 function startPrepDrill() {
   if (!S.quantBanks.length) { toast('Import your problems.json bank below first — then this drills exactly this week’s focus.'); render(); return; }
-  var bank = S.quantBanks.slice().sort(function (a, b) { return b.items.length - a.items.length; })[0];
+  var bank = _quantPrimaryBank();
+  if (!bank) { toast('Import your problems.json bank below first — the GRE bank is kept for GRE practice.'); render(); return; }
   var w = _prepViewWeek(), flt = {};   // drills the SELECTED week (revisit past weeks), not just today's
   if (w) {
     if (w.difficulty) flt.difficulty = w.difficulty;
@@ -7838,12 +8109,22 @@ function startQuantDrill(bankId, mode, durationSec) {
   if (!bank || !bank.items.length) { toast('That bank is empty.'); return; }
   var items = _filterBankItems(bank);
   if (!items.length) { toast('No items match the current filter. Clear it or widen the selection.'); return; }
+  _startQuantSession(bank, items, mode, durationSec);
+}
+
+// Shared session start for the bank drill and the GRE module. extra may carry
+// origin ('gre'), bankName, scope (logged instead of the bank's tag filter) and
+// maxItems (end the set after that many answered or skipped items).
+function _startQuantSession(bank, items, mode, durationSec, extra) {
+  extra = extra || {};
+  var bankId = bank.id;
   if (_quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
   if (typeof activityStart === 'function') { activityEnd('interrupted'); activityStart('quant'); }
   var m = mode === 'timed' ? 'timed' : mode === 'learn' ? 'learn' : 'practice';
   S.quant = {
     active: true, finished: false,
-    bankId: bankId, bankName: bank.name,
+    bankId: bankId, bankName: extra.bankName || bank.name,
+    origin: extra.origin || 'quant', scope: extra.scope || null, maxItems: extra.maxItems || 0, ordered: !!extra.ordered,
     items: items.slice(),
     idx: 0, stats: {}, answered: 0, correct: 0, streakCur: 0, streakBest: 0,
     skipped: 0, attempts: [],
@@ -7924,6 +8205,7 @@ function quantSubmit() {
       sess.showResult = true; sess.lastResult = res; sess.lastGiven = val; sess.lastConfidence = confidence; sess.aiExplain = null;
     } else {
       // Rapid flow: a correct answer advances immediately.
+      if (_quantCapReached(sess)) { endQuantDrill(); return; }
       sess.idx = _quantPickNext(sess);
       sess.itemStartedAt = Date.now();
       sess.showResult = false; sess.lastResult = null; sess.lastGiven = ''; sess.showHint = false;
@@ -7936,8 +8218,12 @@ function quantSubmit() {
   render();
 }
 
+function _quantCapReached(sess) {
+  return !!(sess && sess.maxItems && (sess.answered || 0) + (sess.skipped || 0) >= sess.maxItems);
+}
 function quantNext() {
   var sess = S.quant; if (!sess || !sess.active || sess.timeUp) return;
+  if (_quantCapReached(sess)) { endQuantDrill(); return; }
   sess.idx = _quantPickNext(sess);
   sess.itemStartedAt = Date.now();
   sess.showResult = false; sess.lastResult = null; sess.lastGiven = ''; sess.aiExplain = null; sess.showHint = false;
@@ -7961,6 +8247,7 @@ function quantSkip() {
     idx: sess.idx, id: item.id || '', topic: item.topic || '(untagged)', difficulty: item.difficulty || '',
     correct: false, skipped: true, ms: ms, confidence: 'guess', answer: '',
   });
+  if (_quantCapReached(sess)) { endQuantDrill(); return; }
   sess.idx = _quantPickNext(sess);
   sess.itemStartedAt = Date.now();
   sess.showResult = false; sess.lastResult = null; sess.lastGiven = ''; sess.showHint = false;
@@ -8017,7 +8304,7 @@ function logQuantSession(sess) {
     var b = byTopic[tp];
     b.avgSec = b.seen ? Math.round(b.ms / b.seen / 100) / 10 : 0;
   });
-  var flt = (S.quantFilters || {})[sess.bankId] || {};
+  var flt = sess.scope || (S.quantFilters || {})[sess.bankId] || {};
   S.quantLog = S.quantLog || [];
   var loggedAt = Date.now();
   S.quantLog.push({
@@ -8041,10 +8328,11 @@ function saveQuantLog() { lsSet('sd_quantlog', S.quantLog); }
 // correct answers as wrong, poisoning the analytics; there's no in-place repair,
 // so a clean-slate reset is the honest fix. Banks and per-question progress stay.
 function resetQuantLog() {
-  var n = (S.quantLog || []).length;
+  var keepGRE = (S.quantLog || []).filter(function(s) { return /^GRE Mathematics/.test((s && s.bank) || ''); });
+  var n = (S.quantLog || []).length - keepGRE.length;
   if (!n) { toast('No drill history to reset.'); return; }
   if (!confirm('Reset all quant drill analytics?\n\nThis clears ' + n + ' logged session' + (n === 1 ? '' : 's') + ' and the weak-topic, calibration, and recommendation history built on them.\n\nYour problem banks and per-question progress are kept. This cannot be undone.')) return;
-  S.quantLog = [];
+  S.quantLog = keepGRE; // GRE practice history lives in the GRE module and is kept
   saveQuantLog();
   toast('Quant analytics reset — recommendations will rebuild from your next drills.');
   render();
@@ -8521,7 +8809,7 @@ function renderQuantActive() {
   var elapsed = Math.max(1, (Date.now() - sess.startTime) / 1000);
   var qpm = Math.round(sess.answered / (elapsed / 60));
   var seenCount = Object.keys(sess.stats || {}).filter(function(k) { return (sess.stats[k].seen || 0) > 0; }).length;
-  var bankTotal = sess.items.length;
+  var bankTotal = sess.maxItems ? Math.min(sess.maxItems, sess.items.length) : sess.items.length;
 
   // Stats bar
   var stat = function(val, lbl, col) {
@@ -8642,8 +8930,9 @@ function renderQuantSummary() {
       var col = pct >= 75 ? 'var(--good)' : pct >= 50 ? 'var(--partial)' : 'var(--bad)';
       var bar = '<span style="display:block;height:7px;background:var(--brd);border-radius:4px;overflow:hidden">'
         + '<span style="display:block;height:100%;width:' + pct + '%;background:' + col + '"></span></span>';
+      var drillCall = sess.origin === 'gre' ? "startGREDrill('repair',{topic:" + esc(JSON.stringify(tp)) + "})" : 'startQuantWeakTopic(' + esc(JSON.stringify(tp)) + ')';
       var act = (tp !== '(untagged)')
-        ? '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px;color:' + col + ';border-color:var(--brd)" title="Drill this topic in Learn mode" onclick="exitQuant();startQuantWeakTopic(' + esc(JSON.stringify(tp)) + ')">Drill</button>'
+        ? '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px;color:' + col + ';border-color:var(--brd)" title="Drill this topic" onclick="exitQuant();' + drillCall + '">Drill</button>'
         : '<span></span>';
       return '<div style="display:grid;grid-template-columns:minmax(96px,1.4fr) 54px 1fr 44px 58px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12.5px">'
         + '<span style="color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis" title="' + esc(tp) + '">' + esc(tp) + '</span>'
@@ -8676,6 +8965,11 @@ function renderQuantSummary() {
     missed = '<div class="card" style="margin-bottom:14px"><p style="font-family:var(--sans);font-size:13px;color:var(--good)">Clean sweep — no misses.</p></div>';
   }
 
+  if (sess.origin === 'gre') return head + calib + breakdown + missed + '<div class="row" style="gap:8px;flex-wrap:wrap">'
+    + '<button class="btn bp" onclick="exitQuant();greRepeat()">Same set again</button>'
+    + '<button class="btn bg" style="color:var(--acc);border-color:var(--acc-b)" onclick="exitQuant();startGRERecommended()">Recommended next</button>'
+    + '<button class="btn bg" onclick="exitQuant()">GRE home</button></div>'
+    + '<p class="mode-meta" style="margin-top:10px">Review the misses for at most 15 minutes. Drill accuracy is practice evidence, not a GRE score.</p>';
   var actions = '<div class="row" style="gap:8px;flex-wrap:wrap">'
     + '<button class="btn bp" onclick="startQuantDrill(' + sess.bankId + ',\'' + sess.mode + '\',' + (sess.mode === 'timed' ? Math.round((sess.endTime - sess.startTime) / 1000) : 0) + ')">Drill again</button>'
     + '<button class="btn bg" style="color:var(--acc);border-color:var(--acc-b)" onclick="exitQuant();startQuantRecommended()">Recommended next</button>'
@@ -10234,7 +10528,7 @@ function render() {
     }
   }
   // Auto-focus the quant drill (answer box, or Next after a miss).
-  if (S.tab === 'study' && S.studyIntent === 'quant' && S.quant && S.quant.active) {
+  if (S.tab === 'study' && (S.studyIntent === 'quant' || S.studyIntent === 'gre') && S.quant && S.quant.active) {
     var qin = document.getElementById('quant-input');
     if (qin) qin.focus();
     else { var qn = document.getElementById('quant-next'); if (qn) qn.focus(); }
@@ -10267,7 +10561,7 @@ function setTab(id) {
 function goStudyIntent(intent) {
   if (intent !== S.studyIntent && !confirmStudyNavigation()) return;
   if (intent !== S.studyIntent && S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
-  if (intent !== 'quant') _quantTeardown();
+  if ((intent !== 'quant' && intent !== 'gre') || (S.quant && (intent === 'gre') !== (S.quant.origin === 'gre'))) _quantTeardown();
   S.studyIntent = intent;
   S.tab = 'study';
   if (!intent) {
@@ -11808,7 +12102,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     // Quant drill rapid-fire verbs: Esc skips, ? toggles the hint. Bound only
     // while answering (not on the result screen, where Enter already advances),
     // and on keys the numeric answer box can't need — digits stay free to type.
-    if (S.tab === 'study' && S.studyIntent === 'quant' && S.quant && S.quant.active && !S.quant.showResult && !S.quant.timeUp) {
+    if (S.tab === 'study' && (S.studyIntent === 'quant' || S.studyIntent === 'gre') && S.quant && S.quant.active && !S.quant.showResult && !S.quant.timeUp) {
       if (e.key === 'Escape') { e.preventDefault(); quantSkip(); return; }
       if (e.key === '?') { e.preventDefault(); quantToggleHint(); return; }
     }

@@ -32,6 +32,8 @@ python3 studium_server.py        # → http://127.0.0.1:58743/studium.html
 node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
+node tests/gre.test.js           # GRE preset, page links, A–E selection — 14
+node tests/gre-module.test.js    # GRE Study mode: routing, caps, ordering, pacing split, opt-in, analytics — 118
 node tests/math.test.js          # answer normalisation, $ pairing — 32
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
@@ -77,6 +79,7 @@ python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
 python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomic section
 python3 tests/test_quant_paths.py       # Quant themes path precedence without the symlink
 python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), API no-store, 304 when unchanged
+python3 tests/test_gre_resources.py     # GRE materials allowlist; reserved forms refused on both routes — 26
 ruff check .                     # Python lint
 ./install_studium.sh --check     # verify an installed bundle without changing it
 ```

@@ -54,6 +54,7 @@ QUANT_PROBLEM_BANK_DIR = os.environ.get(
 )
 QUANT_PROBLEM_BANK_DEFAULT = "problems.json"
 QUANT_PROBLEM_BANK_EXTS = {".json", ".jsonl", ".csv"}
+RESERVED_PROBLEM_BANKS = {"gre_ets_reserved.jsonl"}
 
 # Quant theme refresher (LaTeX). The Quant Drill reads this to know which themes
 # are already written up, and appends a stub when the user acknowledges a new one
@@ -644,6 +645,10 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         resources = {
             "start": ("START_HERE.md", "text/plain; charset=utf-8"),
             "reference": ("07 Refresher/tex/GRE_Refresher_Reference.pdf", "application/pdf"),
+            "notes": ("07 Refresher/tex/GRE_Refresher_Notes.pdf", "application/pdf"),
+            "protocol": ("GRE_Endgame_Protocol_2026-10-16.pdf", "application/pdf"),
+            "scoring": ("02 Released Forms/SCORING_TABLES.md", "text/plain; charset=utf-8"),
+            "attempts": ("05 Logs/official_attempts.md", "text/plain; charset=utf-8"),
             "GR9768": ("02 Released Forms/GR9768_ETS_Practice_Book_archived-2005.pdf", "application/pdf"),
             "GR0568": ("02 Released Forms/GR0568_ETS_Practice_Book_archived-2008.pdf", "application/pdf"),
         }
@@ -708,6 +713,10 @@ class StudiumHandler(SimpleHTTPRequestHandler):
                 return
         except ValueError:
             self._send_json(400, {"error": "Invalid problem-bank file"})
+            return
+        # Reserved GRE diagnostic forms carry answer keys and must stay unseen until used.
+        if os.path.basename(os.path.realpath(target)).lower() in RESERVED_PROBLEM_BANKS:
+            self._send_json(403, {"error": "Reserved diagnostic forms are not served"})
             return
 
         if not os.path.exists(target) or not os.path.isfile(target):
