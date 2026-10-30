@@ -49,6 +49,7 @@ of the block for independent work. Finish with one source-checked correction and
 next action. Friday 08:00 is already the delayed-retest slot; Monday's existing
 check-in already reviews delayed results and blockers. From October 5, follow the
 existing midterm adaptation rather than creating additional sessions or late nights.
+*(Dated note, 2026-10-30: the October 5–16 midterm window has closed; this paragraph is historical.)*
 
 Current workflow: no AI-generated cards. MATH 54: no AI course work. MATH 71:
 permissions unconfirmed. SOCY 002: no generated course content. Do not infer that

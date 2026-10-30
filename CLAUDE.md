@@ -12,7 +12,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 
 | File | What it is |
 |------|------------|
-| `studium.html` | The **entire app** — one ~650 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js and Atkinson Hyperlegible are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
+| `studium.html` | The **entire app** — one ~770 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js and Atkinson Hyperlegible are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
 | `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
 | `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the browser closes. |
 | `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
@@ -35,6 +35,7 @@ node tests/cache.test.js         # section cache — green, reports no count
 node tests/gre.test.js           # GRE preset, page links, A–E selection — 14
 node tests/gre-module.test.js    # GRE Study mode: routing, caps, ordering, pacing split, opt-in, analytics — 118
 node tests/gre-viewer.test.js    # practice-book split view, page window, drill typography — 29
+node tests/hardening.test.js     # durability, merges, exposure export, bank wiring — 25
 node tests/math.test.js          # answer normalisation, $ pairing — 32
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
@@ -81,6 +82,7 @@ python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomi
 python3 tests/test_quant_paths.py       # Quant themes path precedence without the symlink
 python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), API no-store, 304 when unchanged
 python3 tests/test_gre_resources.py     # GRE materials allowlist; reserved forms refused on both routes — 26
+python3 tests/test_server_containment.py # bank roots, dot paths, POST-only tracker, exposure log — 49
 ruff check .                     # Python lint
 ./install_studium.sh --here --check   # verify the project-folder bundle without changing it
 ```
@@ -110,8 +112,8 @@ every element you query a matching `id`, and define every handler you reference.
   CDN hostname reappears in a loading position.
 - **Local-only is enforced, not promised:** server binds loopback; `_check_origin`
   rejects cross-origin (403); the proxy's `validate_target_url` blocks
-  private/link-local/cloud-metadata targets; the bank reader is **path-sandboxed**
-  to the home root. The only outbound traffic is HTTPS to the AI provider the user
+  private/link-local/cloud-metadata targets; the bank reader is **confined by realpath**
+  to the Quant Prep bank folder and the two named GRE banks (not the home folder). The only outbound traffic is HTTPS to the AI provider the user
   configures. Preserve all of this — it's the product's whole premise.
 - API keys live in **macOS Keychain** via the `security` CLI (macOS-only by design).
 
@@ -145,12 +147,21 @@ unless noted:
   Retargeting shipped in cycle 05; it is not outstanding work.
 
 ### Server endpoints (`studium_server.py`)
-`/keychain/status`, `/keychain/keys`, `/models/*`, `/quant/problem-bank` (sandboxed
-JSON/JSONL/CSV reader), `/quant/themes` (GET reads / POST appends `Quant_Themes.tex`),
-`/open-tracker`, `/proxy/*` (SSRF-guarded AI proxy).
+`/keychain/status`, `/keychain/keys`, `/models/*`, `/quant/problem-bank` (JSON/JSONL/CSV
+reader confined by realpath to the Quant Prep bank folder + the two named GRE banks),
+`/quant/themes` (GET reads / POST appends `Quant_Themes.tex`), `/gre/resource` (fixed
+GRE materials allowlist), `POST /gre/exposure` (append-only GRE exposure log),
+`/tasks/today`, `POST /worklog/export`, `POST /open-tracker` and
+`POST /open-historical-tracker` (GET → 405), `/proxy/*` (SSRF-guarded AI proxy).
+Static serving refuses any dot-segment path (`.git`, `.cycle`, `.claude`).
 
 ### Paths it reads/writes (override via env)
-- `STUDIUM_QUANT_PROBLEM_BANK` → default `problems.json` under the Problem Bank dir.
+- `STUDIUM_QUANT_PREP_BANK_DIR` → `~/Academics/Professional Materials/Quant Prep/Problem Bank` (a bare
+  `problems.json` resolves here). `STUDIUM_QUANT_PROBLEM_BANK` optionally adds one more bank root.
+  The home folder is **not** a bank root (pressure test 2026-10-30); dotfiles inside a root are refused.
+- GRE paths (fixed, not env-overridable): bank folder `~/Academics/Academic Work/Graduate School Meditation/GRE Math
+  Subject/06 Problem Bank/` (reads `gre_bank.jsonl`, `gre_bank_authored.jsonl` only) and **writes** append-only
+  rows to `…/GRE Math Subject/05 Logs/form_exposure.csv` (`POST /gre/exposure`).
 - `STUDIUM_QUANT_THEMES` → `~/Academics/Professional Materials/Quant Prep/Roadmaps &
   Guides/Quant_Themes.tex`. Quant Prep moved out of `Academic Work` on 2026-08-03; until
   2026-08-30 the default still named the old path and worked only because of a compatibility

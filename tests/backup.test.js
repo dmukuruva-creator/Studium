@@ -58,6 +58,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(require('./_grab').grab('_qretiredSanitize'), context);
+['_trimQuantLog', '_mergeQuantLog', '_mergeItemStats', '_greBackupPrefs', '_applyGREPrefs'].forEach(n => vm.runInContext(require('./_grab').grab(n), context));
 vm.runInContext(SRC.slice(SRC.indexOf('// ACTIVITY TELEMETRY BEGIN'), SRC.indexOf('// ACTIVITY TELEMETRY END')), context);
 vm.runInContext(SRC.slice(start, end), context);
 

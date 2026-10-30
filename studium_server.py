@@ -9,6 +9,7 @@ The AI proxy (POST /proxy/<provider>) forwards model calls server-side so:
 """
 
 import http.client
+import csv
 import fcntl
 import ipaddress
 import json
@@ -21,7 +22,7 @@ import threading
 from datetime import date, datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 HOST = "127.0.0.1"
 try:
@@ -41,20 +42,86 @@ TRACKER_PATH = os.environ.get(
     os.path.expanduser("~/Academics/Projects/26X-Planning/26X_Tracker.xlsx"),
 )
 
-# Root for resolving problem-bank files. Retrieval is driven by user input (the
-# browser sends ?file=<name-or-path>), not a baked-in personal path. The root
-# only bounds *where* those files may live: it defaults to the user's home
-# directory (portable across machines) and is overridable via the
-# STUDIUM_QUANT_PROBLEM_BANK env var. The user may supply a relative name, a
-# sub-path, or an absolute/~-path — but the resolved file must stay inside this
-# root, so this stays user-driven without becoming an arbitrary-file browser.
-QUANT_PROBLEM_BANK_DIR = os.environ.get(
-    "STUDIUM_QUANT_PROBLEM_BANK",
-    os.path.expanduser("~"),
-)
+# Problem-bank locations. Retrieval is driven by user input (the browser sends
+# ?file=<name-or-path>), but only allowed bank locations are readable.
+#
+# Hardening 2026-10-30 (pressure test P1/P2): the home folder is no longer a root. A bank
+# must resolve (realpath) inside the Quant Prep Problem Bank folder, be one of the two
+# named GRE bank files, or sit under the optional extra root STUDIUM_QUANT_PROBLEM_BANK.
+# Client paths stay home-relative for compatibility; a bare name resolves in Quant Prep.
+QUANT_PREP_BANK_DIR = os.path.expanduser(os.environ.get(
+    "STUDIUM_QUANT_PREP_BANK_DIR",
+    "~/Academics/Professional Materials/Quant Prep/Problem Bank",
+))
+QUANT_PROBLEM_BANK_EXTRA = os.environ.get("STUDIUM_QUANT_PROBLEM_BANK", "")
+GRE_DIR = os.path.expanduser("~/Academics/Academic Work/Graduate School Meditation/GRE Math Subject")
+GRE_BANK_DIR = os.path.join(GRE_DIR, "06 Problem Bank")
+GRE_BANK_FILES = {"gre_bank.jsonl", "gre_bank_authored.jsonl"}  # exact names; review/reserved/csv/data never
+GRE_EXPOSURE_LOG = os.path.join(GRE_DIR, "05 Logs", "form_exposure.csv")
+GRE_EXPOSURE_FORMS = {"GR9768", "GR0568"}  # the only forms Studium drills
 QUANT_PROBLEM_BANK_DEFAULT = "problems.json"
 QUANT_PROBLEM_BANK_EXTS = {".json", ".jsonl", ".csv"}
 RESERVED_PROBLEM_BANKS = {"gre_ets_reserved.jsonl"}
+
+
+def _within(path, root):
+    try:
+        return os.path.commonpath([path, root]) == root
+    except ValueError:
+        return False
+
+
+def resolve_problem_bank(raw):
+    """Return (realpath, None) for an allowed bank file, else (None, (status, message))."""
+    raw = (raw or "").strip()
+    if not raw or "\x00" in raw:
+        return None, (400, "Invalid problem-bank file")
+    expanded = os.path.expanduser(raw)
+    if os.path.isabs(expanded):
+        candidates = [expanded]
+    else:
+        rel = raw.replace("\\", "/").lstrip("/")
+        if ".." in rel.split("/"):
+            return None, (400, "Invalid problem-bank file")
+        home_c, prep_c = os.path.join(os.path.expanduser("~"), rel), os.path.join(QUANT_PREP_BANK_DIR, rel)
+        # A bare name means the Quant Prep bank; a sub-path is home-relative (client compatibility).
+        candidates = [prep_c, home_c] if "/" not in rel else [home_c, prep_c]
+    first_error = None
+    for cand in candidates:
+        r = os.path.realpath(cand)
+        if not os.path.isfile(r):
+            continue
+        real, err = _allowed_bank(r)
+        if real:
+            return real, None
+        first_error = first_error or err  # a refused match never hides an allowed one
+    return None, first_error or (404, "Problem-bank file not found")
+
+
+def _allowed_bank(real):
+    """(realpath, None) when an existing file is an allowed bank, else (None, (status, message))."""
+    if os.path.splitext(real)[1].lower() not in QUANT_PROBLEM_BANK_EXTS:
+        return None, (400, "Unsupported problem-bank file type")
+    name = os.path.basename(real)
+    if name.lower() in RESERVED_PROBLEM_BANKS:
+        return None, (403, "Reserved diagnostic forms are not served")
+    # Anything under the GRE folder is judged only by the GRE rule, whatever extra root is set (audit F5).
+    if _within(real, os.path.realpath(GRE_DIR)):
+        if os.path.dirname(real) == os.path.realpath(GRE_BANK_DIR) and name in GRE_BANK_FILES:
+            return real, None
+        return None, (403, "Not a problem-bank location")
+    roots = [os.path.realpath(QUANT_PREP_BANK_DIR)]
+    if QUANT_PROBLEM_BANK_EXTRA:
+        roots.append(os.path.realpath(os.path.expanduser(QUANT_PROBLEM_BANK_EXTRA)))
+    for root in roots:
+        if _within(real, root):
+            # No dotfiles or dot-folders inside a bank root either (audit, 2026-10-30).
+            if any(seg.startswith(".") for seg in os.path.relpath(real, root).split(os.sep)):
+                return None, (403, "Hidden files are not problem banks")
+            return real, None
+    if os.path.dirname(real) == os.path.realpath(GRE_BANK_DIR) and name in GRE_BANK_FILES:
+        return real, None
+    return None, (403, "Not a problem-bank location")
 
 # Quant theme refresher (LaTeX). The Quant Drill reads this to know which themes
 # are already written up, and appends a stub when the user acknowledges a new one
@@ -552,6 +619,20 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def do_HEAD(self):
+        # Same guards as GET (audit F6): origin/host, no dot paths, API routes are not static files.
+        if not self._check_origin():
+            return
+        path = unquote(urlparse(self.path).path)
+        if any(seg.startswith(".") for seg in path.split("/") if seg):
+            self.send_error(404)
+            return
+        if path.startswith(("/quant", "/gre", "/open", "/keychain", "/models", "/proxy", "/tasks", "/worklog", "/health")):
+            self.send_error(405)
+            return
+        self._static = True
+        return super().do_HEAD()
+
     def do_GET(self):
         if not self._check_origin():
             return
@@ -582,26 +663,11 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if self.path == "/tasks/today":
             self._handle_today_tasks()
             return
-        if self.path == "/open-tracker":
-            # Compatibility route: the primary action now opens canonical weekly metrics.
-            try:
-                target = metrics_open_target()
-                subprocess.Popen(["open", str(target)])  # macOS; fixed path, no shell
-                self._send_json(200, {"ok": True, "kind": "canonical-metrics", "path": str(target)})
-            except FileNotFoundError as exc:
-                self._send_json(404, {"error": str(exc), "path": str(METRICS_ROOT)})
-            except (OSError, ValueError) as exc:
-                self._send_json(500, {"error": str(exc)})
+        if self.path in ("/open-tracker", "/open-historical-tracker"):
+            self._send_json(405, {"error": "Use POST"})
             return
-        if self.path == "/open-historical-tracker":
-            if not os.path.isfile(TRACKER_PATH):
-                self._send_json(404, {"error": "historical tracker not found", "path": TRACKER_PATH})
-                return
-            try:
-                subprocess.Popen(["open", TRACKER_PATH])  # macOS; fixed path, no shell
-                self._send_json(200, {"ok": True, "kind": "historical-xlsx", "path": TRACKER_PATH})
-            except Exception as e:  # noqa: BLE001
-                self._send_json(500, {"error": str(e)})
+        if any(seg.startswith(".") for seg in unquote(urlparse(self.path).path).split("/") if seg):
+            self.send_error(404)  # never serve .git, .claude, .cycle or other dot paths
             return
         self._static = True
         return super().do_GET()
@@ -678,49 +744,16 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         """
         GET /quant/problem-bank?file=<name | sub/path | /abs/path | ~/path>
 
-        Reads a JSON/JSONL/CSV problem bank chosen by the user. The file may be
-        given as a name/sub-path (resolved against QUANT_PROBLEM_BANK_DIR) or as
-        an absolute/~-path; either way the resolved file must stay inside the
-        configured root, so no arbitrary file outside it can be read.
+        Reads a JSON/JSONL/CSV problem bank chosen by the user. The resolved real
+        path must be inside an allowed bank location (resolve_problem_bank), and it
+        is returned as the bank's identity so different spellings refresh one bank.
         """
         parsed = urlparse(self.path)
         qs = parse_qs(parsed.query)
         raw = (qs.get("file") or [QUANT_PROBLEM_BANK_DEFAULT])[0].strip()
-        if not raw:
-            self._send_json(400, {"error": "Invalid problem-bank file"})
-            return
-
-        root = os.path.abspath(os.path.expanduser(QUANT_PROBLEM_BANK_DIR))
-        expanded = os.path.expanduser(raw)
-        if os.path.isabs(expanded):
-            # User supplied a full path (e.g. pasted from Finder).
-            target = os.path.abspath(expanded)
-        else:
-            rel = raw.replace("\\", "/").lstrip("/")
-            if ".." in rel.split("/"):
-                self._send_json(400, {"error": "Invalid problem-bank file"})
-                return
-            target = os.path.abspath(os.path.join(root, rel))
-
-        ext = os.path.splitext(target)[1].lower()
-        if ext not in QUANT_PROBLEM_BANK_EXTS:
-            self._send_json(400, {"error": "Unsupported problem-bank file type"})
-            return
-
-        try:
-            if os.path.commonpath([root, target]) != root:
-                self._send_json(400, {"error": "Problem-bank file must be inside " + root})
-                return
-        except ValueError:
-            self._send_json(400, {"error": "Invalid problem-bank file"})
-            return
-        # Reserved GRE diagnostic forms carry answer keys and must stay unseen until used.
-        if os.path.basename(os.path.realpath(target)).lower() in RESERVED_PROBLEM_BANKS:
-            self._send_json(403, {"error": "Reserved diagnostic forms are not served"})
-            return
-
-        if not os.path.exists(target) or not os.path.isfile(target):
-            self._send_json(404, {"error": "Problem-bank file not found", "path": target})
+        target, err = resolve_problem_bank(raw)
+        if err:
+            self._send_json(err[0], {"error": err[1]})
             return
         if os.path.getsize(target) > MAX_BODY_BYTES:
             self._send_json(413, {"error": "Problem-bank file is too large"})
@@ -736,6 +769,72 @@ class StudiumHandler(SimpleHTTPRequestHandler):
                 "text": text,
             })
         except Exception as exc:  # noqa: BLE001
+            self._send_json(500, {"error": str(exc)})
+
+    def _handle_gre_exposure(self):
+        """POST /gre/exposure — append a Studium GRE set's ETS exposure to 05 Logs/form_exposure.csv.
+
+        Body: {"set_id": "qd_<ms>_<n>", "date": "YYYY-MM-DD", "form": "GR9768"|"GR0568",
+        "items": [question numbers]}. Append-only and idempotent by set id: an existing row
+        that names the set is never duplicated or rewritten."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length <= 0 or length > 20000:
+            self._send_json(400, {"error": "Invalid exposure body"})
+            return
+        try:
+            self.connection.settimeout(5)  # a short body must not hang the handler (audit F7)
+            data = self.rfile.read(length)
+            if len(data) != length:
+                raise ValueError("short body")
+            body = json.loads(data.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError, OSError):
+            self._send_json(400, {"error": "Invalid JSON"})
+            return
+        if not isinstance(body, dict):
+            self._send_json(400, {"error": "Exposure body must be an object"})
+            return
+        set_id, day, form, items = body.get("set_id"), body.get("date"), body.get("form"), body.get("items")
+        if (not isinstance(set_id, str) or not re.fullmatch(r"qd_\d{10,16}_\d{1,7}", set_id)
+                or not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)
+                or form not in GRE_EXPOSURE_FORMS
+                or not isinstance(items, list) or not 0 < len(items) <= 66
+                or any(type(q) is not int or not 1 <= q <= 66 for q in items)
+                or len(set(items)) != len(items)):
+            self._send_json(422, {"error": "Invalid exposure record"})
+            return
+        try:
+            datetime.strptime(day, "%Y-%m-%d")
+        except ValueError:
+            self._send_json(422, {"error": "Invalid exposure date"})
+            return
+        note = "Studium set " + set_id + ": Q" + " Q".join(str(q) for q in sorted(items))
+        path = GRE_EXPOSURE_LOG
+        if not os.path.isfile(path):
+            self._send_json(404, {"error": "form_exposure.csv not found"})
+            return
+        try:
+            with open(path, "r+", encoding="utf-8", newline="") as fh:
+                fcntl.flock(fh, fcntl.LOCK_EX)
+                text = fh.read()
+                if not text.startswith("date,form,kind,notes"):
+                    self._send_json(409, {"error": "Unexpected form_exposure.csv header"})
+                    return
+                # Idempotent per (set, form): one set can expose both drill forms (audit F1).
+                prefix = "Studium set " + set_id + ":"
+                if any(len(r) >= 4 and r[1] == form and r[3].startswith(prefix)
+                       for r in csv.reader(text.splitlines()[1:])):
+                    self._send_json(200, {"ok": True, "duplicate": True})
+                    return
+                if text and not text.endswith("\n"):
+                    fh.write("\n")
+                csv.writer(fh, lineterminator="\n").writerow([day, form, "partial-practice", note])
+                fh.flush()
+                os.fsync(fh.fileno())
+            self._send_json(200, {"ok": True, "duplicate": False})
+        except OSError as exc:
             self._send_json(500, {"error": str(exc)})
 
     def _handle_quant_themes_get(self):
@@ -826,6 +925,33 @@ class StudiumHandler(SimpleHTTPRequestHandler):
 
         if self.path == "/worklog/export":
             self._handle_worklog_export()
+            return
+
+        if self.path == "/gre/exposure":
+            self._handle_gre_exposure()
+            return
+
+        if self.path == "/open-tracker":
+            # Compatibility route: the primary action now opens canonical weekly metrics.
+            # POST-only since 2026-10-30, so a cross-site GET (an <img>) cannot open files.
+            try:
+                target = metrics_open_target()
+                subprocess.Popen(["open", str(target)])  # macOS; fixed path, no shell
+                self._send_json(200, {"ok": True, "kind": "canonical-metrics", "path": str(target)})
+            except FileNotFoundError as exc:
+                self._send_json(404, {"error": str(exc), "path": str(METRICS_ROOT)})
+            except (OSError, ValueError) as exc:
+                self._send_json(500, {"error": str(exc)})
+            return
+        if self.path == "/open-historical-tracker":
+            if not os.path.isfile(TRACKER_PATH):
+                self._send_json(404, {"error": "historical tracker not found", "path": TRACKER_PATH})
+                return
+            try:
+                subprocess.Popen(["open", TRACKER_PATH])  # macOS; fixed path, no shell
+                self._send_json(200, {"ok": True, "kind": "historical-xlsx", "path": TRACKER_PATH})
+            except Exception as e:  # noqa: BLE001
+                self._send_json(500, {"error": str(e)})
             return
 
         if not self.path.startswith("/keychain/"):

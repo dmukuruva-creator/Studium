@@ -7,7 +7,7 @@ const ctx={S:{quant:{active:true}},document:{getElementById(){return input;}},se
 vm.createContext(ctx);
 for(const n of ['loadGREBank','_isGREBank','_greQuestionLink','selectGRELetter','renderGREPrep']) vm.runInContext(grab(n),ctx);
 ctx.loadGREBank();
-assert.equal(saved,loaded);
+assert.equal(saved,undefined); // P7b: the GRE preset must not overwrite Quant's bank-file field
 assert(loaded.endsWith('/gre_bank.jsonl'));
 assert(!/reserved|authored/.test(loaded));
 assert.equal(ctx._isGREBank({items:[]}),false);

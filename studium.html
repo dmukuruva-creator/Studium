@@ -995,7 +995,7 @@ function _initActivityRuntime() {
   },true); });
   document.addEventListener('visibilitychange',updateEligibility);
   window.addEventListener('focus',updateEligibility); window.addEventListener('blur',updateEligibility);
-  window.addEventListener('pagehide',function(){activityEnd('interrupted');});
+  window.addEventListener('pagehide',function(){activityEnd('interrupted');_quantLogOnPageHide();});
   window.addEventListener('storage',function(e){
     if (!e.key || e.key.indexOf('sd_activity_')!==0) return;
     var current=_activity.current;
@@ -7013,9 +7013,8 @@ function _parseThemeNames(text) {
 
 // ── Bank management ─────────────────────────────────────────────────────────
 function loadGREBank() {
-  var file = 'Academics/Academic Work/Graduate School Meditation/GRE Math Subject/06 Problem Bank/gre_bank.jsonl';
-  setQuantBankFile(file);
-  return importQuantProblemBank(file);
+  // Loads the GRE bank without writing Quant's bank-file field (pressure test P7b).
+  return importQuantProblemBank('Academics/Academic Work/Graduate School Meditation/GRE Math Subject/06 Problem Bank/gre_bank.jsonl');
 }
 function _isGREBank(bank) {
   return !!(bank && bank.items.length && bank.items.every(function(it) { return (it.tracks || []).indexOf('gre') >= 0; }));
@@ -7334,6 +7333,7 @@ function renderGRE() {
   return _greBack() + renderGREHome();
 }
 function renderGREHome() {
+  if (typeof _greExposureFlush === 'function') setTimeout(_greExposureFlush, 0);
   var days = _greDaysLeft(), ets = _greEtsBank(), au = _greAuthoredBank(), pool = _greItems();
   var countdown = '<section class="card next-action"><p class="eyebrow">'
     + (days === null ? 'Exam date not set' : days > 1 ? days + ' days to the exam' : days === 1 ? 'Exam tomorrow' : days === 0 ? 'Exam today' : 'Exam completed')
@@ -7451,6 +7451,8 @@ async function importQuantProblemBank(file) {
     var res = await fetch('/quant/problem-bank?file=' + encodeURIComponent(file));
     var data = await res.json();
     if (!res.ok || !data.ok) throw new Error((data && data.error) || 'Could not read problem bank');
+    if (data.name === 'gre_bank_authored.jsonl' && !(typeof _greAuthoredOptIn === 'function' && _greAuthoredOptIn()))
+      throw new Error('authored GRE items load only through the opt-in in Study → GRE Mathematics');
     var items = parseQuantBank(data.text || '');
     if (!items.length) throw new Error('No drillable question/answer pairs found in ' + (data.name || file));
     var total = _quantRawEntryCount(data.text || '');
@@ -7460,6 +7462,8 @@ async function importQuantProblemBank(file) {
     var bank = { id: existing ? existing.id : Date.now(), name: name, items: items, createdAt: existing ? existing.createdAt : Date.now(), updatedAt: Date.now(), sourcePath: data.path };
     if (existing) S.quantBanks = S.quantBanks.map(function(b) { return b.id === existing.id ? bank : b; });
     else S.quantBanks.push(bank);
+    // Earlier imports of the same file under another spelling are the same bank (P8): drop them.
+    S.quantBanks = S.quantBanks.filter(function(b) { return b.id === bank.id || !_sameBankContent(b, bank); });
     saveQuantBanks();
     toast((existing ? 'Refreshed' : 'Loaded') + ' ' + items.length + ' drillable item' + (items.length === 1 ? '' : 's') + (skipped ? ' (' + skipped + ' without answers skipped).' : '.'));
     render();
@@ -7468,6 +7472,14 @@ async function importQuantProblemBank(file) {
   }
 }
 
+function _sameBankContent(a, b) {
+  if (!a || !b || a.name !== b.name || a.items.length !== b.items.length || !a.items.length) return false;
+  for (var i = 0; i < a.items.length; i++) {
+    var x = a.items[i], y = b.items[i];
+    if (_quantItemKey(x) !== _quantItemKey(y) || String(x.a) !== String(y.a)) return false; // every item, key included (audit F11)
+  }
+  return true;
+}
 function deleteQuantBank(id) {
   if (!confirm('Delete this bank?')) return;
   S.quantBanks = S.quantBanks.filter(function(b) { return b.id !== id; });
@@ -7769,12 +7781,12 @@ function _speedPerf() {
 }
 // Open canonical System metrics; the frozen xlsx remains an explicit historical fallback.
 function openTracker() {
-  fetch('/open-tracker').then(function (r) { return r.json(); }).then(function (j) {
+  fetch('/open-tracker', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
     toast(j && j.ok ? 'Opened canonical System metrics.' : 'Canonical metrics are unavailable — run the weekly review renderer.');
   }).catch(function () { toast('Canonical metrics are unavailable — run the weekly review renderer.'); });
 }
 function openHistoricalTracker() {
-  fetch('/open-historical-tracker').then(function (r) { return r.json(); }).then(function (j) {
+  fetch('/open-historical-tracker', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
     toast(j && j.ok ? 'Opened frozen Weeks 1–5 workbook history.' : 'Historical workbook is unavailable.');
   }).catch(function () { toast('Historical workbook is unavailable.'); });
 }
@@ -8424,7 +8436,7 @@ function endQuantDrill() {
   sess.active = false; sess.finished = true;
   if (typeof activityEnd === 'function') activityEnd('completed');
   sess.elapsedSec = Math.max(1, Math.round((Date.now() - sess.startTime) / 1000));
-  if ((sess.answered || 0) + (sess.skipped || 0) > 0) { try { recordStreak(); } catch (e) {} try { logQuantSession(sess); } catch (e) {} }
+  if ((sess.answered || 0) + (sess.skipped || 0) > 0 && !sess.logged) { try { recordStreak(); } catch (e) {} try { logQuantSession(sess); sess.logged = true; } catch (e) {} }
   render();
 }
 
@@ -8461,11 +8473,111 @@ function logQuantSession(sess) {
     avgSec: sess.answered ? Math.round((sess.attempts || []).filter(function(a) { return !a.skipped; }).reduce(function(n, a) { return n + (a.ms || 0); }, 0) / sess.answered / 100) / 10 : 0,
     byTopic: byTopic,
     byDifficulty: byDifficulty,
+    partial: !!sess.partial,
+    // GRE sets keep item-level records (id, letter, outcome) so practice exposure can be
+    // reconstructed and exported to the GRE logs (hardening 2026-10-30, P4).
+    items: _isGRESession(sess) ? (sess.attempts || []).map(function(a) {
+      return { id: a.id || '', answer: a.skipped ? '' : String(a.answer || '').slice(0, 8), correct: !!a.correct, skipped: !!a.skipped };
+    }) : undefined,
   });
-  if (S.quantLog.length > 300) S.quantLog = S.quantLog.slice(-300);
+  S.quantLog = _trimQuantLog(S.quantLog);
   saveQuantLog();
+  if (_isGRESession(sess)) _greExposureQueue(S.quantLog[S.quantLog.length - 1]);
 }
 function saveQuantLog() { lsSet('sd_quantlog', S.quantLog); }
+// A GRE set is recognised by its bank, not by the route that started it: the Quant card's
+// GRE buttons must reach the exposure bridge too (audit F2).
+function _isGRESession(sess) {
+  return !!sess && (sess.origin === 'gre' || /^GRE Mathematics/.test(sess.bankName || ''));
+}
+// GRE and Quant sets are capped separately (300 each), so heavy Quant use can never
+// evict GRE practice history (pressure test P3a).
+function _trimQuantLog(log) {
+  log = log || [];
+  var isG = function(s) { return /^GRE Mathematics/.test((s && s.bank) || ''); };
+  var g = log.filter(isG), q = log.filter(function(s) { return !isG(s); });
+  if (g.length <= 300 && q.length <= 300) return log;
+  var keep = new Set(g.slice(-300).concat(q.slice(-300)));
+  return log.filter(function(s) { return keep.has(s); });
+}
+// Union two drill logs by session id (older entries without ids fall back to ts+bank),
+// oldest first, so a restore or another window's write never discards a set (P3b/c).
+function _mergeQuantLog(a, b) {
+  var seen = {}, out = [];
+  // Quant sets at or before the last reset stay deleted, whichever window or backup offers them (audit F8).
+  var resetAt = (typeof lsGet === 'function' && Number(lsGet('sd_quantlogresetat'))) || 0;
+  (a || []).concat(b || []).forEach(function(s) {
+    if (!s || typeof s !== 'object') return;
+    if (resetAt && (s.ts || 0) <= resetAt && !/^GRE Mathematics/.test(s.bank || '')) return;
+    var key = s.id || ('ts:' + s.ts + ':' + (s.bank || ''));
+    if (seen[key]) return;
+    seen[key] = 1; out.push(s);
+  });
+  out.sort(function(x, y) { return (x.ts || 0) - (y.ts || 0); });
+  return _trimQuantLog(out);
+}
+// Per-item memory: keep whichever record has seen the item more (then the more recent).
+function _mergeItemStats(a, b) {
+  var out = Object.assign({}, a || {});
+  Object.keys(b || {}).forEach(function(k) {
+    var x = out[k], y = b[k];
+    if (!y || typeof y !== 'object') return;
+    if (!x || (y.seen || 0) > (x.seen || 0) || ((y.seen || 0) === (x.seen || 0) && (y.lastTs || 0) > (x.lastTs || 0))) out[k] = y;
+  });
+  return out;
+}
+// ETS exposure rows for one logged GRE set: one record per form, question numbers seen.
+function _greExposureRecords(entry) {
+  if (!entry || !Array.isArray(entry.items) || !entry.id) return [];
+  var byForm = {};
+  entry.items.forEach(function(it) {
+    var m = /^ETS-(GR9768|GR0568)-0*([0-9]{1,2})$/.exec(it.id || '');
+    if (!m) return;
+    var q = +m[2];
+    if (q < 1 || q > 66) return;
+    var arr = byForm[m[1]] || (byForm[m[1]] = []);
+    if (arr.indexOf(q) < 0) arr.push(q);
+  });
+  var d = new Date(entry.ts || Date.now());
+  var day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return Object.keys(byForm).sort().map(function(form) {
+    return { set_id: entry.id, date: day, form: form, items: byForm[form].sort(function(x, y) { return x - y; }) };
+  });
+}
+// Append-only export to 05 Logs/form_exposure.csv through the server. Failures stay
+// queued in localStorage and are retried on the next set or the next GRE home visit.
+function _greExposureQueue(entry) {
+  var pending = lsGet('sd_greexposurepending') || [];
+  _greExposureRecords(entry).forEach(function(r) { pending.push(r); });
+  if (pending.length > 500 && typeof toast === 'function') toast('More than 500 GRE exposure records are waiting to be written; the oldest are being dropped. Check 05 Logs/form_exposure.csv.');
+  lsSet('sd_greexposurepending', pending.slice(-500));
+  _greExposureFlush();
+}
+var _greExposureBusy = false;
+function _greExposureFlush() {
+  if (_greExposureBusy || typeof fetch !== 'function') return;
+  var pending = lsGet('sd_greexposurepending') || [];
+  if (!pending.length) return;
+  _greExposureBusy = true;
+  var rec = pending[0];
+  fetch('/gre/exposure', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) })
+    .then(function(res) {
+      // Sent (200) or an invalid record (422): drop it. A log problem (409, 404, 5xx) keeps the
+      // record queued and says so, so exposure is never lost silently (hardening audit A2).
+      if (!res.ok && res.status !== 422) {
+        _greExposureBusy = false;
+        if (typeof toast === 'function') toast('GRE exposure could not be written to 05 Logs/form_exposure.csv (HTTP ' + res.status + '). It stays queued and will retry.');
+        return;
+      }
+      if (res.ok || res.status === 422) {
+        var now = lsGet('sd_greexposurepending') || [];
+        lsSet('sd_greexposurepending', now.filter(function(x) { return !(x.set_id === rec.set_id && x.form === rec.form); }));
+        _greExposureBusy = false;
+        _greExposureFlush();
+      } else { _greExposureBusy = false; }
+    })
+    .catch(function() { _greExposureBusy = false; });
+}
 
 // Wipe the drill analytics log — the accuracy/weak-topic/calibration history and
 // every recommendation derived from it. Needed because a past grading bug logged
@@ -8477,6 +8589,7 @@ function resetQuantLog() {
   if (!n) { toast('No drill history to reset.'); return; }
   if (!confirm('Reset all quant drill analytics?\n\nThis clears ' + n + ' logged session' + (n === 1 ? '' : 's') + ' and the weak-topic, calibration, and recommendation history built on them.\n\nYour problem banks and per-question progress are kept. This cannot be undone.')) return;
   S.quantLog = keepGRE; // GRE practice history lives in the GRE module and is kept
+  lsSet('sd_quantlogresetat', Date.now());
   saveQuantLog();
   toast('Quant analytics reset — recommendations will rebuild from your next drills.');
   render();
@@ -8874,7 +8987,7 @@ function renderQuantHome() {
     + '<div class="rowsb" style="gap:10px;align-items:flex-end;margin-bottom:12px">'
     + '<div style="min-width:0;flex:1"><p style="font-family:var(--sans);font-size:13px;color:var(--tx);font-weight:700;margin-bottom:5px">Quant Prep Problem Bank</p>'
     + '<input class="inp" id="quant-bank-file" value="' + esc(S.quantBankFile || 'problems.json') + '" placeholder="problems.json" autocomplete="off" spellcheck="false" oninput="setQuantBankFile(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();importQuantProblemBank();}" style="font-family:var(--mono,monospace);font-size:12px;height:36px">'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);line-height:1.45;margin-top:5px">File name, sub-path, or full path to your bank (.json · .jsonl · .csv) — resolved inside your home folder. Remembered for next time. Override the root with the <code>STUDIUM_QUANT_PROBLEM_BANK</code> env var.</p></div>'
+    + '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);line-height:1.45;margin-top:5px">File name or path to your bank (.json · .jsonl · .csv). A bare name like <code>problems.json</code> is read from your Quant Prep <code>Problem Bank</code> folder; other folders are refused unless added with the <code>STUDIUM_QUANT_PROBLEM_BANK</code> env var. Remembered for next time.</p></div>'
     + '<button class="btn bp btn-sm" onclick="importQuantProblemBank()">Load / refresh</button>'
     + '</div>'
     + '<div style="height:1px;background:var(--brd);margin:0 0 12px"></div>'
@@ -10679,6 +10792,39 @@ function render() {
 }
 
 // Stop any running quant-drill timer and clear the session (call when leaving the drill).
+// GRE settings, including the plan-§4 opt-in record, travel with backups (P9).
+function _greBackupPrefs() {
+  var get = typeof lsGet === 'function' ? lsGet : function() { return null; };
+  return { authored: get('sd_greauthored') || null, examDate: get('sd_greexamdate') || null,
+    bookHidden: !!get('sd_grebookhidden'), quantPaused: !!get('sd_quantpaused') };
+}
+function _applyGREPrefs(p) {
+  if (!p || typeof p !== 'object' || typeof lsSet !== 'function') return;
+  if (p.authored && typeof p.authored === 'object' && typeof p.authored.on === 'boolean') { lsSet('sd_greauthored', p.authored); S.greAuthored = p.authored; }
+  if (typeof p.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.examDate)) { lsSet('sd_greexamdate', p.examDate); S.greExamDate = p.examDate; }
+  if (typeof p.bookHidden === 'boolean') { lsSet('sd_grebookhidden', p.bookHidden); S.greBookHidden = p.bookHidden; }
+  if (typeof p.quantPaused === 'boolean') { lsSet('sd_quantpaused', p.quantPaused); S.quantPaused = p.quantPaused; }
+}
+function _quantMergeFromStorage(e) {
+  if (!e || (e.key !== 'sd_quantlog' && e.key !== 'sd_quantitemstats') || !e.newValue) return false;
+  var incoming;
+  try { incoming = JSON.parse(e.newValue); } catch (err) { return false; }
+  if (e.key === 'sd_quantlog' && Array.isArray(incoming)) S.quantLog = _mergeQuantLog(S.quantLog, incoming);
+  else if (e.key === 'sd_quantitemstats' && incoming && typeof incoming === 'object') S.quantItemStats = _mergeItemStats(S.quantItemStats, incoming);
+  return true;
+}
+// Closing the window mid-set keeps what was answered: log it as a partial set (P3d).
+function _quantLogOnPageHide() {
+  var sess = S.quant;
+  if (!sess || !sess.active || sess.logged || (sess.answered || 0) + (sess.skipped || 0) === 0) return;
+  sess.partial = true;
+  sess.elapsedSec = Math.max(1, Math.round((Date.now() - sess.startTime) / 1000));
+  try { logQuantSession(sess); sess.logged = true; } catch (e) {}
+  // End it: if the page is restored (back/forward cache) it shows the summary instead of
+  // continuing a set whose log is already written (audit F3).
+  sess.active = false; sess.finished = true;
+  if (typeof _quantTimer !== 'undefined' && _quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
+}
 function _quantTeardown() {
   if (_quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
   S.quant = null;
@@ -11665,6 +11811,7 @@ function _makeBackupData() {
     extractWarnings: S.extractWarnings, coverage: S.coverage,
     quantBanks: S.quantBanks, quantBankFile: S.quantBankFile,
     quantLog: S.quantLog, quantItemStats: S.quantItemStats,
+    grePrefs: _greBackupPrefs(),
     quantThemeAcks: S.quantThemeAcks, nextInterview: S.nextInterview,
     speedLog: S.speedLog, checkpointLog: S.checkpointLog,
     pomoLog: S.pomoLog, pomoCfg: S.pomoCfg,
@@ -11825,6 +11972,11 @@ async function _applyBackupData(rawData) {
       openaiCompatibleBaseUrl: data.cfg.openaiCompatibleBaseUrl || '',
       usage: _isPlainObject(data.cfg.usage) ? data.cfg.usage : {},
     };
+    // A restore merges drill history instead of replacing it (P3c): sets and item memory
+    // recorded since the backup survive, so "freshest first" never re-serves seen items.
+    if (typeof lsSet === 'function') lsSet('sd_quantlogresetat', 0); // an explicit restore outranks an earlier reset
+    var quantLogMerged = _mergeQuantLog(S.quantLog, data.quantLog);
+    var itemStatsMerged = _mergeItemStats(S.quantItemStats, data.quantItemStats);
     var qretiredMerged = Object.assign({}, data.qretired || {}, typeof lsGet === 'function' ? _qretiredSanitize(lsGet('sd_qretired')) : {}, S.qretired || {});
     var activityEntries = data.activityLog === null ? [] : [
       ['sd_activity_manifest', {generation: 'restore_' + Date.now() + '_' + Math.random().toString(36).slice(2), records: data.activityLog}],
@@ -11833,7 +11985,7 @@ async function _applyBackupData(rawData) {
       ['sd_subjects', data.subjects], ['sd_subjectDocKey', data.subjectDocKey],
       ['sd_extractWarnings', data.extractWarnings], ['sd_coverage', data.coverage],
       ['sd_quantbanks', data.quantBanks], ['sd_quantbankfile', data.quantBankFile],
-      ['sd_quantlog', data.quantLog], ['sd_quantitemstats', data.quantItemStats],
+      ['sd_quantlog', quantLogMerged], ['sd_quantitemstats', itemStatsMerged],
       ['sd_quantthemeacks', data.quantThemeAcks], ['sd_nextinterview', data.nextInterview],
       ['sd_speedlog', data.speedLog], ['sd_checkpointlog', data.checkpointLog],
       ['sd_pomolog', data.pomoLog], ['sd_pomocfg', data.pomoCfg],
@@ -11863,7 +12015,8 @@ async function _applyBackupData(rawData) {
   S.subjects = data.subjects; S.subjectDocKey = data.subjectDocKey; bumpSubjectsVersion();
   S.extractWarnings = data.extractWarnings; S.coverage = data.coverage;
   S.quantBanks = data.quantBanks; S.quantBankFile = data.quantBankFile;
-  S.quantLog = data.quantLog; S.quantItemStats = data.quantItemStats;
+  S.quantLog = quantLogMerged; S.quantItemStats = itemStatsMerged;
+  _applyGREPrefs(data.grePrefs);
   S.quantThemeAcks = data.quantThemeAcks; S.nextInterview = data.nextInterview;
   S.qretired = qretiredMerged;
   S.speedLog = data.speedLog; S.checkpointLog = data.checkpointLog;
@@ -12208,6 +12361,10 @@ document.addEventListener('DOMContentLoaded', async function() {
   // Registered before loading, so a restore another tab starts meanwhile is not missed.
   var _loaded = false;
   window.addEventListener('storage', function(e) { if (_onStorageEvent(e) && _loaded) render(); });
+  // Another Studium window wrote the drill log or item memory: merge it into this window,
+  // so this window's next save keeps both (pressure test P3b).
+  window.addEventListener('storage', function(e) { _quantMergeFromStorage(e); });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   await loadState();
   _loaded = true;
   _initActivityRuntime();

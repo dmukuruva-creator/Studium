@@ -1,6 +1,6 @@
 # Studium — handoff
 
-Updated 2026-09-28. Product direction: `GOALS.md`. Study proposal:
+Updated 2026-10-30 (GRE sections); earlier sections dated 2026-09-28. Product direction: `GOALS.md`. Study proposal:
 `docs/PLAN_Study.md`. Private task register: `TASK.md`.
 
 ## Run the current app
@@ -51,5 +51,8 @@ do not survive browser reload. The representative real-study pilot remains unmea
 No improvement in learning outcomes has been measured merely by shipping these
 features. Keep the manual-first 26F study workflow and each course's AI policy.
 
-## GRE completion — 2026-10-20
+## GRE — current (2026-10-30)
+Practise in **Study → GRE Mathematics** (module 2026-10-29; practice-book split view 2026-10-30). Hardening 2026-10-30 (`docs/PRESSURE_TEST_2026-10-30.md`, cycle `hardening-2026-10-30`): server bank roots confined (realpath; dotfiles refused), reserved keys and static dot-paths refused, GRE history durable and merged, exposure exported append-only to `05 Logs/form_exposure.csv`. The section below is the superseded 10-20 route.
+
+## GRE completion — 2026-10-20 (superseded route)
 Quant home now offers **Load / refresh GRE practice**. Load the 132-item ETS pointer bank, filter a topic, and choose **15-min GRE repair**. Open the question page, work independently, select A–E and Submit. End after 4–6 items, review, then recheck later with unseen items. Guide and refresher links are on the GRE card. Reserved diagnostics stay separate; use the canonical score_form.py. Automated verification passed; browser smoke unavailable in this session. See `.cycle/cycles/gre-2026-10-20/REPORT.md`.
