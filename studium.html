@@ -301,6 +301,43 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .study-heading p{margin:12px 0 0}
 .study-controls{align-items:flex-end}.study-controls p{margin:0;min-height:42px;display:flex;align-items:center}
 .next-action{padding:22px 24px}.next-action .eyebrow{margin:0}.next-action h2{margin:6px 0 4px}.next-action>p{margin:6px 0}.next-action>.btn,.next-action>.row{margin-top:10px}
+/* Drill typography + practice-book split view (cycle gre-viewer-2026-10-30). One label style,
+   one body size, one stat scale; serif only for real mathematical prompts. */
+#view.view-wide{max-width:1240px}
+.qz-stats{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.qz-stats-row{display:flex;gap:18px;flex-wrap:wrap}
+.qz-stat{text-align:center;min-width:54px}
+.qz-stat-val{font:700 18px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--tx)}
+.qz-stat-val.big{font-size:28px}
+.qz-label{font:700 11px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.qz-stat .qz-label{margin-top:5px}
+.qz-prompt{border-left:3px solid var(--gold)}
+.qz-q{font:400 20px/1.6 var(--serif);color:var(--tx)}
+.qz-q-plain{font:700 17px/1.4 var(--sans);color:var(--tx)}
+.qz-sub{font:14px/1.6 var(--sans);color:var(--mut);margin-top:6px}
+.qz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.qz-chip{font:600 11px/1.7 var(--sans);color:var(--mut);background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-sm);padding:0 8px}
+.qz-chip.is-id{color:var(--dim)}.qz-chip.is-topic{color:var(--acc)}.qz-chip.is-easy{color:var(--good)}.qz-chip.is-medium{color:var(--partial)}.qz-chip.is-hard{color:var(--bad)}
+.qz-panel{padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-sm);margin-bottom:10px}
+.qz-val{font:400 16px/1.5 var(--serif);color:var(--tx);margin-top:4px}
+.qz-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.qz-letters{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.qz-letters .btn{min-width:46px;justify-content:center}
+.qz-input{height:46px;font-size:16px}
+.qz-status{font:700 12px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em}
+.qz-status.ok{color:var(--good)}.qz-status.bad{color:var(--bad)}
+.qz-note{font:12px/1.6 var(--sans);color:var(--dim);margin-top:10px}
+.qz-row{font:13px/1.5 var(--sans)}
+.qz-hint{margin-top:12px;padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--gold);border-radius:var(--radius-sm);font:13px/1.6 var(--sans);color:var(--tx)}
+.qz-result.ok{border-left:3px solid var(--good)}.qz-result.bad{border-left:3px solid var(--bad)}
+.qz-timeup{border-left:3px solid var(--gold);text-align:center;padding:28px 18px}
+.qz-timeup .qz-stat-val{color:var(--gold);font-size:24px;letter-spacing:.05em}
+.qz-split{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:18px;align-items:start}
+.qz-book{position:sticky;top:0;padding:12px 14px;margin-bottom:0}
+.qz-book-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.qz-book-bar .row{gap:6px}.qz-book-bar a.btn{text-decoration:none}
+.qz-book canvas{width:100%;height:auto;display:block;border:1px solid var(--brd);border-radius:var(--radius-sm)}
+@media(max-width:1000px){.qz-split{grid-template-columns:1fr}.qz-book{position:static}}
 .progress-filters{align-items:stretch}.progress-filters>*{margin:0!important}
 .progress-filters>.study-label{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:14px 16px;box-shadow:var(--shadow-sm);align-content:start;gap:14px;font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
 .progress-filters>.study-label select{text-transform:none;letter-spacing:normal}
@@ -6995,6 +7032,113 @@ function selectGRELetter(letter) {
   el.value = letter;
   el.focus();
 }
+// ── Practice-book split view (cycle gre-viewer-2026-10-30) ──────────────────
+// ETS pointer items show their practice-book page beside the question, rendered with
+// the vendored PDF.js, and turn to the next question's page automatically. The panel
+// shows only the question's own page: in GR9768 and GR0568 every question fits on its
+// page and the facing page is scratch paper (red-team, 2026-10-30), so there is no
+// paging control and the answer key is never reachable from the panel.
+var _greBook = { docs: {}, loading: {}, pages: {}, token: 0, resizeBound: false };
+var GRE_BOOK_CACHE_MAX = 6;
+function _greBookTarget(item) {
+  var m = /^ETS-(GR9768|GR0568)-[0-9]+$/.exec((item && item.id) || '');
+  var pg = / p\.(\d+)/.exec((item && item.reference) || '');
+  if (!m || !pg) return null;
+  return { form: m[1], page: +pg[1] };
+}
+function _greItemHeading(item) {
+  var m = /^ETS-(GR\d{4})-(\d+)$/.exec((item && item.id) || '');
+  if (!m) return null;
+  var tp = /\(([^:()]+):\s*([^)]+)\)/.exec(item.q || '');
+  var topic = item.topic || (tp && tp[1]) || '';
+  var sub = tp && tp[2] ? tp[2].trim() : '';
+  return { title: m[1] + ' · Question ' + (+m[2]), sub: (topic ? topic + (sub ? ' — ' + sub : '') + '. ' : '') + 'Work it from the practice book, then choose A–E.' };
+}
+function _greBookHidden() {
+  if (S.greBookHidden === undefined) S.greBookHidden = !!lsGet('sd_grebookhidden');
+  return !!S.greBookHidden;
+}
+function greBookToggle() {
+  var inp = document.getElementById('quant-input'), keep = inp ? inp.value : '';
+  S.greBookHidden = !_greBookHidden();
+  lsSet('sd_grebookhidden', S.greBookHidden);
+  render();
+  var after = document.getElementById('quant-input');
+  if (after && keep) after.value = keep;
+}
+function renderGREBookPanel(item, target) {
+  var page = target.page;
+  return '<div class="card qz-book" id="gre-book">'
+    + '<div class="qz-book-bar"><p class="qz-label" id="gre-book-label">' + target.form + ' · page ' + page + '</p>'
+    + '<div class="row">'
+    + '<a class="btn bg btn-sm" target="_blank" rel="noopener" href="/gre/resource?name=' + target.form + '#page=' + target.page + '">Full book</a>'
+    + '<button class="btn bg btn-sm" onclick="greBookToggle()">Hide</button>'
+    + '</div></div>'
+    + '<canvas id="gre-book-canvas" data-form="' + target.form + '" data-page="' + page + '" role="img" aria-label="Practice book ' + target.form + ', page ' + page + '"></canvas>'
+    + '<p class="qz-note" id="gre-book-status">Loading page…</p></div>';
+}
+async function _greBookDoc(form) {
+  if (_greBook.docs[form]) return _greBook.docs[form];
+  if (!_greBook.loading[form]) {
+    _greBook.loading[form] = fetch('/gre/resource?name=' + encodeURIComponent(form))
+      .then(function(res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); })
+      .then(function(ab) { return window.pdfjsLib.getDocument({ data: new Uint8Array(ab) }).promise; })
+      .then(function(doc) { _greBook.docs[form] = doc; return doc; })
+      .catch(function(e) { delete _greBook.loading[form]; throw e; });
+  }
+  return _greBook.loading[form];
+}
+async function drawGREBook() {
+  var c = document.getElementById('gre-book-canvas');
+  if (!c) return;
+  var status = document.getElementById('gre-book-status');
+  if (!_greBook.resizeBound) {
+    _greBook.resizeBound = true;
+    var tmr = null;
+    window.addEventListener('resize', function() { clearTimeout(tmr); tmr = setTimeout(drawGREBook, 150); });
+  }
+  var form = c.dataset.form, page = +c.dataset.page;
+  if (form !== 'GR9768' && form !== 'GR0568') return; // only the two drill books, never reserved forms
+  var cssW = Math.max(240, Math.floor((c.parentElement && c.parentElement.clientWidth) || 600) - 28);
+  var dpr = window.devicePixelRatio || 1;
+  var key = form + ':' + page + ':' + cssW + ':' + dpr;
+  var tok = ++_greBook.token;
+  var cached = _greBook.pages[key];
+  if (cached) {
+    c.width = cached.width; c.height = cached.height; c.style.width = cssW + 'px';
+    c.getContext('2d').drawImage(cached, 0, 0);
+    if (status) status.textContent = '';
+    return;
+  }
+  if (!window.pdfjsLib) { if (status) status.textContent = 'PDF.js is still loading — try again in a moment.'; return; }
+  try {
+    var doc = await _greBookDoc(form);
+    if (tok !== _greBook.token) return;
+    var pg = await doc.getPage(page);
+    var base = pg.getViewport({ scale: 1 });
+    var vp = pg.getViewport({ scale: (cssW / base.width) * dpr });
+    var off = document.createElement('canvas');
+    off.width = Math.floor(vp.width); off.height = Math.floor(vp.height);
+    await pg.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
+    _greBook.pages[key] = off;
+    // ~10 MB per page on a Retina screen: keep only pages at the current width, at most 6.
+    var keys = Object.keys(_greBook.pages).filter(function(k) {
+      if (k.split(':').slice(2).join(':') !== cssW + ':' + dpr) { delete _greBook.pages[k]; return false; }
+      return true;
+    });
+    while (keys.length > GRE_BOOK_CACHE_MAX) delete _greBook.pages[keys.shift()];
+    var now = document.getElementById('gre-book-canvas');
+    if (tok !== _greBook.token || !now || now.dataset.form !== form || +now.dataset.page !== page) return;
+    now.width = off.width; now.height = off.height; now.style.width = cssW + 'px';
+    now.getContext('2d').drawImage(off, 0, 0);
+    var st = document.getElementById('gre-book-status'); if (st) st.textContent = '';
+  } catch (e) {
+    if (tok !== _greBook.token) return; // a newer page owns the panel now
+    var st2 = document.getElementById('gre-book-status');
+    if (st2) st2.textContent = 'Could not load the practice book (' + ((e && e.message) || 'unknown error') + '). Use “Full book” instead.';
+  }
+}
+
 function renderGREPrep() {
   return '<div class="card" id="qp-gre"><p class="sh">GRE Mathematics</p>'
     + '<p class="mode-meta">Official practice: 132 pointers from GR9768 and GR0568. Open the question, attempt it independently, then enter A–E. Drill results are practice evidence, not a GRE score.</p>'
@@ -8509,21 +8653,20 @@ function _quantAIPanel(sess) {
 // topic · firms · source). Returns '' for plain Q/A items with no metadata.
 function _quantAttrib(item) {
   if (!item) return '';
-  var chips = [];
-  var chip = function(txt, col, bg) {
-    return '<span style="font-family:var(--sans);font-size:10.5px;font-weight:600;color:' + (col || 'var(--mut)')
-      + ';background:' + (bg || 'var(--card2)') + ';border:1px solid var(--brd);border-radius:10px;padding:2px 8px">' + esc(txt) + '</span>';
+  var chips = [], seen = {};
+  var chip = function(txt, cls) {
+    var key = String(txt).trim().toLowerCase();
+    if (!key || seen[key]) return; // the same label once (ETS items carry their form as firm and source)
+    seen[key] = 1;
+    chips.push('<span class="qz-chip ' + cls + '">' + esc(txt) + '</span>');
   };
-  if (item.id) chips.push(chip(item.id, 'var(--dim)'));
-  if (item.difficulty) {
-    var dc = item.difficulty === 'Easy' ? 'var(--good)' : item.difficulty === 'Hard' ? 'var(--bad)' : 'var(--partial)';
-    chips.push(chip(item.difficulty, dc));
-  }
-  if (item.topic) chips.push(chip(item.topic, 'var(--acc)'));
-  if (Array.isArray(item.companies)) item.companies.slice(0, 4).forEach(function(c) { chips.push(chip(c, 'var(--mut)')); });
-  if (item.source) chips.push(chip(item.source, 'var(--dim)'));
+  if (item.id) chip(item.id, 'is-id');
+  if (item.difficulty) chip(item.difficulty, item.difficulty === 'Easy' ? 'is-easy' : item.difficulty === 'Hard' ? 'is-hard' : 'is-medium');
+  if (item.topic) chip(item.topic, 'is-topic');
+  if (Array.isArray(item.companies)) item.companies.slice(0, 4).forEach(function(c) { chip(c, ''); });
+  if (item.source) chip(item.source, 'is-id');
   if (!chips.length) return '';
-  return '<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:11px">' + chips.join('') + '</div>';
+  return '<div class="qz-chips">' + chips.join('') + '</div>';
 }
 // Source/reference attribution shown alongside a revealed answer (may spoil, so
 // only used after a miss). Renders a clickable link when reference is a URL.
@@ -8536,7 +8679,7 @@ function _quantReference(item) {
       ? '<a href="' + esc(item.reference) + '" target="_blank" rel="noopener" style="color:var(--acc)">' + esc(item.reference) + '</a>'
       : esc(item.reference));
   }
-  return '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);margin-top:10px">Source: ' + bits.join(' · ') + '</p>';
+  return '<p class="qz-note">Source: ' + bits.join(' · ') + '</p>';
 }
 
 function _quantBack() {
@@ -8810,51 +8953,47 @@ function renderQuantActive() {
   var qpm = Math.round(sess.answered / (elapsed / 60));
   var seenCount = Object.keys(sess.stats || {}).filter(function(k) { return (sess.stats[k].seen || 0) > 0; }).length;
   var bankTotal = sess.maxItems ? Math.min(sess.maxItems, sess.items.length) : sess.items.length;
+  var isGRE = (item.tracks || []).indexOf('gre') >= 0;
 
-  // Stats bar
+  // Stats bar — one stat scale, one label style.
   var stat = function(val, lbl, col) {
-    return '<div style="text-align:center;min-width:54px"><p style="font-family:var(--sans);font-size:18px;font-weight:700;color:' + col + ';line-height:1;font-variant-numeric:tabular-nums">' + val + '</p>'
-      + '<p style="font-family:var(--sans);font-size:9.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:3px">' + lbl + '</p></div>';
+    return '<div class="qz-stat"><p class="qz-stat-val" style="color:' + col + '">' + val + '</p><p class="qz-label">' + lbl + '</p></div>';
   };
   var timeChip = sess.mode === 'timed'
     ? stat('<span id="quant-timeleft">' + _fmtMMSS((sess.endTime - Date.now()) / 1000) + '</span>', 'Left', 'var(--gold)')
     : stat(_fmtMMSS(elapsed), 'Time', 'var(--mut)');
-  var statsBar = '<div class="rowsb" style="margin-bottom:18px;gap:8px">'
-    + '<div class="row" style="gap:16px">'
+  var statsBar = '<div class="qz-stats"><div class="qz-stats-row">'
     + stat(sess.correct + '/' + sess.answered, 'Score', 'var(--tx)')
     + stat(acc === null ? '—' : acc + '%', 'Accuracy', accCol)
     + stat(String(sess.streakCur), 'Streak', sess.streakCur >= 3 ? 'var(--warm)' : 'var(--mut)')
     + stat(sess.answered ? String(qpm) : '—', 'Q/min', 'var(--mut)')
     + stat(seenCount + '/' + bankTotal, 'Seen', 'var(--mut)')
     + timeChip
-    + '</div>'
-    + '<button class="btn bg btn-sm" onclick="endQuantDrill()">End</button>'
-    + '</div>';
+    + '</div><button class="btn bg btn-sm" onclick="endQuantDrill()">End</button></div>';
 
-  // Attribution / tag chips — non-spoiler metadata (id · difficulty · topic · firms · source).
-  var metaLine = _quantAttrib(item);
-  var prompt = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
-    + '<p class="math-rich" style="font-family:var(--serif);font-size:22px;line-height:1.6;color:var(--tx)">' + _mathNormalize(item.q) + '</p>'
-    + metaLine + _greQuestionLink(item) + '</div>';
+  // Prompt: a real question renders in the math serif; an ETS pointer is an instruction,
+  // so it gets a compact sans heading and the page lives in the practice-book panel.
+  var head = _greItemHeading(item);
+  var book = _greBookTarget(item);
+  var bookShown = !!book && !_greBookHidden();
+  var prompt = '<div class="card qz-prompt">'
+    + (head
+      ? '<p class="qz-q-plain">' + esc(head.title) + '</p><p class="qz-sub">' + esc(head.sub) + '</p>'
+      : '<p class="math-rich qz-q">' + _mathNormalize(item.q) + '</p>')
+    + _quantAttrib(item)
+    + (book && !bookShown ? '<div class="qz-controls"><button class="btn bg btn-sm" onclick="greBookToggle()">Show practice book</button>' + _greQuestionLink(item).replace(/<\/?p>/g, '') + '</div>' : '')
+    + '</div>';
 
   var body;
   if (sess.timeUp) {
-    // The "time's up" beat — a moment to register the cut before scoring.
-    body = '<div class="card fu" role="status" style="border-left:3px solid var(--gold);text-align:center;padding:28px 18px">'
-      + '<p style="font-family:var(--sans);font-size:24px;font-weight:700;color:var(--gold);letter-spacing:.05em">TIME&rsquo;S UP</p>'
-      + '<p style="font-family:var(--sans);font-size:12.5px;color:var(--mut);margin-top:6px">Scoring your sprint&hellip;</p></div>';
+    body = '<div class="card fu qz-timeup" role="status"><p class="qz-stat-val">TIME&rsquo;S UP</p><p class="qz-note">Scoring your sprint&hellip;</p></div>';
   } else if (sess.showResult && sess.lastResult) {
     var ok = !!sess.lastResult.correct;
-    var resultCol = ok ? 'var(--good)' : 'var(--bad)';
-    body = '<div class="card fu" style="border-left:3px solid ' + resultCol + '">'
-      + '<div class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><span style="font-family:var(--sans);font-size:12px;color:' + resultCol + ';font-weight:700;text-transform:uppercase;letter-spacing:.06em">' + (ok ? 'Correct' : 'Incorrect') + '</span>'
-      + '<span style="font-family:var(--sans);font-size:11px;color:var(--dim)">Confidence: ' + esc(_quantConfidenceLabel(sess.lastConfidence)) + '</span></div>'
-      + '<div style="padding:10px 14px;background:var(--card);border-radius:7px;border:1px solid var(--brd);margin-bottom:10px">'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">You answered</p>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;color:var(--tx)">' + _mathNormalize(sess.lastGiven || '') + '</p></div>'
-      + '<div style="padding:10px 14px;background:var(--card2);border-radius:7px;border:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Answer</p>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;color:var(--tx)">' + _mathNormalize(sess.lastResult.expected || '') + '</p></div>'
+    body = '<div class="card fu qz-result ' + (ok ? 'ok' : 'bad') + '">'
+      + '<div class="row" style="margin-bottom:12px;gap:10px;flex-wrap:wrap;align-items:baseline"><span class="qz-status ' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'Correct' : 'Incorrect') + '</span>'
+      + '<span class="qz-note" style="margin:0">Confidence: ' + esc(_quantConfidenceLabel(sess.lastConfidence)) + '</span></div>'
+      + '<div class="qz-panel"><p class="qz-label">You answered</p><p class="math-rich qz-val">' + _mathNormalize(sess.lastGiven || '') + '</p></div>'
+      + '<div class="qz-panel"><p class="qz-label">Answer</p><p class="math-rich qz-val">' + _mathNormalize(sess.lastResult.expected || '') + '</p></div>'
       + _quantReference(item)
       + _quantAIPanel(sess)
       + '<button class="btn bp" id="quant-next" style="margin-top:14px" onclick="quantNext()" title="Press Enter">Next &rarr;</button>'
@@ -8864,20 +9003,21 @@ function renderQuantActive() {
     var confBtn = function(v, label) {
       var on = conf === v;
       return '<button type="button" class="btn ' + (on ? 'bp' : 'bg') + ' btn-sm qc-btn" data-conf="' + v + '"'
-        + ' aria-pressed="' + (on ? 'true' : 'false') + '" onclick="setQuantConfidence(\'' + v + '\')" style="padding:5px 13px">' + label + '</button>';
+        + ' aria-pressed="' + (on ? 'true' : 'false') + '" onclick="setQuantConfidence(\'' + v + '\')">' + label + '</button>';
     };
     body = '<div class="card">'
-      + '<input class="inp" id="quant-input" aria-label="Your answer" placeholder="Answer… (Enter)" autocomplete="off" inputmode="' + ((item.tracks || []).indexOf('gre') >= 0 ? 'text' : 'decimal') + '" style="height:46px;font-size:16px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quantSubmit();}">'
-      + ((item.tracks || []).indexOf('gre') >= 0 ? '<div class="row" role="group" aria-label="Answer letter" style="gap:8px;margin-top:12px">' + 'ABCDE'.split('').map(function(letter) { return '<button class="btn bg" onclick="selectGRELetter(\'' + letter + '\')">' + letter + '</button>'; }).join('') + '</div>' : '')
-      + (sess.showHint ? '<div style="margin-top:10px;padding:10px 12px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--gold);border-radius:7px"><p style="font-family:var(--sans);font-size:12.5px;color:var(--tx);line-height:1.5">' + esc(_quantTopicHint(item)) + '</p></div>' : '')
-      + '<div class="row" style="margin-top:12px;gap:8px;align-items:center;flex-wrap:wrap">'
-      + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-right:1px" title="How sure are you? Confident misses are tracked separately.">Confidence</span>'
-      + '<div class="row" role="group" aria-label="Confidence" style="gap:5px">' + confBtn('sure', 'Sure') + confBtn('unsure', 'Unsure') + confBtn('guess', 'Guess') + '</div>'
+      + '<input class="inp qz-input" id="quant-input" aria-label="Your answer" placeholder="' + (isGRE ? 'Answer letter A–E (Enter)' : 'Answer… (Enter)') + '" autocomplete="off" inputmode="' + (isGRE ? 'text' : 'decimal') + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quantSubmit();}">'
+      + (isGRE ? '<div class="qz-letters" role="group" aria-label="Answer letter">' + 'ABCDE'.split('').map(function(letter) { return '<button class="btn bg" onclick="selectGRELetter(\'' + letter + '\')">' + letter + '</button>'; }).join('') + '</div>' : '')
+      + (sess.showHint ? '<div class="qz-hint">' + esc(_quantTopicHint(item)) + '</div>' : '')
+      + '<div class="qz-controls">'
+      + '<span class="qz-label" title="How sure are you? Confident misses are tracked separately.">Confidence</span>'
+      + '<div class="row" role="group" aria-label="Confidence" style="gap:6px">' + confBtn('sure', 'Sure') + confBtn('unsure', 'Unsure') + confBtn('guess', 'Guess') + '</div>'
       + '<button class="btn bp" onclick="quantSubmit()">Submit</button>'
-      + '<button class="btn bg btn-sm" onclick="quantSkip()" title="Keyboard: Esc">Skip (esc)</button>'
+      + '<button class="btn bg btn-sm" onclick="quantSkip()" title="Keyboard: Esc">Skip (Esc)</button>'
       + '<button class="btn bg btn-sm" onclick="quantToggleHint()" title="Keyboard: ?">Hint (?)</button>'
       + '</div></div>';
   }
+  if (bookShown) return statsBar + '<div class="qz-split"><div>' + prompt + body + '</div>' + renderGREBookPanel(item, book) + '</div>';
   return statsBar + prompt + body;
 }
 
@@ -8890,11 +9030,10 @@ function renderQuantSummary() {
   var missedKeys = Object.keys(sess.missed || {});
 
   var bigStat = function(val, lbl, col) {
-    return '<div style="text-align:center;flex:1"><p style="font-family:var(--sans);font-size:30px;font-weight:700;color:' + col + ';line-height:1">' + val + '</p>'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:5px">' + lbl + '</p></div>';
+    return '<div class="qz-stat" style="flex:1"><p class="qz-stat-val big" style="color:' + col + '">' + val + '</p><p class="qz-label">' + lbl + '</p></div>';
   };
   var head = '<div class="card" style="margin-bottom:14px">'
-    + '<p class="sh" style="margin-bottom:14px">' + esc(sess.bankName || 'Quant Drill') + ' · ' + (sess.mode === 'timed' ? 'sprint' : 'practice') + '</p>'
+    + '<p class="qz-label" style="margin-bottom:14px">' + esc(sess.bankName || 'Quant Drill') + ' · ' + (sess.mode === 'timed' ? 'sprint' : 'practice') + '</p>'
     + '<div class="row" style="gap:8px">'
     + bigStat(sess.correct + '/' + sess.answered, 'Correct', 'var(--tx)')
     + bigStat(acc + '%', 'Accuracy', accCol)
@@ -8912,7 +9051,7 @@ function renderQuantSummary() {
     var cpct = Math.round(sureWrong / sureTotal * 100);
     var ccol = sureWrong === 0 ? 'var(--good)' : cpct >= 30 ? 'var(--bad)' : 'var(--partial)';
     calib = '<div class="card" style="margin-bottom:14px;border-left:3px solid ' + ccol + '">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);line-height:1.55">'
+      + '<p class="qz-sub" style="color:var(--tx);margin:0">'
       + '<b style="color:' + ccol + '">Calibration:</b> of ' + sureTotal + ' answer' + (sureTotal === 1 ? '' : 's') + ' you marked <b>Sure</b>, '
       + (sureWrong === 0
           ? 'every one was correct — well calibrated.'
@@ -8928,13 +9067,13 @@ function renderQuantSummary() {
     var trows = topicKeys.map(function(tp) {
       var r = byTopic[tp], pct = r.seen ? Math.round(r.correct / r.seen * 100) : 0;
       var col = pct >= 75 ? 'var(--good)' : pct >= 50 ? 'var(--partial)' : 'var(--bad)';
-      var bar = '<span style="display:block;height:7px;background:var(--brd);border-radius:4px;overflow:hidden">'
+      var bar = '<span style="display:block;height:7px;background:var(--brd);border-radius:var(--radius-sm);overflow:hidden">'
         + '<span style="display:block;height:100%;width:' + pct + '%;background:' + col + '"></span></span>';
       var drillCall = sess.origin === 'gre' ? "startGREDrill('repair',{topic:" + esc(JSON.stringify(tp)) + "})" : 'startQuantWeakTopic(' + esc(JSON.stringify(tp)) + ')';
       var act = (tp !== '(untagged)')
-        ? '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px;color:' + col + ';border-color:var(--brd)" title="Drill this topic" onclick="exitQuant();' + drillCall + '">Drill</button>'
+        ? '<button class="btn bg btn-sm" style="color:' + col + '" title="Drill this topic" onclick="exitQuant();' + drillCall + '">Drill</button>'
         : '<span></span>';
-      return '<div style="display:grid;grid-template-columns:minmax(96px,1.4fr) 54px 1fr 44px 58px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12.5px">'
+      return '<div style="display:grid;grid-template-columns:minmax(96px,1.4fr) 54px 1fr 44px 64px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--brd)" class="qz-row">'
         + '<span style="color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis" title="' + esc(tp) + '">' + esc(tp) + '</span>'
         + '<span style="color:var(--mut)">' + r.correct + '/' + r.seen + '</span>'
         + bar
@@ -8942,8 +9081,8 @@ function renderQuantSummary() {
         + act + '</div>';
     }).join('');
     breakdown = '<div class="card" style="margin-bottom:14px">'
-      + '<p class="sh" style="margin-bottom:3px">By topic — weakest first</p>'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-bottom:4px">Where this session landed. Repair the reds first.</p>'
+      + '<p class="qz-label">By topic — weakest first</p>'
+      + '<p class="qz-note" style="margin:4px 0 6px">Where this session landed. Repair the reds first.</p>'
       + trows + '</div>';
   }
 
@@ -8951,18 +9090,18 @@ function renderQuantSummary() {
   if (missedKeys.length) {
     var rows = missedKeys.slice(0, 20).map(function(k) {
       var it = sess.missed[k];
-      return '<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:13px">'
+      return '<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd)" class="qz-row">'
         + '<span class="math-rich" style="flex:1;color:var(--mut)">' + _mathNormalize(it.q) + '</span>'
         + '<span class="math-rich" style="color:var(--tx);font-weight:600">' + _mathNormalize(it.a) + '</span></div>';
     }).join('');
     missed = '<div class="card" style="margin-bottom:14px">'
-      + '<div class="rowsb" style="margin-bottom:8px"><p class="sh" style="margin:0">Missed (' + missedKeys.length + ')</p>'
+      + '<div class="rowsb" style="margin-bottom:8px"><p class="qz-label">Missed (' + missedKeys.length + ')</p>'
       + (S.quantPaused
         ? '<button class="btn bg btn-sm" disabled title="Quant is paused, so its cards are kept out of review. Resume Quant in Settings to add these.">+ Add to review deck · paused</button></div>'
         : '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="quantAddMissedToReview()" title="Create spaced-review flashcards from these">+ Add to review deck</button></div>')
       + rows + '</div>';
   } else if (sess.answered) {
-    missed = '<div class="card" style="margin-bottom:14px"><p style="font-family:var(--sans);font-size:13px;color:var(--good)">Clean sweep — no misses.</p></div>';
+    missed = '<div class="card" style="margin-bottom:14px"><p class="qz-sub" style="color:var(--good);margin:0">Clean sweep — no misses.</p></div>';
   }
 
   if (sess.origin === 'gre') return head + calib + breakdown + missed + '<div class="row" style="gap:8px;flex-wrap:wrap">'
@@ -10481,6 +10620,10 @@ function render() {
   var views = { study:renderStudy, library:renderLibrary, progress:renderProgress, settings:renderSettings };
   document.getElementById('view').innerHTML = _storageNoticeHtml() + (views[S.tab] || renderStudy)();
   renderMathInView();
+  // The split drill view needs the wide column; the practice-book canvas draws after layout.
+  var viewEl = document.getElementById('view');
+  if (viewEl) viewEl.classList.toggle('view-wide', !!viewEl.querySelector('.qz-split'));
+  if (document.getElementById('gre-book-canvas')) drawGREBook();
   _mathTimers.push(setTimeout(renderMathInView, 200));
   if (!window.renderMathInElement) {
     _mathTimers.push(setTimeout(renderMathInView, 800));
