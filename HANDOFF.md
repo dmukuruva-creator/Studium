@@ -56,3 +56,9 @@ Practise in **Study → GRE Mathematics** (module 2026-10-29; practice-book spli
 
 ## GRE completion — 2026-10-20 (superseded route)
 Quant home now offers **Load / refresh GRE practice**. Load the 132-item ETS pointer bank, filter a topic, and choose **15-min GRE repair**. Open the question page, work independently, select A–E and Submit. End after 4–6 items, review, then recheck later with unseen items. Guide and refresher links are on the GRE card. Reserved diagnostics stay separate; use the canonical score_form.py. Automated verification passed; browser smoke unavailable in this session. See `.cycle/cycles/gre-2026-10-20/REPORT.md`.
+
+## GRE book recovery — 2026-10-30
+A blank book with “Failed to fetch” was traced to an absent local helper; restarting it returned both drill PDFs with HTTP 200. The launcher now keeps the helper alive until the launcher is quit, rather than treating the browser launch process exiting as proof that the window closed. Quit the Studium launcher (or Ctrl-C in its terminal) to stop its helper. The viewer offers Retry page and explains how to restore the helper.
+
+## GRE coach correction — 2026-10-30
+Verify & explain now uses a GRE Mathematics tutor, actual current ETS page image, matching topic excerpt from `07 Refresher/tex/GRE_Refresher_Reference.tex`, and GRE-only accuracy history. User approved sharing this context with Anthropic Sonnet 5 on button clicks. No cross-provider fallback; select Sonnet 5 for generation. Missing page/context fails before sending. Explanations emphasize definitions, assumptions, justified steps, choice analysis and cited refresher entries; recorded grades are unchanged. 56 regression scripts plus JS/Python lint pass. Live model-response quality and browser rendering were not measured. See `.cycle/cycles/gre-coach-2026-10-30/REPORT.md`.

@@ -651,6 +651,9 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if self.path.startswith("/models/"):
             self._handle_models()
             return
+        if urlparse(self.path).path == "/gre/context":
+            self._handle_gre_context()
+            return
         if urlparse(self.path).path == "/gre/resource":
             self._handle_gre_resource()
             return
@@ -704,6 +707,40 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             self._send_json(500, {"error": str(exc)})
         except ValueError as exc:
             self._send_json(422, {"error": str(exc)})
+
+    def _handle_gre_context(self):
+        """Serve a bounded local topic excerpt; no external request or arbitrary path."""
+        root = Path.home() / "Academics/Academic Work/Graduate School Meditation/GRE Math Subject"
+        relative = "07 Refresher/tex/GRE_Refresher_Reference.tex"
+        path = (root / relative).resolve()
+        if not path.is_relative_to(root.resolve()):
+            self._send_json(403, {"error": "GRE context outside study folder"})
+            return
+        topic = parse_qs(urlparse(self.path).query).get("topic", [""])[0]
+        try:
+            if path.stat().st_size > 200000:
+                self._send_json(413, {"error": "GRE reference is too large"})
+                return
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            self._send_json(404, {"error": "GRE reference is unavailable"})
+            return
+        sections = list(re.finditer(r"\\subsection\*\{([^}]+)\}", text))
+        for section in sections:
+            if section[1].replace(r"\&", "&") != topic:
+                continue
+            following = re.search(r"\\(?:subsection|section)\*?\{", text[section.end():])
+            end = section.end() + following.start() if following else len(text)
+            excerpt = text[section.start():end].split(r"\end{multicols}")[0].strip()
+            sources = [line for line in text.splitlines() if line.startswith(r"\item[")
+                       and re.search(r"\b" + re.escape(line.split("]", 1)[0][6:]) + r"\b", excerpt)]
+            if len(excerpt) > 16000:
+                self._send_json(413, {"error": "GRE topic excerpt is too large"})
+                return
+            self._send_json(200, {"topic": topic, "source": relative,
+                                  "reference": excerpt, "sources": "\n".join(sources)})
+            return
+        self._send_json(404, {"error": "Unknown GRE refresher topic"})
 
     def _handle_gre_resource(self):
         # Fixed public study-resource names only; reserved forms are never served here.

@@ -14,7 +14,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 |------|------------|
 | `studium.html` | The **entire app** — one ~770 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js and Atkinson Hyperlegible are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
 | `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
-| `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the browser closes. |
+| `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the launcher quits (browser handoff must not stop it). |
 | `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
 | `Build Studium App.command` / `Studium.command` | Thin double-click entry points. |
 | `vendor/` | Vendored third-party assets (KaTeX, PDF.js, Atkinson Hyperlegible) + their licences, `SHA256SUMS` and `VENDOR.md`. Checked in on purpose; no package manager. |
@@ -150,7 +150,7 @@ unless noted:
 `/keychain/status`, `/keychain/keys`, `/models/*`, `/quant/problem-bank` (JSON/JSONL/CSV
 reader confined by realpath to the Quant Prep bank folder + the two named GRE banks),
 `/quant/themes` (GET reads / POST appends `Quant_Themes.tex`), `/gre/resource` (fixed
-GRE materials allowlist), `POST /gre/exposure` (append-only GRE exposure log),
+GRE materials allowlist), `/gre/context` (one bounded topic excerpt from the fixed refresher TeX file), `POST /gre/exposure` (append-only GRE exposure log),
 `/tasks/today`, `POST /worklog/export`, `POST /open-tracker` and
 `POST /open-historical-tracker` (GET → 405), `/proxy/*` (SSRF-guarded AI proxy).
 Static serving refuses any dot-segment path (`.git`, `.cycle`, `.claude`).

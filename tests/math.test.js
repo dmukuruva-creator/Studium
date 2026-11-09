@@ -15,6 +15,7 @@ const { grab } = require('./_grab');
 eval(grab('esc'));
 eval(grab('_mdLite'));
 eval(grab('_mathNormalize'));
+eval(grab('_quantMdLite'));
 
 let pass = 0, fail = 0;
 function t(name, cond) {
@@ -84,6 +85,13 @@ t('sentinel input cannot forge protected HTML', _mathNormalize('\x010\x01<script
 
 t('nested bare fraction stays intact', _mathNormalize(String.raw`\frac{\sqrt{1+x}}{1+\frac{a}{b}}`) === String.raw`\(\frac{\sqrt{1+x}}{1+\frac{a}{b}}\)`);
 t('indexed bare root stays intact', _mathNormalize(String.raw`\sqrt[3]{x}`) === String.raw`\(\sqrt[3]{x}\)`);
+
+// Coach panel (GRE / quant AI explain): Markdown must never split a math span.
+const coach = _quantMdLite('**Statement II** ($L=0$): $f(x)=x$, so $L=1\\neq 0$. **Remember**\n### Study next\nlimit *is* $f\'(a)$; see "Calculus" Chapter 3.');
+t('coach bold stays outside math', coach.indexOf('<strong>Statement II</strong> ($L=0$)') >= 0 && coach.indexOf('$L=1\\neq 0$') >= 0);
+t('coach math spans carry no markup', (coach.match(/\$[^$]*\$/g) || []).length === 4 && (coach.match(/\$[^$]*\$/g) || []).every(m => m.indexOf('<') < 0));
+t('coach headings and italics render', coach.indexOf('<strong>Study next</strong>') >= 0 && coach.indexOf('<em>is</em>') >= 0);
+t('coach title and chapter emphasis kept', /color:var\(--acc\)">Calculus</.test(coach) && /Chapter&nbsp;3/.test(coach));
 
 console.log('\nmath.test.js: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

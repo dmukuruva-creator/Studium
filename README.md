@@ -222,6 +222,8 @@ are never reported as exported before the JSONL append is flushed.
 ### GRE Mathematics preparation
 **Study → GRE Mathematics** (or the "Open GRE practice" banner on the Study home within 14 days of the exam) is a mode of its own, added 2026-10-29. It runs on the same drill engine, grading and per-question memory as Quant practice.
 
+After a revealed answer, **Verify & explain** sends the current ETS PDF page (or full authored problem) and the matching local GRE refresher excerpt to **Anthropic Sonnet 5**, as approved. It uses a GRE mathematics teaching prompt and GRE-only practice history. It stops if the page or reference is missing, and never falls back to another provider. The response explains the governing concept, justified solution, selected choice, and specific refresher entries to study next. A link in the panel opens the local refresher. AI verification does not alter the recorded grade.
+
 - **Today:** a countdown to the exam date (editable; default 2026-10-31) with day-aware guidance: repair + stretch while two or more days remain, a taper the day before, no new practice on exam day.
 - **Practice:**
   - *15-min topic repair*: up to 6 items on one topic, freshest first.

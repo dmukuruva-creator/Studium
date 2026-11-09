@@ -282,9 +282,10 @@ else
 fi
 BROWSER_WAITER=$!
 
-while kill -0 "$SERVER_PID" 2>/dev/null && kill -0 "$BROWSER_WAITER" 2>/dev/null; do sleep 1; done
-if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-  alert_error "The Studium helper stopped unexpectedly."
-  exit 1
-fi
-wait "$BROWSER_WAITER"
+# Chromium may hand the app window to an existing browser process, then exit
+# the process watched by open -W. That is not evidence that the window closed.
+# Keep the helper owned by this launcher until it is quit (EXIT/INT/TERM/HUP).
+# Otherwise an open GRE screen loses access to every practice-book request.
+wait "$SERVER_PID"
+alert_error "The Studium helper stopped unexpectedly. Relaunch Studium."
+exit 1
