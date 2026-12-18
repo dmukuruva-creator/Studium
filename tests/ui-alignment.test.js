@@ -52,9 +52,12 @@ test('page headers share one title style and no decorative underline', () => {
 });
 test('stat tiles: numbers share one style; a word value is set smaller and muted', () => {
   const c = { esc: (s) => String(s) }; vm.createContext(c); vm.runInContext(grab('_miniStat'), c);
-  assert.match(c._miniStat('0 min', 'x', 'var(--tx)'), /font-size:20px;font-weight:700;color:var\(--tx\)/);
-  assert.match(c._miniStat('Not measured', 'x', 'var(--tx)'), /font-size:14px;font-weight:700;color:var\(--mut\)/);
-  assert.match(c._miniStat('—', 'x', 'var(--tx)'), /font-size:20px/, 'a dash is a value, not a word');
+  // C21-T2: the tile is a .figure; a word value carries .is-word, which the stylesheet sets
+  // smaller and in the secondary ink.
+  assert.match(c._miniStat('0 min', 'x', 'var(--text)'), /class="figure-n">0 min</);
+  assert.match(c._miniStat('Not measured', 'x', 'var(--text)'), /class="figure-n is-word">Not measured</);
+  assert.match(html, /\.figure-n\.is-word\{font-size:var\(--fs-small\);[^}]*color:var\(--text-2\)\}/);
+  assert.match(c._miniStat('—', 'x', 'var(--text)'), /class="figure-n">—</, 'a dash is a value, not a word');
   assert.doesNotMatch(html, /_miniStat\(Math\.round\(a\.activeMs \/ 60000\) \+ ' min','Active app time','var\(--acc\)'\)/);
 });
 test('destructive Remove on documents is outlined, not a filled warning button', () => {

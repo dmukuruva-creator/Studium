@@ -211,7 +211,7 @@ input.inp{height:42px}
 .tog{width:44px;height:24px;border-radius:3px;flex-shrink:0;cursor:pointer;position:relative;transition:background .2s}
 .tog-knob{position:absolute;top:3px;width:18px;height:18px;border-radius:2px;background:var(--bg);transition:left .12s}
 /* Chart bars */
-.cbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-family:var(--sans);font-size:13px}
+.cbar{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3);font:400 var(--fs-small)/var(--lh-small) var(--serif);font-variant-numeric:var(--figures)}
 .cbar-label{width:150px;color:var(--mut);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cbar-track{flex:1;height:2px;background:var(--brd);border-radius:0;overflow:hidden}
 .cbar-fill{height:100%;border-radius:0;transition:width .12s}
@@ -272,7 +272,7 @@ input.inp{height:42px}
 .study-label {display:grid;gap:7px;font:600 13px var(--sans);color:var(--mut)}.study-label select {min-width:160px}.progress-filters>div {flex:1;min-width:180px}
 .next-action {margin:24px 0}.next-action h2,.mode-card h3 {font-family:var(--serif);font-size:21px;line-height:28px;font-weight:600;margin:8px 0;color:var(--tx)}.eyebrow {text-transform:uppercase;letter-spacing:.06em;font-size:13px;font-weight:700;color:var(--text-3)}.mode-meta {font:13px/1.6 var(--sans);color:var(--text-2);margin:12px 0}
 .mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:15px}.mode-card .mode-meta {font-size:13px}
-.progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0!important;padding:16px 8px!important}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
+.progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
 @media(max-width:600px){#content{padding:18px 14px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
 /* C16 rework — one themed chevron for every dropdown, same inset as the text */
 :root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2353524E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ADABA4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
@@ -430,6 +430,46 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .rich,.feedback,.attempt-body,.reference-body,.note-body,.proof,.stmt-body,.prompt-q{white-space:pre-line}
 .source-excerpt summary{font:400 13px/16px var(--sans);color:var(--accent);margin-top:8px}
 
+/* C21-T2 — Progress and the session summary on the C20 components. Text in the serif with
+   tabular figures; labels and metadata in the sans; spacing from --space-*; status colour only
+   where it is the data (score bars, export state). */
+.eyebrow{font-family:var(--sans)}
+.results-head{margin:0 0 var(--space-5)}
+.results-head .results-lede{margin:0 0 var(--space-1)}
+.figures{display:flex;flex-wrap:wrap;margin:0 0 var(--space-2)}
+.topic-list{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);margin:0 0 var(--space-4);max-width:var(--measure)}
+.recs{margin:0;padding-left:1.2em;font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);max-width:var(--measure)}
+.recs li{margin:0 0 var(--space-2)}
+.stat-tile{min-width:0;border-top:1px solid var(--hairline);padding:var(--space-3) 0;display:flex;flex-direction:column;justify-content:flex-end}
+.stat-tile .figure-n{font-size:var(--fs-h2);line-height:var(--lh-h2)}
+.figure-n.is-word{font-size:var(--fs-small);line-height:var(--lh-small);color:var(--text-2)}
+.tile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:var(--space-2) var(--space-4);margin:var(--space-3) 0}
+.pair-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space-2) var(--space-4);margin-top:var(--space-3)}
+.list-card{padding-bottom:var(--space-3)}
+.list-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3);flex-wrap:wrap}
+.list-head .sh{margin:0 0 var(--space-1)}
+.list-row{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);padding:var(--space-3) 0;border-bottom:1px solid var(--hairline);font:400 var(--fs-small)/var(--lh-small) var(--serif);font-variant-numeric:var(--figures);color:var(--text)}
+.list-row.is-stack{display:block}
+.list-row:last-child{border-bottom:0}
+.row-title{font:600 var(--fs-small)/var(--lh-small) var(--serif);font-variant-numeric:var(--figures);color:var(--text);margin:0;min-width:0;overflow-wrap:anywhere}
+.row-title.clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-num{font:400 var(--fs-small)/var(--lh-small) var(--serif);font-variant-numeric:var(--figures);color:var(--text-2);white-space:nowrap}
+.num-col{text-align:right}
+.list-foot{font:400 var(--fs-small)/var(--lh-small) var(--serif);font-variant-numeric:var(--figures);color:var(--text-2);margin:var(--space-3) 0 0}
+.list-foot.is-warn{color:var(--warn)}
+.ids{font:400 13px/16px var(--mono);color:var(--text-3);margin:var(--space-1) 0 0;word-break:break-all}
+details.fine{margin-top:var(--space-2)}
+details.fine>summary{font:400 13px/16px var(--sans);color:var(--text-2)}
+details.fine>.meta{margin-top:var(--space-2);line-height:1.55}
+.meta.provenance{margin:calc(-1 * var(--space-2)) 0 var(--space-4)}
+.row.tight{gap:var(--space-2)}
+.inp.inp-auto{width:auto}
+.plain-list{list-style:none;padding:0;margin:0}
+.tl-b.s3{background:var(--ok)}.tl-b.s2{background:var(--text-2)}.tl-b.s1{background:var(--warn)}.tl-b.s0{background:var(--bad)}
+.cbar-fill.v-ok{background:var(--ok)}.cbar-fill.v-partial{background:var(--warn)}.cbar-fill.v-bad{background:var(--bad)}
+.cbar-n{color:var(--text-3)}
+.progress-view .card{font-family:var(--serif);font-variant-numeric:var(--figures)}
+.progress-view .study-heading p,.progress-view .next-action p:not(.eyebrow){font-family:var(--serif)}
 /* C20-T5 — print sheet (DESIGN_SPEC §6): black on white, serif, no chrome, full width, the
    revealed state, and no breaks inside a statement, proof, choice list or results row. */
 @media print{
@@ -1047,13 +1087,13 @@ function exportActivity() {
 }
 function renderActivityLog() {
   var summary = activitySummary(), names = {review:'Review due cards',drill:'Practice recall',exam:'Timed test',learn:'Understand a section',explain:'Explain from memory',solve:'Work through a problem',quant:'Quant practice'};
-  var rows = summary.rows.slice(0,30).map(function(r) { return '<li style="padding:12px 0;border-bottom:1px solid var(--brd)"><strong>'+esc(names[r.mode])+'</strong><br><span>'+esc(new Date(r.startedAt).toLocaleString())+' · '+esc(r.status)+' · '+Math.round(r.activeMs/60000)+' active min · '+r.attempts+' attempts</span></li>'; }).join('');
+  var rows = summary.rows.slice(0,30).map(function(r) { return '<li class="list-row is-stack"><span class="row-title">'+esc(names[r.mode])+'</span>'+metaHTML([esc(new Date(r.startedAt).toLocaleString()),esc(r.status),Math.round(r.activeMs/60000)+' active min',r.attempts+' attempts'])+'</li>'; }).join('');
   return '<div class="card"><h2 class="sh">Recorded activity</h2><p>Local automatic logging is '+(S.activityPaused?'paused':'on')+'. Hidden tabs, AI waits and inactivity after five minutes are excluded. Paper reasoning may be undercounted. App time and Pomodoro time overlap and are not added together.</p>'
     + '<button class="btn bg btn-sm" onclick="toggleActivityTracking()">'+(S.activityPaused?'Resume logging':'Pause logging')+'</button> '
     + '<button class="btn bg btn-sm" onclick="exportActivity()">Export activity JSON</button>'
     + (S.activityError?'<p role="alert">'+esc(S.activityError)+'</p>':'')
     + (function(stale) { return stale.keys.length ? '<p class="mode-meta">'+stale.keys.length+' activity record'+(stale.keys.length===1?'':'s')+' from earlier backup restores ('+Math.max(1,Math.round(stale.bytes/1024))+' KB) are still in browser storage. They are not part of this log. <button class="btn bg btn-sm" onclick="pruneActivityGenerations()">Download and remove…</button></p>' : ''; })(_activityStaleKeys())
-    + '<ul style="list-style:none;padding:0">'+(rows||'<li>No activity recorded in this period and scope. Start a study session to collect evidence automatically.</li>')+'</ul>'
+    + '<ul class="plain-list">'+(rows||'<li>No activity recorded in this period and scope. Start a study session to collect evidence automatically.</li>')+'</ul>'
     + (summary.rows.length>30?'<p>Showing the latest 30 sessions. Export includes the full record.</p>':'')
     + '<p>Mixed-subject session time is shown only when its entire scope matches. Attempt counts use individual source links. Delayed repeats mean at least 24 hours in a different session; they do not establish transfer or proof validity.</p></div>';
 }
@@ -4328,7 +4368,6 @@ function renderSessionSummary() {
   var nQuiz = st.quiz.length;
   var correct = st.quiz.filter(function(x) { return (x.score || 0) >= 2; }).length;
   var acc = nQuiz ? Math.round(correct / nQuiz * 100) : null;
-  var accCol = acc === null ? 'var(--dim)' : acc >= 70 ? 'var(--good)' : acc >= 40 ? 'var(--partial)' : 'var(--bad)';
 
   var improved = [], stillWeak = [];
   Object.keys(st.byTopic).forEach(function(t) { (st.byTopic[t].last >= 2 ? improved : stillWeak).push(t); });
@@ -4347,38 +4386,36 @@ function renderSessionSummary() {
   if (!hasExam) recs.push('Set an exam date in Settings to unlock readiness tracking and deadline-aware scheduling');
   if (!recs.length) recs.push('All caught up. Generate fresh cards or widen your scope to keep extending coverage.');
 
-  var statCell = function(val, label, col) {
-    return '<div class="today-stat"><p class="today-sv" style="color:' + (col || 'var(--tx)') + '">' + val + '</p><p class="today-sl">' + label + '</p></div>';
+  // C21-T2: the summary is a results surface (DESIGN_SPEC §4 .results/.figure/.meta): a
+  // sentence, then figures in the serif with tabular numerals, then words. No colour carries
+  // the hierarchy; the accuracy figure is a number, not a traffic light.
+  var figure = function(val, label) {
+    return '<div class="figure"><span class="figure-n">' + esc(String(val)) + '</span><span class="figure-l">' + esc(label) + '</span></div>';
   };
-  var chips = function(arr, col) {
-    return arr.map(function(t) { return '<span style="display:inline-block;font-family:var(--sans);font-size:13px;color:' + col + ';background:var(--card);border:1px solid ' + _tint(col, 20) + ';border-radius:12px;padding:3px 10px;margin:3px 4px 0 0">' + esc(t) + '</span>'; }).join('');
-  };
+  var topicList = function(arr) { return '<p class="topic-list">' + arr.map(esc).join(' · ') + '</p>'; };
 
-  var html = '<div class="card" style="text-align:center;padding:34px 24px 26px">'
-    + '<p style="font-family:var(--sans);font-size:24px;font-weight:700;color:var(--acc);margin-bottom:4px">Session complete</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + durMin + ' min · ' + S.streak.count + '-day streak' + (st.consolidationAdded ? ' · consolidation done' : '') + '</p>'
+  var html = '<div class="results-head"><h2 class="results-lede">Session complete.</h2>'
+    + metaHTML([durMin + ' min', S.streak.count + '-day streak', st.consolidationAdded ? 'consolidation done' : ''])
     + '</div>';
 
-  html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0">'
-    + statCell(st.cards, 'Cards reviewed', 'var(--info)')
-    + statCell(nQuiz, 'Questions', 'var(--gold)')
-    + statCell(acc === null ? '—' : acc + '%', 'Accuracy', accCol)
+  html += '<div class="figures">'
+    + figure(st.cards, 'Cards reviewed')
+    + figure(nQuiz, 'Questions')
+    + figure(acc === null ? '—' : acc + '%', 'Accuracy')
     + '</div>';
 
   if (improved.length || stillWeak.length) {
-    html += '<div class="card" style="margin-bottom:12px">'
-      + (improved.length ? '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--good);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Solid this session</p>' + chips(improved, 'var(--good)') : '')
-      + (improved.length && stillWeak.length ? '<div style="height:12px"></div>' : '')
-      + (stillWeak.length ? '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--bad);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Still shaky</p>' + chips(stillWeak, 'var(--bad)') : '')
+    html += '<div class="note">'
+      + (improved.length ? '<span class="kind">Solid this session</span>' + topicList(improved) : '')
+      + (stillWeak.length ? '<span class="kind">Still shaky</span>' + topicList(stillWeak) : '')
       + '</div>';
   }
 
-  html += '<div class="card" style="border-left:3px solid var(--acc);margin-bottom:16px">'
-    + '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Recommended next</p>'
-    + recs.map(function(r) { return '<p style="font-family:var(--sans);font-size:13.5px;line-height:1.6;color:var(--tx);margin-bottom:6px">• ' + r + '</p>'; }).join('')
-    + '</div>';
+  html += '<div class="note"><span class="kind">Recommended next</span><ul class="recs">'
+    + recs.map(function(r) { return '<li>' + r + '</li>'; }).join('')
+    + '</ul></div>';
 
-  html += '<div class="row" style="gap:10px">'
+  html += '<div class="actions">'
     + '<button class="btn bp" onclick="endTodaySession()">Done</button>'
     + (stillWeak.length ? '<button class="btn bg" onclick="endTodaySession();goStudyIntent(\'drill\')">Practice weak topics</button>' : '')
     + '</div>';
@@ -6070,46 +6107,40 @@ function renderStats() {
   var mastered = eligibleCards.filter(fsrsIsMastered).length;
   var header = '<h2 class="sh">Earlier quiz analytics</h2>';
 
-  function scard(val, lbl, col) {
-    return '<div class="sc"><p class="sv" style="color:' + col + '">' + esc(String(val)) + '</p><p class="sl">' + lbl + '</p></div>';
+  // C21-T2: figures in the serif with tabular numerals; no colour per tile. Status colour stays
+  // only on the score timeline and the per-topic bars, where it is the data (class, not inline).
+  function scard(val, lbl, extra) {
+    return '<div class="sc"><p class="sv">' + esc(String(val)) + '</p><p class="sl">' + lbl + '</p>' + (extra || '') + '</div>';
   }
+  function band(pct) { return pct >= 70 ? 'v-ok' : pct >= 40 ? 'v-partial' : 'v-bad'; }
 
   var streakDisplay = S.streak.count >= 1 ? S.streak.count + (S.streak.count === 1 ? ' day' : ' days') : '—';
-  var accCol = insights.accuracy >= 70 ? 'var(--good)' : insights.accuracy >= 40 ? 'var(--partial)' : 'var(--bad)';
   var trendHTML = '';
   if (insights.trend) {
     var td = insights.trend.delta;
-    var tCol = td > 0 ? 'var(--good)' : td < 0 ? 'var(--bad)' : 'var(--mut)';
-    var tArrow = td > 0 ? '+' : '';
-    trendHTML = '<p style="font-family:var(--sans);font-size:13px;color:' + tCol + ';margin-top:3px">'
-      + tArrow + td + '% vs prior</p>';
+    trendHTML = metaHTML([(td > 0 ? '+' : '') + td + '% vs prior']);
   }
-  var accCard = '<div class="sc"><p class="sv" style="color:' + accCol + '">' + insights.accuracy + '%</p><p class="sl">Accuracy</p>' + trendHTML + '</div>';
   var grid = '<div class="sg">'
-    + scard(insights.attempts, 'Attempts', 'var(--info)')
-    + accCard
-    + scard(insights.avgScore.toFixed(1) + '/3', 'Avg Score', 'var(--partial)')
-    + scard(eligibleCards.length ? mastered + '/' + eligibleCards.length : '—', 'Cards Mastered', 'var(--violet)')
-    + scard(streakDisplay, 'Streak', 'var(--warm)')
+    + scard(insights.attempts, 'Attempts')
+    + scard(insights.accuracy + '%', 'Accuracy', trendHTML)
+    + scard(insights.avgScore.toFixed(1) + '/3', 'Avg Score')
+    + scard(eligibleCards.length ? mastered + '/' + eligibleCards.length : '—', 'Cards Mastered')
+    + scard(streakDisplay, 'Streak')
     + '</div>';
-  var masteryProvenance = '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:-8px 0 16px">'
-    + esc(_scopeInfo().label) + ' · ' + mastered + '/' + eligibleCards.length + ' eligible cards · '
-    + esc(masteryRuleText()) + '</p>';
+  var masteryProvenance = metaHTML([esc(_scopeInfo().label), mastered + '/' + eligibleCards.length + ' eligible cards', esc(masteryRuleText())], 'provenance');
 
   var mistakeCount = _historyInScope().filter(function(h) { return (h.score||0) < 2; }).length;
-  var redoBtn = mistakeCount >= 2 ? '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--warn)">'
-    + '<div class="rowsb"><div>'
-    + '<p style="font-family:var(--sans);font-weight:600;font-size:14px;color:var(--warn)">Mistakes to review</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:2px">' + mistakeCount + ' low-score answers in history</p>'
-    + '</div><button class="btn bno btn-sm" onclick="redoMistakes()">Redo mistakes</button></div></div>' : '';
+  var redoBtn = mistakeCount >= 2 ? '<div class="card list-card"><div class="list-row">'
+    + '<div><p class="row-title">Mistakes to review</p>' + metaHTML([mistakeCount + ' low-score answers in history']) + '</div>'
+    + '<button class="btn bno btn-sm" onclick="redoMistakes()">Redo mistakes</button></div></div>' : '';
 
   if (!insights.attempts) return header + grid + masteryProvenance + redoBtn + empty(SVG_ICONS.chart, 'No data yet', 'Complete some quiz questions to start tracking progress and weaknesses');
 
   var tl = attempts.slice(-20);
   var tlHTML = '<div class="tl">' + tl.map(function(h) {
-    var c = h.score >= 3 ? 'var(--good)' : h.score >= 2 ? 'var(--teal)' : h.score >= 1 ? 'var(--partial)' : 'var(--bad)';
+    var c = h.score >= 3 ? 's3' : h.score >= 2 ? 's2' : h.score >= 1 ? 's1' : 's0';
     var ht = Math.max(4, Math.round((h.score || 0) / 3 * 60));
-    return '<div class="tl-b" style="height:' + ht + 'px;background:' + c + '"></div>';
+    return '<div class="tl-b ' + c + '" style="height:' + ht + 'px"></div>';
   }).join('') + '</div>';
 
   var byTopic = {};
@@ -6126,71 +6157,67 @@ function renderStats() {
 
   var topicHTML = '';
   if (topicData.length) {
-    topicHTML = '<div class="card" style="margin-bottom:16px">'
+    topicHTML = '<div class="card list-card">'
       + '<p class="sh">Accuracy by topic &middot; weakest first</p>'
       + topicData.map(function(d) {
-          var c = d.acc >= 70 ? 'var(--good)' : d.acc >= 40 ? 'var(--partial)' : 'var(--bad)';
           return '<div class="cbar">'
                + '<span class="cbar-label">' + esc(d.topic) + '</span>'
-               + '<div class="cbar-track"><div class="cbar-fill" style="width:' + d.acc + '%;background:' + c + '"></div></div>'
-               + '<span class="cbar-pct" style="color:' + c + '">' + d.acc + '%</span>'
-               + '<span style="color:var(--dim)">&times;' + d.n + '</span>'
+               + '<div class="cbar-track"><div class="cbar-fill ' + band(d.acc) + '" style="width:' + d.acc + '%"></div></div>'
+               + '<span class="cbar-pct">' + d.acc + '%</span>'
+               + '<span class="cbar-n">&times;' + d.n + '</span>'
                + '</div>';
         }).join('')
-      + (topicData[0] ? '<p style="margin-top:10px;font-family:var(--sans);font-size:14px;color:var(--mut)">Focus: <strong style="color:var(--bad)">' + esc(topicData[0].topic) + '</strong> &mdash; ' + topicData[0].acc + '% over ' + topicData[0].n + ' attempt' + (topicData[0].n !== 1 ? 's' : '') + '</p>' : '')
+      + (topicData[0] ? '<p class="list-foot">Focus: <strong>' + esc(topicData[0].topic) + '</strong> &mdash; ' + topicData[0].acc + '% over ' + topicData[0].n + ' attempt' + (topicData[0].n !== 1 ? 's' : '') + '</p>' : '')
       + '</div>';
   }
 
-  var weakHTML = insights.weakTopics.length ? '<div class="card" style="margin-bottom:16px">'
+  var weakHTML = insights.weakTopics.length ? '<div class="card list-card">'
     + '<p class="sh">Weakness signals</p>'
     + insights.weakTopics.map(function(item) {
-      return '<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:14px">'
-        + '<div><p style="color:var(--tx);font-weight:600;margin-bottom:2px">' + esc(item.topic) + '</p><p style="color:var(--mut)">' + item.attempts + ' attempts</p></div>'
-        + '<div style="text-align:right"><p style="color:var(--bad);font-weight:700">' + item.accuracy + '%</p><p style="color:var(--mut)">' + item.wrong + ' incorrect</p></div>'
+      return '<div class="list-row">'
+        + '<div><p class="row-title">' + esc(item.topic) + '</p>' + metaHTML([item.attempts + ' attempts']) + '</div>'
+        + '<div class="num-col"><p class="row-title">' + item.accuracy + '%</p>' + metaHTML([item.wrong + ' incorrect']) + '</div>'
         + '</div>';
     }).join('')
     + '</div>' : '';
 
   var practiceTopicsHTML = '';
   if (insights.weakTopics.length && S.docs.length) {
-    practiceTopicsHTML = '<div class="card" style="margin-bottom:16px">'
+    practiceTopicsHTML = '<div class="card list-card">'
       + '<p class="sh">Suggested practice topics</p>'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">Targeted practice for your weak areas</p>'
+      + metaHTML(['Targeted practice for your weak areas'])
       + insights.weakTopics.slice(0, 3).map(function(item) {
-          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd)">'
-            + '<div style="font-family:var(--sans);font-size:14px;min-width:0">'
-            + '<span style="color:var(--tx);font-weight:500">' + esc(item.topic) + '</span>'
-            + '<span style="color:var(--bad);margin-left:10px;font-size:13px">' + item.accuracy + '%</span>'
-            + '</div>'
-            + '<button class="btn bp btn-sm" style="flex-shrink:0" onclick="practiceWeakTopic(\'' + esc(jsEsc(item.topic)) + '\')">Practice</button>'
+          return '<div class="list-row">'
+            + '<p class="row-title">' + esc(item.topic) + ' <span class="row-num">' + item.accuracy + '%</span></p>'
+            + '<button class="btn bp btn-sm" onclick="practiceWeakTopic(\'' + esc(jsEsc(item.topic)) + '\')">Practice</button>'
             + '</div>';
         }).join('')
       + '</div>';
   }
 
-  var inconsistencyHTML = insights.recurrentQuestions.length ? '<div class="card" style="margin-bottom:16px">'
+  var inconsistencyHTML = insights.recurrentQuestions.length ? '<div class="card list-card">'
     + '<p class="sh">Recurrent inconsistencies</p>'
     + insights.recurrentQuestions.map(function(item) {
-      return '<div style="padding:10px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:14px">'
-        + '<p style="color:var(--tx);font-weight:600;margin-bottom:4px">' + esc(item.question) + '</p>'
-        + '<p style="color:var(--mut)">' + item.attempts + ' attempts &middot; ' + item.correct + ' correct, ' + item.wrong + ' incorrect</p>'
+      return '<div class="list-row is-stack">'
+        + '<p class="row-title">' + esc(item.question) + '</p>'
+        + metaHTML([item.attempts + ' attempts', item.correct + ' correct, ' + item.wrong + ' incorrect'])
         + '</div>';
     }).join('')
     + '</div>' : '';
 
-  var sessionHTML = S.analytics.sessions.length ? '<div class="card">'
+  var sessionHTML = S.analytics.sessions.length ? '<div class="card list-card">'
     + '<p class="sh">Recent sessions</p>'
     + S.analytics.sessions.slice().reverse().slice(0, 5).map(function(session) {
       var duration = session.durationMs ? Math.round(session.durationMs / 1000) + 's' : 'open';
-      return '<div style="padding:10px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:14px">'
-        + '<p style="color:var(--tx);font-weight:600;margin-bottom:4px">' + esc(session.scopeLabel) + '</p>'
-        + '<p style="color:var(--mut)">' + session.attempts.length + ' attempts &middot; ' + session.accuracy + '% accuracy &middot; ' + duration + '</p>'
+      return '<div class="list-row is-stack">'
+        + '<p class="row-title">' + esc(session.scopeLabel) + '</p>'
+        + metaHTML([session.attempts.length + ' attempts', session.accuracy + '% accuracy', duration])
         + '</div>';
     }).join('')
     + '</div>' : '';
 
   return header + grid + masteryProvenance + redoBtn
-    + '<div class="card" style="margin-bottom:16px"><p class="sh">Score timeline &middot; last 20</p>' + tlHTML + '</div>'
+    + '<div class="card list-card"><p class="sh">Score timeline &middot; last 20</p>' + tlHTML + '</div>'
     + topicHTML
     + practiceTopicsHTML
     + weakHTML
@@ -6688,12 +6715,13 @@ function renderStudyHome() {
     + '<p class="mode-meta" style="margin-top:18px">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>';
 }
 
+// C21-T2: a stat tile is a .figure: serif tabular number over a sans label. A word value
+// ("Not measured") is set smaller and in the secondary ink. The colour argument is kept for
+// callers; hierarchy is never carried by colour.
 function _miniStat(val, lbl, col) {
   var textual = !/\d/.test(String(val)) && String(val).length > 3;
-  return '<div style="background:var(--card);border:1px solid var(--brd);border-radius:var(--radius);padding:10px 16px;text-align:center;min-width:70px;display:flex;flex-direction:column;justify-content:center">'
-    + '<p style="font-family:var(--sans);font-size:' + (textual ? '14px' : '20px') + ';font-weight:700;color:' + (textual ? 'var(--mut)' : col) + ';line-height:' + (textual ? '20px' : '1') + '">' + esc(val) + '</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px;text-transform:uppercase;letter-spacing:.06em;font-weight:700">' + esc(lbl) + '</p>'
-    + '</div>';
+  return '<div class="stat-tile"><p class="figure-n' + (textual ? ' is-word' : '') + '">' + esc(val) + '</p>'
+    + '<p class="figure-l">' + esc(lbl) + '</p></div>';
 }
 
 // ── Drill intent (standalone quiz inside Study) ───────────────────────────────
@@ -9494,50 +9522,53 @@ function renderWorklogAnalytics() {
   var laneOpts = ['all'].concat(WORK_LANES).map(function(lane) {
     return '<option value="' + lane + '"' + ((S.workAnalyticsLane || 'all') === lane ? ' selected' : '') + '>' + (lane === 'all' ? 'All lanes' : lane) + '</option>';
   }).join('');
-  var controls = '<div class="row" style="gap:7px;flex-wrap:wrap"><select class="inp" style="width:auto" onchange="setWorklogAnalyticsPeriod(this.value)">' + periodOpts + '</select>'
-    + '<select class="inp" style="width:auto" onchange="setWorklogAnalyticsLane(this.value)">' + laneOpts + '</select></div>';
-  if (!rollup.completed) return '<div class="card" style="margin-bottom:14px"><div class="rowsb"><div><p class="sh" style="margin:0">Work efficiency</p><p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only</p></div>' + controls + '</div>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:12px">No exported completed sessions in this view.' + (rollup.excluded_pending ? ' ' + rollup.excluded_pending + ' pending row(s) excluded.' : '') + '</p></div>';
+  var controls = '<div class="row tight"><select class="inp inp-auto" onchange="setWorklogAnalyticsPeriod(this.value)">' + periodOpts + '</select>'
+    + '<select class="inp inp-auto" onchange="setWorklogAnalyticsLane(this.value)">' + laneOpts + '</select></div>';
+  var head = function(sub) {
+    return '<div class="list-head"><div><p class="sh">Work efficiency</p>' + metaHTML(sub) + '</div>' + controls + '</div>';
+  };
+  if (!rollup.completed) return '<div class="card list-card">' + head([range.label, 'exported rows only'])
+    + '<p class="list-foot">No exported completed sessions in this view.' + (rollup.excluded_pending ? ' ' + rollup.excluded_pending + ' pending row(s) excluded.' : '') + '</p></div>';
   var outputLabels = { problems: 'problems', correct: 'correct', proofs: 'proofs', pages: 'pages', cards_reviewed: 'cards' };
   var outputRates = Object.keys(outputLabels).filter(function(field) { return rollup.output[field] > 0; }).map(function(field) {
-    return '<div style="padding:10px;border:1px solid var(--brd);border-radius:8px"><p style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--acc)">' + rollup.rates[field] + '/h</p><p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + outputLabels[field] + ' · ' + rollup.output[field] + ' total</p></div>';
-  }).join('') || '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">No counted output in completed sessions.</p>';
+    return '<div class="stat-tile"><p class="figure-n">' + rollup.rates[field] + '/h</p><p class="figure-l">' + outputLabels[field] + ' · ' + rollup.output[field] + ' total</p></div>';
+  }).join('') || '<p class="list-foot">No counted output in completed sessions.</p>';
   var laneRows = Object.keys(rollup.lanes).sort().map(function(lane) {
     var row = rollup.lanes[lane];
-    return '<div class="rowsb" style="padding:7px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:13px"><span style="color:var(--tx);font-weight:600">' + esc(lane) + '</span><span style="color:var(--mut)">' + row.hours.toFixed(2) + ' h · ' + row.minutes + ' min</span></div>';
+    return '<div class="list-row"><span class="row-title">' + esc(lane) + '</span><span class="row-num">' + row.hours.toFixed(2) + ' h · ' + row.minutes + ' min</span></div>';
   }).join('');
   var focusRows = Object.keys(rollup.focus_by_hour).sort().map(function(hour) {
     var row = rollup.focus_by_hour[hour]; return hour + ':00 ' + row.mean + '/5 (' + row.count + ')';
   }).join(' · ') || 'not measured';
-  return '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--ok)"><div class="rowsb"><div><p class="sh" style="margin:0">Work efficiency</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only · hours are denominators</p></div>' + controls + '</div>'
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0">' + outputRates + '</div>'
+  return '<div class="card list-card">' + head([range.label, 'exported rows only', 'hours are denominators'])
+    + '<div class="tile-grid">' + outputRates + '</div>'
     + laneRows
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:12px;font-family:var(--sans);font-size:13px">'
-    + '<div><b style="color:var(--tx)">Calibration</b><br><span style="color:var(--mut)">' + (rollup.calibration.mean_abs_pct == null ? 'not measured' : rollup.calibration.mean_abs_pct + '% mean absolute gap · n=' + rollup.calibration.count) + '</span></div>'
-    + '<div><b style="color:var(--tx)">Interruptions</b><br><span style="color:var(--mut)">' + (rollup.interruptions.per_completed == null ? 'not measured' : rollup.interruptions.per_completed + ' per completed · ' + rollup.interruptions.pauses + ' pauses + ' + rollup.interruptions.abandons + ' abandons') + '</span></div></div>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:10px"><b style="color:var(--tx)">Focus by local start hour:</b> ' + esc(focusRows) + '</p>'
-    + '<p style="font-family:var(--mono,ui-monospace,monospace);font-size:13px;color:var(--dim);margin-top:10px;word-break:break-all">Rows: ' + esc(rollup.contributing_ids.join(', ')) + '</p>'
-    + '<details style="margin-top:8px"><summary style="font-family:var(--sans);font-size:13px;color:var(--mut);cursor:pointer">Formulas and exclusions</summary><p style="font-family:var(--sans);font-size:13px;color:var(--dim);line-height:1.55;margin-top:6px">' + esc(Object.keys(rollup.formulas).map(function(key) { return key + ': ' + rollup.formulas[key]; }).join(' · ')) + (rollup.excluded_pending ? ' · pending rows excluded: ' + rollup.excluded_pending : '') + '</p></details></div>';
+    + '<div class="pair-grid">'
+    + '<div><p class="row-title">Calibration</p>' + metaHTML([rollup.calibration.mean_abs_pct == null ? 'not measured' : rollup.calibration.mean_abs_pct + '% mean absolute gap · n=' + rollup.calibration.count]) + '</div>'
+    + '<div><p class="row-title">Interruptions</p>' + metaHTML([rollup.interruptions.per_completed == null ? 'not measured' : rollup.interruptions.per_completed + ' per completed · ' + rollup.interruptions.pauses + ' pauses + ' + rollup.interruptions.abandons + ' abandons']) + '</div></div>'
+    + '<p class="list-foot"><strong>Focus by local start hour:</strong> ' + esc(focusRows) + '</p>'
+    + '<p class="ids">Rows: ' + esc(rollup.contributing_ids.join(', ')) + '</p>'
+    + '<details class="fine"><summary>Formulas and exclusions</summary><p class="meta">' + esc(Object.keys(rollup.formulas).map(function(key) { return key + ': ' + rollup.formulas[key]; }).join(' · ')) + (rollup.excluded_pending ? ' · pending rows excluded: ' + rollup.excluded_pending : '') + '</p></details></div>';
 }
 function renderWorklogOps() {
   var log = S.workLog || [];
   if (!log.length && !S.workDraft) return '';
   var pending = log.filter(function(record) { return record.export_state !== 'exported'; });
   var rows = log.slice().reverse().slice(0, 8).map(function(record) {
-    var state = record.export_state === 'exported' ? '<span style="color:var(--ok)">exported</span>'
-      : '<span style="color:var(--warn)">' + esc(record.export_state || 'pending') + '</span>';
+    // Export state is status, so it keeps its status colour, always beside the word.
+    var state = record.export_state === 'exported' ? '<span class="verdict v-ok">exported</span>'
+      : '<span class="verdict v-partial">' + esc(record.export_state || 'pending') + '</span>';
     var when = new Date(record.ts_end || record.ts_start).toLocaleString();
-    return '<div style="padding:9px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:13px">'
-      + '<div class="rowsb" style="gap:12px"><span style="color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(record.task) + '</span>' + state + '</div>'
-      + '<p style="color:var(--mut);margin-top:3px">' + esc(when) + ' · ' + esc(record.lane + ' / ' + record.project) + ' · ' + record.actual_min + ' min · focus ' + record.focus + '/5</p>'
-      + '<p style="color:var(--dim);font-family:var(--mono,ui-monospace,monospace);font-size:13px;margin-top:2px">' + esc(record.id) + '</p></div>';
+    return '<div class="list-row is-stack">'
+      + '<div class="list-head"><span class="row-title clip">' + esc(record.task) + '</span>' + state + '</div>'
+      + metaHTML([esc(when), esc(record.lane + ' / ' + record.project), record.actual_min + ' min', 'focus ' + record.focus + '/5'])
+      + '<p class="ids">' + esc(record.id) + '</p></div>';
   }).join('');
-  var draft = S.workDraft ? '<p style="font-family:var(--sans);font-size:13px;color:var(--warn);margin-bottom:8px">Active draft: ' + esc(S.workDraft.task || 'unlabeled') + ' · ' + esc(S.workDraft.status || 'unknown') + '</p>' : '';
-  return '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--acc)">'
-    + '<div class="rowsb" style="margin-bottom:8px"><div><p class="sh" style="margin:0">Worklog export</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">One-way → System/metrics/worklog.jsonl</p></div>'
-    + (pending.length ? '<button class="btn bg btn-sm" onclick="retryPendingWork()">Retry ' + pending.length + '</button>' : '<span style="font-family:var(--sans);font-size:13px;color:var(--ok)">All durable</span>') + '</div>'
+  var draft = S.workDraft ? '<p class="list-foot is-warn">Active draft: ' + esc(S.workDraft.task || 'unlabeled') + ' · ' + esc(S.workDraft.status || 'unknown') + '</p>' : '';
+  return '<div class="card list-card">'
+    + '<div class="list-head"><div><p class="sh">Worklog export</p>'
+    + metaHTML(['One-way → System/metrics/worklog.jsonl']) + '</div>'
+    + (pending.length ? '<button class="btn bg btn-sm" onclick="retryPendingWork()">Retry ' + pending.length + '</button>' : '<span class="verdict v-ok">All durable</span>') + '</div>'
     + draft + rows + '</div>';
 }
 function setProgressView(view) {
@@ -9571,7 +9602,7 @@ function renderProgress() {
       + '<details class="card"><summary>Current card scheduling estimates · separate from observed outcomes</summary><p class="mode-meta">Current state for this scope, independent of the period filter. FSRS retention is an estimate, not a test score.</p><p>Estimated retention: ' + (fsrsAvgRetention(_cardsForScope()) === null ? 'not measured' : fsrsAvgRetention(_cardsForScope()) + '%') + '</p></details>'
       + '<details class="card"><summary>Earlier quiz analytics · all time for this scope</summary><p class="mode-meta">Legacy records are shown separately and are not filtered by the period above. Some older records lack assistance provenance.</p>' + renderStats() + '</details>';
   } else body = renderWorklogAnalytics() + renderWorklogOps();
-  return head + warning + body + dataMenu;
+  return '<div class="progress-view">' + head + warning + body + dataMenu + '</div>';
 }
 
 function setExamConfig(key, val) {

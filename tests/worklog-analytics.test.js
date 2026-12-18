@@ -132,7 +132,7 @@ ok('refresh-recovered closeout retains the Quant join boundary', recoveredCloseo
   && recoveredCloseout.quant_output.quant_session_ids[0] === 'qd_new_1');
 
 console.log('\nOperational analytics view');
-install('_worklogAnalyticsRange'); install('renderWorklogAnalytics');
+install('_worklogAnalyticsRange'); install('metaHTML'); install('renderWorklogAnalytics');
 context.S.workLog = records;
 // Fixture rows are dated 2026-08; the default 'week' window follows the wall clock,
 // so pin the period or this check silently rots into the empty state.

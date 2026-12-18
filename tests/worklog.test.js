@@ -140,7 +140,7 @@ function ok(name, condition, detail) {
   context.S.workDraft = { ...running, status: 'closeout', closeout_status: 'completed' };
   context.renderPomo();
   ok('expired focus renders explicit output closeout', topbar.innerHTML.includes('Close out focus') && topbar.innerHTML.includes('Save &amp; export'));
-  install('renderWorklogOps');
+  install('metaHTML'); install('renderWorklogOps');
   context.S.workDraft = null; context.S.workLog = [{ ...valid, export_state: 'error', export_error: 'disk unavailable' }];
   const ops = context.renderWorklogOps();
   ok('Progress exposes record identity and retry state', ops.includes('wl_123') && ops.includes('Retry 1') && ops.includes('System/metrics/worklog.jsonl'));
