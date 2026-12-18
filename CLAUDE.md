@@ -3,7 +3,7 @@
 Local, single-file, AI-optional study instrument across subjects. Quant Drill remains
 supported; it is not the product's exclusive identity. Read `GOALS.md`, `TASK.md`
 (private triage) and `docs/PLAN_Study.md` before proposing new study features.
-The 26F workflow lives at `../../System/26F_STUDY_WORKFLOW.md` and preserves
+The 26F workflow lives at `../../Academic Work/Dartmouth Coursework/26F/Documentation/26F_STUDY_WORKFLOW.md` and preserves
 independent attempts, manual recall and course-specific AI permissions.
 
 Quant integration materials remain at `~/Academics/Professional Materials/Quant Prep`.

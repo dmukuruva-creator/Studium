@@ -49,7 +49,7 @@ one record per session:
 }
 ```
 
-Lanes match the dispatcher's (`System/Constitution/Framework_Implementation_Report.md` §3.2): `human · recruiting
+Lanes match the dispatcher's (`System/doctrine/Constitution/Framework_Implementation_Report.md` §3.2): `human · recruiting
 · research · math · gate · build · errand` — so Studium's hours roll up into the same
 categories as the 26X replan quotas and the touch-time ratio. A gate review done under a
 `lane: gate` pomodoro automatically supplies the touch-time denominator (this can eventually

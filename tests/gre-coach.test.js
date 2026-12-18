@@ -14,7 +14,7 @@ const {grab} = require('./_grab');
     streamGenerate: async (sys,user,max)=>{calls.push({sys,user,max});return 'Explanation';},
     esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')};
   vm.createContext(ctx);
-  for(const name of ['_greBookTarget','_greCoachSys','_greAIContext','quantAIExplain','_quantMdLite','_quantAIPanel']) vm.runInContext(grab(name),ctx);
+  for(const name of ['_greBookTarget','_greCoachSys','_greAIContext','quantAIExplain','_mdLite','_mathNormalize','_quantMdLite','_quantAIPanel']) vm.runInContext(grab(name),ctx);
   const make=(gre,ets=false)=>({active:true,showResult:true,lastResult:{expected:'C'},idx:0,lastGiven:'E',
     origin:gre?'gre':'quant',items:[{id:ets?'ETS-GR0568-29':'fixture',q:ets?'ETS form GR0568, question 29 — practice book PDF page 32':'Full fixture problem',a:'C',reference:'GR0568 p.32',topic:'Limits & Derivatives',tracks:gre?['gre']:[]}]});
   ctx.S.quant=make(true,true);failContext=true;await ctx.quantAIExplain();assert.equal(calls.length,0);assert.match(ctx.S.quant.aiExplain.error,/context could not load/);
