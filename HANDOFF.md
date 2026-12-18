@@ -1,64 +1,58 @@
 # Studium — handoff
 
-Updated 2026-10-30 (GRE sections); earlier sections dated 2026-09-28. Product direction: `GOALS.md`. Study proposal:
-`docs/PLAN_Study.md`. Private task register: `TASK.md`.
+Updated 2026-12-18. The direction is in `GOALS.md`, and the live gate state is in
+`.cycle/STATE.md`. History is in `.cycle/CYCLE_LOG.md` and in each cycle's `REPORT.md`. The
+previous edition of this file is in git, before commit `C20-T6`.
 
-## Run the current app
+## Run it
 
-Double-click `Studium.command` to serve this folder at
-`http://127.0.0.1:58743/studium.html`. A browser shortcut alone does not start the
-local helper. If an already-open Edge app still shows an older interface, use
-⌘⇧R once; current static responses require cache revalidation.
+- **Launch:** double-click `Studium.command`. It serves this folder at
+  `http://127.0.0.1:58743/studium.html` and keeps the local helper running until you quit the
+  launcher. A browser bookmark on its own does not start the helper.
+- **Stale window:** if a window that was already open shows an older interface, press ⌘⇧R once.
+- **App bundle:** `Studium.app` is a generated copy. Build it with
+  `./install_studium.sh --here --no-open` and check it with `./install_studium.sh --here --check`.
+  The launcher refuses to start a stale bundle.
 
-A generated `Studium.app` is a separate copy. Build with
-`./install_studium.sh --here --no-open`, then verify with
-`./install_studium.sh --here --check`. The launcher refuses a stale bundle.
-The July bundle in `.local-archive/2026-09-26/` is historical; do not launch it.
+## In motion
 
-## Current capabilities and review state
+- **Cycle 20** (opened 2026-12-18) covers four things:
+  - the presentation standard: serif text face, one muted accent, no emoji, icons or shadows, a
+    print sheet;
+  - shared components for statements, questions, attempts, references, verdicts and results;
+  - the Worklog contract with System;
+  - this tidy-up.
+- **Where the cycle 20 files are:** plan and design in `.cycle/cycles/cycle-20/` (`PLAN.md`,
+  `DESIGN_SPEC.md`); evidence in `.cycle/evals/c20-design-2026-12-18/`.
+- **Later cycles:**
+  - C21: the remaining surfaces (GRE and Quant, Progress, Library, Settings) and performance.
+  - C22: navigation. Study becomes the Today home, Library leads with Courses, Settings is
+    grouped, the timer gets a plain Start, and Quant and GRE move to "Archived practice" (D5,
+    approved 2026-12-18).
+- **Cycle 19** was closed on 2026-12-18. Its real-study pilot was not run and is now System task
+  `T-0282` (window 2027-01-05 to 2027-01-31).
 
-Studium supports general study through Study / Library / Progress: self-authored
-cards, source-scoped review, permitted AI modes, a read-only note reader,
-local activity metrics, FSRS and Worklog. Courses without AI permission remain
-manual-only. Create a course and assign notes before enabling AI where allowed.
-Settings contains appearance and model-routing controls.
+## Worklog and System
 
-Committed cycles 08–14 include import identity, course permissions, self-authored
-cards, session accounting, storage recovery, card/routing presentation and cache
-revalidation. Earlier wording that placed this work on unmerged cycle branches,
-or said no runtime code had changed, is obsolete.
+Focus sessions export one row each to `~/Academics/System/metrics/worklog.jsonl`. The System
+cockpit (`System/cockpit/derive.py`) adds them to the week file through
+`worklog_week.write_weekly_metrics`. The contract is checked in `tests/test_worklog_contract.py`:
+Studium accepts every System lane (including `wellbeing`), and the Worklog section sits beside the
+cockpit's own block on repeated runs.
 
-For the live review gate use `.cycle/STATE.md`. Cycles 15–17 are committed. Cycle 18
-closes source attribution, durable rejection, token reservations and audit findings, including
-ungraded exams, OCR permission and restoring cap settings. Evidence and limits are in
-`.cycle/cycles/cycle-18/REPORT.md`. Cycle 19 adds course/week confirmation, week coverage, finite manual practice and bounded
-optional preparation. Engineering verification is in `.cycle/cycles/cycle-19/REPORT.md`;
-The corrective pass pins request allowances to the preview, prevents unsaved bank material
-from appearing ready, and retains in-session card drafts with validated week sources. Drafts
-do not survive browser reload. The representative real-study pilot remains unmeasured. Navigation consolidation is next (20).
+As of 2026-12-18 the file does not exist, so no real week has been measured.
 
 ## Evidence still needed
 
-- A representative real Worklog week and weekly consumption remain unproven;
-  synthetic tests cannot supply actual study-use evidence.
-- Physical network-disconnected launch/PDF/math verification remains distinct
-  from automated offline-asset checks.
-- Evaluate imported mathematics against original notes before relying on OCR or
-  extracted quantifiers, subscripts, column order and assumptions.
-- Historical cycle 06 review and deletion of the archived July bundle remain
-  human decisions. Pending engineering is recorded in `.cycle/BACKLOG.md`.
+- **Real use:** a representative real week in the Worklog, and the T-0282 pilot. Synthetic tests
+  cannot supply either.
+- **Offline:** a launch with the network physically disconnected, covering PDF and maths.
+  Automated checks only prove that no request leaves loopback.
+- **Imported mathematics:** compare it with the original notes (quantifiers, subscripts, column
+  order, assumptions) before relying on OCR or text extraction.
+- **Live AI output:** GRE coach response quality has not been measured.
+- **Your decisions:** deleting the archived July bundle (`.local-archive/`) and removing the
+  Quant Prep compatibility symlink.
 
-No improvement in learning outcomes has been measured merely by shipping these
-features. Keep the manual-first 26F study workflow and each course's AI policy.
-
-## GRE — current (2026-10-30)
-Practise in **Study → GRE Mathematics** (module 2026-10-29; practice-book split view 2026-10-30). Hardening 2026-10-30 (`docs/PRESSURE_TEST_2026-10-30.md`, cycle `hardening-2026-10-30`): server bank roots confined (realpath; dotfiles refused), reserved keys and static dot-paths refused, GRE history durable and merged, exposure exported append-only to `05 Logs/form_exposure.csv`. The section below is the superseded 10-20 route.
-
-## GRE completion — 2026-10-20 (superseded route)
-Quant home now offers **Load / refresh GRE practice**. Load the 132-item ETS pointer bank, filter a topic, and choose **15-min GRE repair**. Open the question page, work independently, select A–E and Submit. End after 4–6 items, review, then recheck later with unseen items. Guide and refresher links are on the GRE card. Reserved diagnostics stay separate; use the canonical score_form.py. Automated verification passed; browser smoke unavailable in this session. See `.cycle/cycles/gre-2026-10-20/REPORT.md`.
-
-## GRE book recovery — 2026-10-30
-A blank book with “Failed to fetch” was traced to an absent local helper; restarting it returned both drill PDFs with HTTP 200. The launcher now keeps the helper alive until the launcher is quit, rather than treating the browser launch process exiting as proof that the window closed. Quit the Studium launcher (or Ctrl-C in its terminal) to stop its helper. The viewer offers Retry page and explains how to restore the helper.
-
-## GRE coach correction — 2026-10-30
-Verify & explain now uses a GRE Mathematics tutor, actual current ETS page image, matching topic excerpt from `07 Refresher/tex/GRE_Refresher_Reference.tex`, and GRE-only accuracy history. User approved sharing this context with Anthropic Sonnet 5 on button clicks. No cross-provider fallback; select Sonnet 5 for generation. Missing page/context fails before sending. Explanations emphasize definitions, assumptions, justified steps, choice analysis and cited refresher entries; recorded grades are unchanged. 56 regression scripts plus JS/Python lint pass. Live model-response quality and browser rendering were not measured. See `.cycle/cycles/gre-coach-2026-10-30/REPORT.md`.
+Shipping features has not, on its own, shown any improvement in learning. Keep each course's AI
+policy and the manual-first study workflow.

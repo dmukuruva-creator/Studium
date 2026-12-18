@@ -25,7 +25,7 @@ The existing full-library/course/document/section scopes remain available for cu
 
 Studium must be served over HTTP (not opened as `file://`) so PDF.js and API calls work correctly.
 
-**Core study features work offline.** KaTeX, PDF.js and the Atkinson Hyperlegible font are
+**Core study features work offline.** KaTeX, PDF.js, the Atkinson Hyperlegible font and the Charis SIL text face are
 vendored under `vendor/` and loaded by relative path, so math rendering and PDF import work
 offline, behind a captive portal, and during a CDN outage. See `vendor/VENDOR.md` for versions,
 licences and checksums. Optional AI features send their permitted input to the configured provider or compatible
@@ -214,7 +214,7 @@ are never reported as exported before the JSONL append is flushed.
 | `Build Studium App.command` | Double-click → self-contained `Studium.app` in this folder |
 | `Studium.command` | Quick launcher from this folder |
 | `HANDOFF.md` | Current cycle state, active risks, and handoff facts |
-| `vendor/` | Vendored KaTeX (MIT), PDF.js (Apache-2.0), Atkinson Hyperlegible (OFL-1.1) + licences and `VENDOR.md` |
+| `vendor/` | Vendored KaTeX (MIT), PDF.js (Apache-2.0), Atkinson Hyperlegible (OFL-1.1), Charis SIL 7.000 (OFL-1.1) + licences and `VENDOR.md` |
 | `tests/` | JS logic, Worklog, persistence, backup, diagnostics, launcher/package, bundle-freshness and offline tests; lint; Python security/export/path tests |
 | `TASK.md` | Private current task triage (gitignored); public direction in `GOALS.md` |
 | `docs/` | `PLAN_Study.md` (study proposal), `PLAN_Worklog.md` (Worklog spec), `MODELS.md` (catalog), `PLAN_MockInterview.md` / `PLAN_PrepPipeline.md` (deferred quant proposals, still cited by System tasks), `archive/` (pre-realignment GOALS) |

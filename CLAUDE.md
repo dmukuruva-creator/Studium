@@ -12,12 +12,12 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 
 | File | What it is |
 |------|------------|
-| `studium.html` | The **entire app** — one ~770 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js and Atkinson Hyperlegible are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
+| `studium.html` | The **entire app** — one ~770 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js, Atkinson Hyperlegible and (since 2026-12-18) Charis SIL are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
 | `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
 | `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the launcher quits (browser handoff must not stop it). |
 | `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
 | `Build Studium App.command` / `Studium.command` | Thin double-click entry points. |
-| `vendor/` | Vendored third-party assets (KaTeX, PDF.js, Atkinson Hyperlegible) + their licences, `SHA256SUMS` and `VENDOR.md`. Checked in on purpose; no package manager. |
+| `vendor/` | Vendored third-party assets (KaTeX, PDF.js, Atkinson Hyperlegible, Charis SIL) + their licences, `SHA256SUMS` and `VENDOR.md`. Checked in on purpose; no package manager. |
 | `tests/` | JS unit tests + lint + Python server-security test. **Keep green.** |
 | `HANDOFF.md` | Current state and remaining operational evidence; historical handoff is archived. |
 | `TASK.md` | Private reconciled task register: shipped capabilities, operational evidence and deferred work. Public study proposal: `docs/PLAN_Study.md`. |
@@ -35,6 +35,7 @@ node tests/cache.test.js         # section cache — green, reports no count
 node tests/gre.test.js           # GRE preset, page links, A–E selection — 14
 node tests/gre-module.test.js    # GRE Study mode: routing, caps, ordering, pacing split, opt-in, analytics — 118
 node tests/gre-viewer.test.js    # practice-book split view, page window, drill typography — 29
+node tests/gre-coach.test.js     # GRE coach context, transport and rendered markup
 node tests/hardening.test.js     # durability, merges, exposure export, bank wiring — 25
 node tests/math.test.js          # answer normalisation, $ pairing — 32
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
@@ -75,10 +76,12 @@ node tests/import-permission.test.js # OCR requires exact-file permission
 node tests/retirement-attribution.test.js # source identity and durable rejection
 node tests/weekly-flow.test.js        # week scopes, no-AI practice, bounded preparation/recovery
 node tests/weekly-authoring.test.js   # week source, retained drafts, durable card saves
+node tests/chrome-print.test.js  # no emoji/pictographs, text navigation, print sheet, Leech Edit route
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
 python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomic section
+python3 tests/test_worklog_contract.py  # System lanes accepted; server row → week file beside derive.py's block
 python3 tests/test_quant_paths.py       # Quant themes path precedence without the symlink
 python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), API no-store, 304 when unchanged
 python3 tests/test_gre_resources.py     # GRE materials allowlist; reserved forms refused on both routes — 26
