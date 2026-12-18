@@ -11,7 +11,7 @@ async function run(response, numeric = null) {
   const q = { id: 'q', question: 'Explain compactness', answer: 'Reference', topic: 'Topology' };
   const me = { startTime: 0, endTime: 1000, questions: [q], answers: [{ q, answer: 'My preserved answer' }] };
   await c._scoreExam(me);
-  Object.assign(c, {esc:String, _mathNormalize:String, scoreColor:()=>'', badge:()=>'', _sourceTextForQuestion:()=>''});
+  Object.assign(c, {esc:String, _mathNormalize:String, badge:()=>'', _sourceTextForQuestion:()=>''});
   // C20-T4: the report renders through the shared content-component helpers.
   for (const n of ['_verdict','verdictHTML','_strengthWord','metaHTML','_mdHeadings','_richText','richHTML','promptHTML','attemptHTML','referenceHTML','answerPairHTML','noteHTML','_stmtSplit','_cardBodyHTML']) vm.runInContext(grab(n),c);
   c.S.mockExam=me; c.S.examExpandedIdx=0;

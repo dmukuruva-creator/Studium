@@ -21,6 +21,9 @@ START_MARKER = "<!-- STUDIUM-WORKLOG:START -->"
 END_MARKER = "<!-- STUDIUM-WORKLOG:END -->"
 OUTPUT_FIELDS = ("problems", "correct", "proofs", "pages", "cards_reviewed")
 LANES = ("human", "recruiting", "research", "math", "gate", "build", "errand", "wellbeing")
+# System assigns `wellbeing` a non-intellect domain (taskctl.py LANE_DOMAIN). Its hours appear in the
+# lane table but stay out of output/hour, effort calibration and focus-by-hour (C20 audit F4).
+NON_OUTPUT_LANES = frozenset({"wellbeing"})
 MAX_WORKLOG_BYTES = 50 * 1024 * 1024
 ACTIVITYWATCH_BASE = "http://127.0.0.1:5600"
 
@@ -130,6 +133,8 @@ def aggregate_worklog(
             value = record["output"][field]
             output[field] += value
             lane_row["output"][field] += value
+        if lane in NON_OUTPUT_LANES:
+            continue
         if record["est_min"]:
             calibration_errors.append(abs(record["est_min"] - record["actual_min"]) / record["est_min"] * 100)
         hour = f"{local_starts[record['id']].hour:02d}"
@@ -141,10 +146,11 @@ def aggregate_worklog(
 
     total_minutes = sum(record["actual_min"] for record in completed)
     total_hours = _round2(total_minutes / 60)
+    output_minutes = sum(r["actual_min"] for r in completed if r["lane"] not in NON_OUTPUT_LANES)
     # F28: divide by exact hours, never by the already-rounded display figure --
     # rounding a rounded quantity moves the rate by up to 0.005 h of denominator.
     rates = {
-        field: (_round2(output[field] / (total_minutes / 60)) if total_minutes else None)
+        field: (_round2(output[field] / (output_minutes / 60)) if output_minutes else None)
         for field in OUTPUT_FIELDS
     }
     for row in lanes.values():
@@ -174,7 +180,7 @@ def aggregate_worklog(
         "interruption_ids": [record["id"] for record in completed + abandoned],
         "formulas": {
             "hours by lane": "sum(actual_min for completed rows) / 60",
-            "output/hour": "sum(native output units) / completed focused hours",
+            "output/hour": "sum(native output units) / completed focused hours, excluding the wellbeing lane",
             "effort calibration": "mean(abs(est_min - actual_min) / est_min) * 100",
             "interruption rate": "(completed pauses + abandoned sessions) / completed sessions",
             "focus by hour": f"mean(focus) grouped by ts_start hour converted to {zone}",

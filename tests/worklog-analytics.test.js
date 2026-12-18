@@ -13,6 +13,7 @@ const { grab } = require('./_grab');
 const context = {
   console, Date, Math, isFinite,
   WORK_LANES: ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand', 'wellbeing'],
+  WORK_NON_OUTPUT_LANES: ['wellbeing'],
   S: { workLog: [], workAnalyticsPeriod: 'week', workAnalyticsLane: 'all' },
   esc: value => String(value == null ? '' : value), render: () => {},
 };
@@ -83,6 +84,17 @@ ok('rates divide by exact hours, not by the rounded display figure',
   roundingRollup.lanes.math.hours === 0.83
   && roundingRollup.rates.problems === 12
   && roundingRollup.lanes.math.rates.problems === 12);
+
+// C20 audit F4: wellbeing hours show in the lane table but stay out of output/hour, matching
+// worklog_week.NON_OUTPUT_LANES and tests/test_worklog_wellbeing.py.
+const wellRollup = context._worklogRollup([
+  { ...base, id: 'wl_wmath', ts_start: '2026-08-24T12:00:00.000Z', ts_end: '2026-08-24T13:00:00.000Z', actual_min: 60, lane: 'math', est_min: 60,
+    output: { ...base.output, problems: 10 } },
+  { ...base, id: 'wl_walk', ts_start: '2026-08-24T14:00:00.000Z', ts_end: '2026-08-24T16:00:00.000Z', actual_min: 120, lane: 'wellbeing', est_min: 120,
+    output: { ...base.output, problems: 0 } },
+], { exportedOnly: true });
+ok('wellbeing hours are listed but excluded from output/hour', wellRollup.lanes.wellbeing.hours === 2
+  && wellRollup.rates.problems === 10);
 
 console.log('\nTimestamp attribution (F18)');
 const sameInstant = context._worklogRollup([

@@ -19,6 +19,7 @@ const writes = new Map();
 const context = {
   console, Date: FixedDate, Math, isFinite, structuredClone,
   WORK_LANES: ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand', 'wellbeing'],
+  WORK_NON_OUTPUT_LANES: ['wellbeing'],
   S: {
     pomo: { mode: 'focus', running: true, remainingMs: 20 * 60000, round: 1, endTs: now + 20 * 60000 },
     pomoCfg: { focus: 25, short: 5, long: 15, longEvery: 4, sound: false },

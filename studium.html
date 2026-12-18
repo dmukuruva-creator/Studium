@@ -122,13 +122,11 @@ input.inp{height:42px}
 /* Badge */
 /* Badges are retired as shapes (C20-T5): a former badge reads as quiet .meta text. */
 .bdg{display:inline;padding:0;border:0!important;background:none!important;font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:.02em;color:var(--text-3)}
-.bdg-neutral{color:var(--dim)}
 /* Attention layer — global urgency for pending tasks/TODOs */
 
 .attn-chip{display:inline-flex;align-items:baseline;gap:6px;padding:4px 6px;border-radius:3px;border:1px solid transparent;background:transparent;font-family:var(--sans);font-size:13px;font-weight:400;color:var(--tx);cursor:pointer;max-width:340px}
 .attn-chip:hover{background:var(--surf)}
 .attn-chip .attn-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attn-dot{display:none}
 .attn-now .attn-txt{color:var(--bad)}
 .attn-soon .attn-txt{color:var(--warn)}
 #topbar-attention{position:relative;display:flex;align-items:center}
@@ -284,7 +282,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--tx);font:400 13px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--brd2)}
 .tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 6px;border-radius:3px;border:1px solid transparent;background:transparent;color:var(--tx);font:400 13px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
 /* C17 — question provenance and feedback */
-.q-head{gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap}.q-prov{flex:1;min-width:200px;margin:0;font:400 13px/1.5 var(--sans);color:var(--text-3)}.q-prov .bdg{margin-left:6px}.q-flags{gap:6px;flex-wrap:wrap}
+.q-flags{gap:6px;flex-wrap:wrap}
 /* C16 — alignment pass: one control-height scale, consistent headers, stable rows */
 .btn{justify-content:center;min-height:36px}.btn-sm{min-height:30px}
 .btn-danger{color:var(--bad)}.btn-danger:hover:not(:disabled){border-color:var(--bad)}
@@ -366,12 +364,11 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .prompt{margin:0 0 32px;max-width:var(--measure)}
 .prompt>.meta{margin-bottom:12px}
 .prompt-q{font:400 var(--fs-lead)/var(--lh-lead) var(--serif);color:var(--text);margin:0}
-.prompt-centre{text-align:center;margin-left:auto;margin-right:auto}
 .blank{display:inline-block;min-width:5em;border-bottom:1px solid var(--text-2)}
 .stmt{margin:32px 0;max-width:var(--measure);break-inside:avoid}
 .stmt-kind{font:700 15px/24px var(--sans);color:var(--text);margin-right:.4em}
 .stmt-body{font:italic 400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text)}
-.stmt.is-def .stmt-body,.stmt.is-upright .stmt-body{font-style:normal}
+.stmt.is-def .stmt-body{font-style:normal}
 .stmt.is-claim{border-left:1px solid color-mix(in srgb,var(--accent) 40%,transparent);padding-left:16px}
 .proof{max-width:var(--measure);font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);break-inside:avoid}
 .proof-lead{font-style:italic;margin-right:.3em}
@@ -397,9 +394,6 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:24px 0 16px;max-width:var(--measure)}
 .study-progress{display:flex;align-items:center;gap:12px;margin:0 0 32px}
 .study-progress .prog{flex:1}
-.reveal-hint{font:400 13px/16px var(--sans);color:var(--text-3);margin-top:24px}
-.flip-prompt{cursor:pointer;padding:48px 0;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);margin:0 0 24px}
-.flip-prompt:hover{background:var(--surf)}
 .card-face{margin:0 0 24px}
 .card-face .prompt{margin-bottom:24px}
 .card-face>.reference{max-width:var(--measure)}
@@ -444,7 +438,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
   html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important;font-family:var(--serif);font-size:11pt}
   #app,#main,#content{display:block!important;height:auto!important;overflow:visible!important;padding:0!important}
   #view{max-width:none!important;margin:0!important}
-  #topbar,#nav,.topbar-status,.brand,button,.btn,.pomo-panel,.attn-panel,.pomo-backdrop,.attn-backdrop,#spinner,#toast,.actions,.q-flags,.override,.grade,.study-progress .prog,textarea,input,select,.drop{display:none!important}
+  #topbar,#nav,.topbar-status,.brand,button,.btn,.pomo-panel,.attn-panel,.pomo-backdrop,.attn-backdrop,#spinner,#toast,.actions,.q-flags,.override,.grade,.study-progress .prog,textarea,input,select,.drop,.timer-text,.review-elapsed{display:none!important}
   *{content-visibility:visible!important;animation:none!important;transition:none!important}
   details>*{display:block!important}
   details::details-content{display:block!important;content-visibility:visible!important}
@@ -4667,16 +4661,16 @@ function renderMathInView() {
   if (_mathResizeObserver) _mathResizeObserver.disconnect();
   document.querySelectorAll('#view .math-rich').forEach(renderStudyMath);
 }
-function scoreColor(s) { return s >= 2 ? 'var(--good)' : s === 1 ? 'var(--partial)' : 'var(--bad)'; }
 // C20-T4 — content component helpers (DESIGN_SPEC §4). Pure string builders: every study
 // surface renders statements, prompts, attempts, references, verdicts and metadata through
 // these, so one role has one look in every mode. Labels are fixed: "Your attempt" and
 // "Reference", nothing else.
 function _verdict(score, max) {
-  // Presentational only: full marks reads Correct, zero Incorrect, anything between Partial.
+  // Agrees with the stored outcome (S.result.correct = score >= 2): full marks reads Correct, 2 of 3
+  // Mostly correct (still a correct answer), 1 Partial, 0 Incorrect.
   if (score === null || score === undefined || isNaN(score)) return { word: 'Not graded', cls: 'v-none' };
   max = max || 3;
-  return score >= max ? { word: 'Correct', cls: 'v-ok' } : score <= 0 ? { word: 'Incorrect', cls: 'v-bad' } : { word: 'Partial', cls: 'v-partial' };
+  return score >= max ? { word: 'Correct', cls: 'v-ok' } : score >= 2 ? { word: 'Mostly correct', cls: 'v-ok' } : score <= 0 ? { word: 'Incorrect', cls: 'v-bad' } : { word: 'Partial', cls: 'v-partial' };
 }
 function verdictHTML(score, max, extra) {
   var v = _verdict(score, max), has = !(score === null || score === undefined || isNaN(score));
@@ -4693,10 +4687,13 @@ function metaHTML(parts, cls) {
 // shows a literal "##". Runs as the _mathNormalize post-pass, after the light Markdown, with
 // math and code still set aside.
 function _mdHeadings(h) {
-  return h.replace(/^[ \t]{0,3}#{1,4}[ \t]+([^\n]+?)[ \t#]*(?:\n[ \t]*)*(?:\n|$)/gm, '<span class="md-h">$1</span>')
+  return h.replace(/^[ \t]{0,3}#{1,4}[ \t]+([^\n]+?)(?:[ \t]+#+)?[ \t]*(?:\n[ \t]*)*(?:\n|$)/gm, '<span class="md-h">$1</span>')
     .replace(/\n+(<span class="md-h">)/g, '$1');   // the heading's own margin is the gap
 }
-function _richText(text) { return _mathNormalize(text == null ? '' : text, _mdHeadings); }
+// User-authored text (card bodies, attempts, references) keeps a leading '#' literally; only AI and
+// guide Markdown, which uses ATX headings, goes through _mdHeadings (C20 audit F5).
+function _richText(text) { return _mathNormalize(text == null ? '' : text); }
+function _aiRichText(text) { return _mathNormalize(text == null ? '' : text, _mdHeadings); }
 function richHTML(text, cls) { return '<div class="math-rich ' + (cls || 'rich') + '">' + _richText(text) + '</div>'; }
 function promptHTML(metaParts, bodyHtml, cls) {
   return '<div class="prompt' + (cls ? ' ' + cls : '') + '">' + metaHTML(metaParts) + '<div class="prompt-q math-rich">' + bodyHtml + '</div></div>';
@@ -4736,7 +4733,7 @@ function _cardBodyHTML(text, bodyCls) {
     return '<div class="proof math-rich"><span class="proof-lead">Proof.</span>' + _mathNormalize(st.body) + '<span class="qed" aria-label="end of proof">∎</span></div>';
   }
   var upright = /^(Definition|Example|Remark)$/.test(st.kind);
-  return '<div class="stmt' + (upright ? ' is-def' : ' is-claim') + '"><span class="stmt-kind">' + st.kind + (st.title ? ' (' + esc(st.title) + ')' : '') + '.</span>'
+  return '<div class="stmt' + (upright ? ' is-def' : ' is-claim') + '"><span class="stmt-kind math-rich">' + st.kind + (st.title ? ' (' + _mathNormalize(st.title) + ')' : '') + '.</span>'
     + '<span class="stmt-body math-rich">' + _richText(st.body) + '</span></div>';
 }
 // The AI explain-back format uses bare uppercase headings (STRENGTHS:, GAPS:, …); turn them
@@ -5196,7 +5193,7 @@ function renderQuiz() {
     var sc = S.result.score;
     ansCard = '<section class="graded" aria-label="Result">'
       + verdictHTML(sc, 3)
-      + '<div class="feedback math-rich">' + _richText(S.result.feedback) + '</div>'
+      + '<div class="feedback math-rich">' + _aiRichText(S.result.feedback) + '</div>'
       + answerPairHTML(S.ans || '', S.result.modelAnswer)
       + (S.result.keyIdea ? noteHTML('Key idea', S.result.keyIdea) : '')
       + (S.result.misconception ? noteHTML('Misconception', S.result.misconception, 'is-warn') : '')
@@ -5934,7 +5931,7 @@ function renderToday() {
   var progress = Math.round((S.todayIdx / S.todayQ.length) * 100);
   var phase = _todayPhaseLabel();
   var progressBar = '<div class="study-progress">'
-    + metaHTML([esc(phase), (S.todayIdx + 1) + ' of ' + S.todayQ.length, 'Elapsed ' + _todayElapsedLabel()])
+    + metaHTML([esc(phase), (S.todayIdx + 1) + ' of ' + S.todayQ.length, '<span class="review-elapsed">Elapsed ' + _todayElapsedLabel() + '</span>'])
     + '<div class="prog"><div class="pf" style="width:' + progress + '%"></div></div>'
     + '</div>'
     + (S.todayNotice ? '<p role="status" class="meta" style="margin:-16px 0 24px">' + esc(S.todayNotice) + '</p>' : '');
@@ -5960,7 +5957,7 @@ function renderToday() {
       itemHTML = qCard
         + '<section class="graded" aria-label="Result">'
         + verdictHTML(S.todayResult.score, 3)
-        + '<div class="feedback math-rich">' + _richText(S.todayResult.feedback) + '</div>'
+        + '<div class="feedback math-rich">' + _aiRichText(S.todayResult.feedback) + '</div>'
         + answerPairHTML(S.todayAns || '', S.todayResult.modelAnswer || '')
         + (S.todayResult.keyIdea ? noteHTML('Key idea', S.todayResult.keyIdea) : '')
         + (S.todayResult.misconception ? noteHTML('Misconception', S.todayResult.misconception, 'is-warn') : '')
@@ -6404,7 +6401,7 @@ function renderSettings() {
           + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">'
           + order.map(function(id) {
               var p = PERSONAS[id]; var active = cur === id;
-              return '<button class="btn btn-sm" onclick="S.cfg.persona=\'' + id + '\';saveCfg();render()" style="padding:6px 12px;background:' + (active ? 'var(--acc)' : 'var(--card)') + ';color:' + (active ? '#fff' : 'var(--tx)') + ';border:1.5px solid ' + (active ? 'var(--acc)' : 'var(--brd)') + '">' + esc(p.name) + '</button>';
+              return '<button class="btn btn-sm" onclick="S.cfg.persona=\'' + id + '\';saveCfg();render()" style="padding:6px 12px;background:' + (active ? 'var(--acc)' : 'var(--card)') + ';color:' + (active ? 'var(--on-acc)' : 'var(--tx)') + ';border:1.5px solid ' + (active ? 'var(--acc)' : 'var(--brd)') + '">' + esc(p.name) + '</button>';
             }).join('')
           + '</div>'
           + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-bottom:16px">' + esc((PERSONAS[cur] || PERSONAS.tutor).sys) + '</p>'
@@ -9419,6 +9416,9 @@ function _worklogRollup(records, options) {
     var minutes = Math.max(0, Number(record.actual_min) || 0);
     row.minutes += minutes; addOutput(row.output, record.output); addOutput(output, record.output);
     completedPauses += Math.max(0, Number(record.pauses) || 0);
+    // Same rule as worklog_week.NON_OUTPUT_LANES (C20 audit F4): wellbeing hours show in the
+    // lane table but stay out of output/hour, calibration and focus-by-hour.
+    if (WORK_NON_OUTPUT_LANES.indexOf(lane) >= 0) return;
     var est = Number(record.est_min);
     if (isFinite(est) && est > 0) calibrationErrors.push(Math.abs(est - minutes) / est * 100);
     // F18. ts_start is written by toISOString(), i.e. always UTC with a Z suffix.
@@ -9444,7 +9444,8 @@ function _worklogRollup(records, options) {
   });
   var totalMinutes = completed.reduce(function(sum, record) { return sum + Math.max(0, Number(record.actual_min) || 0); }, 0);
   var totalHours = rounded(totalMinutes / 60), exactTotalHours = totalMinutes / 60, rates = {};
-  fields.forEach(function(field) { rates[field] = exactTotalHours ? rounded(output[field] / exactTotalHours) : null; });
+  var outputHours = completed.reduce(function(sum, record) { return WORK_NON_OUTPUT_LANES.indexOf(record.lane) >= 0 ? sum : sum + Math.max(0, Number(record.actual_min) || 0); }, 0) / 60;
+  fields.forEach(function(field) { rates[field] = outputHours ? rounded(output[field] / outputHours) : null; });
   return {
     completed: completed.length, abandoned: abandoned.length, excluded_pending: pending.length,
     total_minutes: totalMinutes, total_hours: totalHours, lanes: lanes, output: output, rates: rates,
@@ -9886,7 +9887,7 @@ function renderExamReport() {
     var d = '';
     if (item.result) {
       d += verdictHTML(sc, 3);
-      if (item.result.feedback) d += '<div class="feedback math-rich">' + _richText(item.result.feedback) + '</div>';
+      if (item.result.feedback) d += '<div class="feedback math-rich">' + _aiRichText(item.result.feedback) + '</div>';
     } else if (item.ungraded) {
       d += '<p class="meta" style="margin-bottom:12px">Not graded: ' + esc(item.error) + '. Your answer is preserved below; this is not a wrong answer.</p>';
     } else {
@@ -10057,7 +10058,7 @@ function renderExplainBack() {
     + '<div class="surface-head" style="margin-bottom:16px"><div><span class="kind">Analysis</span><h2 class="ph" style="font-size:var(--fs-h2);line-height:var(--lh-h2)">' + esc(eb.topic) + '</h2></div>'
     + '<button class="btn bg btn-sm" onclick="S.explainBack=null;render()">Try again</button></div>'
     + (eb.userText && eb.userText !== '...' ? '<div class="answer-pair">' + attemptHTML(eb.userText) + '</div>' : '')
-    + richHTML(_explainToMarkdown(eb.result), 'feedback')
+    + '<div class="math-rich feedback">' + _aiRichText(_explainToMarkdown(eb.result)) + '</div>'
     + (eb.gaps && eb.gaps.length ? '<div class="note is-warn"><span class="kind">Gaps added to the review deck</span>'
       + '<ul class="gaps">' + eb.gaps.map(function(g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' : '')
     + '</section>';
@@ -10228,6 +10229,7 @@ function attnAct(key) {
 var _pomoTimer = null;
 var POMO_MODES = { focus: 'Focus', short: 'Short break', long: 'Long break' };
 var WORK_LANES = ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand', 'wellbeing'];
+var WORK_NON_OUTPUT_LANES = ['wellbeing'];
 function _normalizeWorkOutput(output) {
   output = output && typeof output === 'object' ? output : {};
   function count(field) { return Math.max(0, Math.floor(Number(output[field]) || 0)); }
@@ -12246,8 +12248,11 @@ function editCardStart(id) { S.editingCardId = id; render(); }
 // The filter and index are set so renderCards shows exactly this card in edit mode; if the
 // user declines to leave an in-progress study view, the Library state is restored.
 function openCardEditor(id) {
-  var filt = ['all', 'leeches', 'suspended', 'paused'].find(function(f) { return _filteredCards(f).some(function(c) { return c.id === id; }); });
-  var prev = { fcFilt: S.fcFilt, fcIdx: S.fcIdx, fcFlipped: S.fcFlipped, editingCardId: S.editingCardId, librarySection: S.librarySection, readingDoc: S.readingDoc };
+  var prev = { fcFilt: S.fcFilt, fcIdx: S.fcIdx, fcFlipped: S.fcFlipped, editingCardId: S.editingCardId, librarySection: S.librarySection, readingDoc: S.readingDoc, sectionScope: S.sectionScope };
+  var find = function() { return ['all', 'leeches', 'suspended', 'paused'].find(function(f) { return _filteredCards(f).some(function(c) { return c.id === id; }); }); };
+  var filt = find();
+  // A narrowed Library scope can exclude the card (C20 audit F3): widen to the full library.
+  if (!filt && S.sectionScope !== 'all') { S.sectionScope = 'all'; filt = find(); }
   if (filt) {
     S.fcFilt = filt;
     S.fcIdx = Math.max(0, _filteredCards(filt).findIndex(function(c) { return c.id === id; }));
