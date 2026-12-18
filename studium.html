@@ -485,7 +485,13 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 </div>
 <div id="toast"></div>
 
-<script src="vendor/pdfjs/pdf.min.js"></script>
+<script type="module">
+  // PDF.js 6.x ships ES modules only (C21-T1). The module runs after the classic scripts,
+  // so window.pdfjsLib appears late; every caller already guards on it.
+  import * as pdfjsLib from './vendor/pdfjs/pdf.mjs';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.mjs';
+  window.pdfjsLib = pdfjsLib;
+</script>
 <script defer src="vendor/katex/katex.min.js"></script>
 <script defer src="vendor/katex/auto-render.min.js"></script>
 <script>
@@ -7167,7 +7173,7 @@ async function _greBookDoc(form) {
   if (!_greBook.loading[form]) {
     _greBook.loading[form] = fetch('/gre/resource?name=' + encodeURIComponent(form))
       .then(function(res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); })
-      .then(function(ab) { return window.pdfjsLib.getDocument({ data: new Uint8Array(ab) }).promise; })
+      .then(function(ab) { return _pdfOpen(ab); })
       .then(function(doc) { _greBook.docs[form] = doc; return doc; })
       .catch(function(e) { delete _greBook.loading[form]; throw e; });
   }
@@ -11070,7 +11076,7 @@ async function extractFile(f) {
   if (f.name.endsWith('.pdf')) {
     if (!window.pdfjsLib) return '[PDF.js not loaded yet — try again in a moment]';
     var ab = await f.arrayBuffer();
-    var pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(ab) }).promise;
+    var pdf = await _pdfOpen(ab);
     var badPageNums = [];
     var pages = await Promise.all(Array.from({ length: pdf.numPages }, function(_, i) {
       return pdf.getPage(i + 1).then(function(pg) {
@@ -11096,6 +11102,16 @@ async function extractFile(f) {
 }
 
 // Render a single PDF page to a base64 JPEG for vision OCR and GRE explanations
+// Every PDF.js open goes through here (C21-T1). wasmUrl must be absolute: the worker resolves
+// it against its own URL. The JBIG2/OpenJPEG decoders are WebAssembly since PDF.js 5, and
+// without them scanned pages decode blank. PDF.js 6 has no eval path (CVE-2024-4367 class).
+function _pdfDocOptions(bytes, base) {
+  var root = base || (typeof location !== 'undefined' ? location.href : 'http://127.0.0.1/');
+  return { data: bytes, wasmUrl: new URL('vendor/pdfjs/wasm/', root).href, enableXfa: false };
+}
+function _pdfOpen(ab) {
+  return window.pdfjsLib.getDocument(_pdfDocOptions(new Uint8Array(ab))).promise;
+}
 async function _pdfPageToBase64(pdfDoc, pageNum) {
   var pg = await pdfDoc.getPage(pageNum);
   var scale = 2; // 2× for readability
@@ -11112,7 +11128,7 @@ async function _pdfPageToBase64(pdfDoc, pageNum) {
 async function _visionOcrPages(file, badPageNums) {
   if (!window.pdfjsLib) return {};
   var ab = await file.arrayBuffer();
-  var pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(ab) }).promise;
+  var pdf = await _pdfOpen(ab);
   var model = getPreferredModel('generation');
   // Vision OCR requires a frontier model (Anthropic or OpenAI with vision)
   var visionProv = ['anthropic', 'openai'].indexOf(model.prov) >= 0 ? model.prov : null;
@@ -11279,7 +11295,7 @@ async function handleFiles(files) {
           if (Object.keys(ocrResults).length) {
             // Rebuild page list: clean + OCR replacements
             var ab2 = await f.arrayBuffer();
-            var pdf2 = await window.pdfjsLib.getDocument({ data: new Uint8Array(ab2) }).promise;
+            var pdf2 = await _pdfOpen(ab2);
             var allPages = await Promise.all(Array.from({ length: pdf2.numPages }, function(_, i) {
               return pdf2.getPage(i + 1).then(function(pg) {
                 return pg.getTextContent({ includeMarkedContent: false }).then(function(tc) {
@@ -12433,9 +12449,7 @@ function toggleKeyVis(id) { var el = document.getElementById(id); if (el) el.typ
 // INIT
 // ════════════════════════════════════════════
 document.addEventListener('DOMContentLoaded', async function() {
-  // Vendored worker (C06-T3). A CDN workerSrc was the fifth network dependency and the
-  // one F27 missed: even with pdf.min.js local, PDF import would still fail offline here.
-  if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
+  // Vendored worker (C06-T3): set by the PDF.js module script beside the vendor tag (C21-T1).
   // Registered before loading, so a restore another tab starts meanwhile is not missed.
   var _loaded = false;
   window.addEventListener('storage', function(e) { if (_onStorageEvent(e) && _loaded) render(); });

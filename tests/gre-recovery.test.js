@@ -15,10 +15,10 @@ const {grab} = require('./_grab');
     document: {getElementById: id => id === 'gre-book-canvas' ? canvas : status, createElement: () => ({getContext: () => ({})})},
     window: {devicePixelRatio: 1, addEventListener() {}, pdfjsLib: {getDocument: () => ({promise: Promise.resolve(doc)})}},
     fetch: async () => {fetches++; if(fail) throw new TypeError('Failed to fetch'); return {ok: true, arrayBuffer: async () => new ArrayBuffer(8)};},
-    setTimeout, clearTimeout, Uint8Array,
+    setTimeout, clearTimeout, Uint8Array, URL,
   };
   vm.createContext(ctx);
-  vm.runInContext(grab('_greBookDoc') + grab('drawGREBook'), ctx);
+  vm.runInContext(grab('_pdfDocOptions') + grab('_pdfOpen') + grab('_greBookDoc') + grab('drawGREBook'), ctx);
   await ctx.drawGREBook();
   assert.match(status.textContent, /Relaunch Studium/);
   assert.match(status.textContent, /Full book needs the same helper/);

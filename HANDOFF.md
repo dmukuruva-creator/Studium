@@ -42,12 +42,12 @@ cockpit's own block on repeated runs.
 
 As of 2026-12-18 the file does not exist, so no real week has been measured.
 
-## Known risk
+## PDF reader
 
-The vendored PDF.js 3.11.174 is affected by GHSA-wgrm-67xf-hhpq (CVE-2024-4367): importing a
-malicious PDF can run script in the app's origin. This was found by the cycle 20 maintainer
-sweep and predates cycle 20. Until the upgrade (proposed as C21's first task), import only PDFs
-from sources you trust.
+PDF.js was upgraded from 3.11.174 to 6.5.438 on 2026-12-18 (cycle 21, T1), which clears
+GHSA-wgrm-67xf-hhpq (CVE-2024-4367) and every later PDF.js advisory listed on GitHub that day.
+Version 6 loads as an ES module and decodes scanned images with WebAssembly decoders vendored
+under `vendor/pdfjs/wasm/`; a scanned JBIG2 page renders only with them (measured, cycle 21).
 
 ## Evidence still needed
 

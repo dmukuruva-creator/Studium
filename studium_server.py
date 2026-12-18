@@ -576,6 +576,10 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         ".woff2": "font/woff2",
         ".woff": "font/woff",
         ".ttf": "font/ttf",
+        # PDF.js 6 (C21-T1): modules must be served as JavaScript or the browser refuses
+        # them; Wasm as application/wasm or instantiateStreaming falls back (slower).
+        ".mjs": "text/javascript",
+        ".wasm": "application/wasm",
     }
 
     def log_message(self, format, *args):

@@ -27,8 +27,9 @@ the app bundle and fingerprints it.
 | `katex/katex.min.css` | KaTeX 0.16.10 | MIT | `06b732aebcc12ea4…` | 21,063 B |
 | `katex/katex.min.js` | KaTeX 0.16.10 | MIT | `9f45307c5794ed24…` | 275,309 B |
 | `katex/auto-render.min.js` | KaTeX 0.16.10 | MIT | `7b57d427ac627067…` | 3,481 B |
-| `pdfjs/pdf.min.js` | PDF.js 3.11.174 | Apache-2.0 | `5b5799e6f8c68066…` | 320,004 B |
-| `pdfjs/pdf.worker.min.js` | PDF.js 3.11.174 | Apache-2.0 | `feabdf309770ed24…` | 1,087,212 B |
+| `pdfjs/pdf.mjs` | PDF.js 6.5.438 | Apache-2.0 | `f1ee2b86d34109a9…` | 891,540 B |
+| `pdfjs/pdf.worker.mjs` | PDF.js 6.5.438 | Apache-2.0 | `43710009ea26bfbc…` | 2,248,830 B |
+| `pdfjs/wasm/*` | PDF.js 6.5.438 image decoders (JBIG2, OpenJPEG, QCMS; 5 files + 6 licences) | BSD-3 (PDFium JBIG2), BSD-2 (OpenJPEG), MIT (qcms), Apache-2.0 | see `SHA256SUMS` | 910,945 B |
 | `atkinson-hyperlegible/atkinson.css` | Atkinson Hyperlegible v12 | OFL-1.1 | `3d50df929660393f…` | 3,410 B |
 | `katex/fonts/*.woff2` | KaTeX 0.16.10 (20 files) | MIT (fonts: OFL-1.1) | see `SHA256SUMS` | 259,792 B |
 | `atkinson-hyperlegible/fonts/*.woff2` | Atkinson Hyperlegible v12 (8 files) | OFL-1.1 | see `SHA256SUMS` | 70,800 B |
@@ -38,6 +39,25 @@ the app bundle and fingerprints it.
 | `charis/fonts/Charis-Bold.woff2` | Charis 7.000 | OFL-1.1 | `8a7151f0308d399f…` | 316,850 B |
 
 **Total vendored before Charis: 2,056,704 bytes (2.0 MiB); Charis adds 961,238 bytes of fonts.**
+PDF.js 6.5.438 replaced 1,407,216 bytes of 3.11 code with 4,061,489 bytes (`vendor/pdfjs/`, licences included).
+
+## PDF.js 6.5.438 (upgraded 2026-12-18, cycle 21 / C21-T1, decision D1)
+
+- **Why:** 3.11.174 was affected by GHSA-wgrm-67xf-hhpq (CVE-2024-4367, script execution from a
+  crafted PDF). 6.5.438 is at or above the patched version of every PDF.js advisory on GitHub as of
+  2026-12-18, including GHSA-hq66-cqwq-w95j (CVE-2026-16633, patched 6.2.108). The 6.x build has no
+  `new Function`/`eval` path at all, so the old `isEvalSupported` switch no longer exists.
+- **Source:** `pdfjs-6.5.438-dist.zip` from `https://github.com/mozilla/pdf.js/releases/tag/v6.5.438`,
+  6,540,268 B, SHA-256 `fcbe9ba21d9911843e3502adc178a7f549a524a4055f887bedc942e5490c6ba1` (matches the
+  digest GitHub publishes for the asset).
+- **Files, unmodified:** `build/pdf.mjs` and `build/pdf.worker.mjs` (the release has no minified
+  build), `LICENSE` (identical to 3.11's), and from `web/wasm/` the JBIG2 and OpenJPEG decoders with
+  their no-Wasm fallbacks, `qcms_bg.wasm`, and their six licence files. Since PDF.js 5 these decoders
+  are WebAssembly loaded from `wasmUrl`; without them scanned (JBIG2/JPEG 2000) pages decode blank.
+  Not vendored: the QuickJS scripting sandbox (Studium never runs PDF scripts), the viewer, cmaps
+  and standard fonts (3.11 was used without them too).
+- **Loading:** a module script in `studium.html` imports `pdf.mjs` and sets `window.pdfjsLib`; every
+  open goes through `_pdfOpen`, which passes an absolute `wasmUrl` and `enableXfa: false`.
 
 ## Charis (added 2026-12-18, cycle 20 / C20-T3, decision D2)
 
@@ -57,7 +77,7 @@ the app bundle and fingerprints it.
   under the family name `Charis SIL` with `font-display: block`; weights 600–700 map to Bold.
 
 Full licence texts are alongside each asset: `katex/LICENSE` (MIT, Khan Academy),
-`pdfjs/LICENSE` (Apache-2.0, Mozilla Foundation), `atkinson-hyperlegible/LICENSE`
+`pdfjs/LICENSE` (Apache-2.0, Mozilla Foundation) with the decoder licences in `pdfjs/wasm/`, `atkinson-hyperlegible/LICENSE`
 (OFL-1.1, Braille Institute of America). All three permit redistribution, which matters
 because this repository is public as of 2026-08-30. `SHA256SUMS` records every file;
 verify with `shasum -a 256 -c SHA256SUMS` from this directory.

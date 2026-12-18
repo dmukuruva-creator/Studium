@@ -95,7 +95,8 @@ check_bundle() {
   # hash alike -- so name the keystone assets explicitly. Without these the app loses
   # math rendering and PDF import while every hash still agrees.
   for asset in vendor/katex/katex.min.js vendor/katex/katex.min.css \
-               vendor/pdfjs/pdf.min.js vendor/pdfjs/pdf.worker.min.js; do
+               vendor/pdfjs/pdf.mjs vendor/pdfjs/pdf.worker.mjs \
+               vendor/pdfjs/wasm/jbig2.wasm vendor/pdfjs/wasm/openjpeg.wasm; do
     if [ ! -s "$resources/$asset" ]; then
       printf 'DRIFT: missing or empty %s\n' "$resources/$asset" >&2; failed=1
     fi
