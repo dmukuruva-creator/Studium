@@ -355,6 +355,89 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
+/* C20-T4 — content components (DESIGN_SPEC §4). One class family per role, shared by every
+   study mode: statements, prompts, attempts, references, verdicts, grades, results, metadata. */
+.meta{font:400 13px/16px var(--sans);letter-spacing:.02em;color:var(--text-3);margin:0}
+.meta b{font-weight:400;color:var(--text-2)}
+.kind{display:block;font:700 13px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin:0 0 8px}
+.surface-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 24px}
+.surface-head .ph{margin:0}
+.surface-head .meta{margin-top:4px}
+.back-link{margin-bottom:24px}
+.reading{max-width:var(--measure)}
+.rich{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);max-width:var(--measure)}
+.rich p{margin:0 0 16px}
+.prompt{margin:0 0 32px;max-width:var(--measure)}
+.prompt>.meta{margin-bottom:12px}
+.prompt-q{font:400 var(--fs-lead)/var(--lh-lead) var(--serif);color:var(--text);margin:0}
+.prompt-centre{text-align:center;margin-left:auto;margin-right:auto}
+.blank{display:inline-block;min-width:5em;border-bottom:1px solid var(--text-2)}
+.stmt{margin:32px 0;max-width:var(--measure);break-inside:avoid}
+.stmt-kind{font:700 15px/24px var(--sans);color:var(--text);margin-right:.4em}
+.stmt-body{font:italic 400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text)}
+.stmt.is-def .stmt-body,.stmt.is-upright .stmt-body{font-style:normal}
+.stmt.is-claim{border-left:1px solid color-mix(in srgb,var(--accent) 40%,transparent);padding-left:16px}
+.proof{max-width:var(--measure);font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);break-inside:avoid}
+.proof-lead{font-style:italic;margin-right:.3em}
+.qed{float:right;margin-left:1em;font-size:.8em}
+.proof::after{content:'';display:block;clear:both}
+.answer-pair{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin:24px 0;max-width:var(--measure-wide)}
+@media(min-width:900px){.answer-pair.is-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.attempt,.reference{min-width:0;border-top:1px solid var(--hairline);padding-top:12px}
+.attempt-body,.reference-body{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);max-width:var(--measure)}
+.attempt-body.is-empty{color:var(--text-3);font-style:italic}
+.verdict{display:inline-block;font:700 13px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;margin:0 12px 0 0}
+.verdict.v-ok{color:var(--ok)}.verdict.v-partial{color:var(--warn)}.verdict.v-bad{color:var(--bad)}.verdict.v-none{color:var(--text-3)}
+.verdict-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 0;margin:0 0 12px}
+.feedback{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);max-width:var(--measure);margin:0 0 24px}
+.note{max-width:var(--measure);margin:24px 0;padding:12px 0 0;border-top:1px solid var(--hairline)}
+.note-body{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text)}
+.note.is-warn>.kind{color:var(--warn)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:24px 0 0}
+.actions .spacer{flex:1}
+.override{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.toggle-btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700;outline:1px solid var(--accent);outline-offset:-2px}
+.grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:24px 0 16px;max-width:var(--measure)}
+.study-progress{display:flex;align-items:center;gap:12px;margin:0 0 32px}
+.study-progress .prog{flex:1}
+.reveal-hint{font:400 13px/16px var(--sans);color:var(--text-3);margin-top:24px}
+.flip-prompt{cursor:pointer;padding:48px 0;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);margin:0 0 24px}
+.flip-prompt:hover{background:var(--surf)}
+.card-face{margin:0 0 24px}
+.card-face .prompt{margin-bottom:24px}
+.card-face>.reference{max-width:var(--measure)}
+.results-lede{font:400 var(--fs-lead)/var(--lh-lead) var(--serif);color:var(--text);margin:0 0 8px;max-width:var(--measure)}
+.figure{display:inline-flex;flex-direction:column;margin:0 32px 24px 0;vertical-align:top}
+.figure-n{font:400 var(--fs-display)/var(--lh-display) var(--serif);font-variant-numeric:var(--figures);color:var(--text)}
+.figure-l{font:400 13px/16px var(--sans);color:var(--text-3);margin-top:4px}
+.results{width:100%;max-width:var(--measure-wide);border-collapse:collapse;margin:16px 0 32px;font-variant-numeric:var(--figures)}
+.results th{font:700 13px/16px var(--sans);letter-spacing:.06em;color:var(--text-2);text-align:left;padding:8px 12px 8px 0;border-bottom:2px solid var(--text-3);vertical-align:bottom}
+.results td{font:400 var(--fs-small)/var(--lh-small) var(--serif);color:var(--text);padding:10px 12px 10px 0;border-bottom:1px solid var(--hairline);vertical-align:top}
+.results .num{text-align:right;white-space:nowrap}
+.results .vcol{white-space:nowrap}
+.results td.vcol .verdict{margin:0}
+.results tr.is-open td{border-bottom:0}
+.results tr{break-inside:avoid}
+.results .q-cell{max-width:0;width:100%}
+.results .q-cell .math-rich{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.results tr.is-open .q-cell .math-rich{white-space:normal}
+.results .row-btn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.results .detail td{padding:0 0 24px}
+.md-h{display:block;font:600 var(--fs-h3)/var(--lh-h3) var(--serif);color:var(--text);margin:16px 0 4px}
+.md-h:first-child{margin-top:0}
+.steps{margin:0 0 24px;padding:0;list-style:none;counter-reset:step;max-width:var(--measure)}
+.steps li{counter-increment:step;display:grid;grid-template-columns:2em minmax(0,1fr);gap:0 8px;margin:0 0 12px;font:400 var(--fs-body)/var(--lh-body) var(--serif)}
+.steps li::before{content:counter(step) '.';font:400 15px/28px var(--sans);color:var(--text-3);text-align:right}
+.gaps{margin:0;padding-left:1.2em;font:400 var(--fs-body)/var(--lh-body) var(--serif);max-width:var(--measure)}
+.field-label{display:block;font:700 13px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin:0 0 8px}
+.config-group{margin:0 0 32px;max-width:var(--measure)}
+.config-group .row{flex-wrap:wrap}
+.timer-text{font:400 var(--fs-h3)/var(--lh-h3) var(--sans);font-variant-numeric:var(--figures);color:var(--text)}
+@media(max-width:600px){.prompt-q{font-size:19px;line-height:28px}.grade{grid-template-columns:repeat(2,minmax(0,1fr))}.figure-n{font-size:31px;line-height:36px}.results th:nth-child(4),.results td:nth-child(4){display:none}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.rich,.feedback,.attempt-body,.reference-body,.note-body,.proof,.stmt-body,.prompt-q{white-space:pre-line}
+.source-excerpt summary{font:400 13px/16px var(--sans);color:var(--accent);margin-top:8px}
+
 </style>
 </head>
 <body>
@@ -1827,12 +1910,17 @@ function startWeekPractice() {
 }
 function renderWeekPractice() {
   var p=S.weekPractice, q=p.questions[p.index];
-  if (!q) return '<div class="card"><h2 class="sh">Practice complete</h2><p class="mode-meta">Self-ratings logged separately from checked correctness. No new questions generated.</p><button class="btn bp" onclick="endWeekPractice()">Back to week</button></div>';
-  return '<button class="btn bg btn-sm" onclick="endWeekPractice()">End practice</button><p class="mode-meta">' + esc(_scopeInfo(p.scope).label) + ' · ' + (p.index+1) + ' / ' + p.questions.length + ' · Self-assessed recall</p>'
-    + '<section class="card"><p class="mode-meta">' + esc(q.sourceDoc+' / '+q.sourceSection) + '</p><div class="math-rich">' + _mathNormalize(q.question) + '</div>'
-    + '<label style="display:block;margin-top:16px">Your attempt<textarea class="inp" id="week-answer" style="min-height:130px" oninput="S.weekPractice.answer=this.value">' + esc(p.answer) + '</textarea></label>'
-    + (p.revealed ? '<div class="math-rich" style="margin:16px 0">' + _mathNormalize(q.answer || 'Check your source notes.') + '</div><p class="mode-meta">Compare with the reference; this is your assessment, not proof verification.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn bg" onclick="rateWeekPractice(false)">Needs work</button><button class="btn bp" onclick="rateWeekPractice(true)">Recalled</button></div>'
-      : '<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn bp" onclick="revealWeekPractice(false)">Check my attempt</button><button class="btn bg" onclick="revealWeekPractice(true)">I’m stuck · show reference</button></div>') + '</section>';
+  if (!q) return '<section class="reading"><h1 class="ph">Practice complete</h1><p class="rich" style="margin-bottom:24px">Self-ratings are logged separately from checked correctness. No new questions were generated.</p><button class="btn bp" onclick="endWeekPractice()">Back to week</button></section>';
+  return '<button class="btn bg btn-sm back-link" onclick="endWeekPractice()">End practice</button>'
+    + '<div class="study-progress">' + metaHTML([esc(_scopeInfo(p.scope).label), (p.index+1) + ' of ' + p.questions.length, 'Self-assessed recall']) + '</div>'
+    + '<section class="prompt-block" aria-label="Question">' + promptHTML([esc(q.sourceDoc+' / '+q.sourceSection)], _richText(q.question)) + '</section>'
+    + (p.revealed
+      ? '<section class="graded" aria-label="Compare">'
+        + answerPairHTML(p.answer, q.answer || 'Check your source notes.')
+        + '<p class="meta" style="margin-bottom:16px">Compare your attempt with the reference. This is your own assessment, not proof verification.</p>'
+        + '<div class="actions" style="margin-top:0"><button class="btn bg" onclick="rateWeekPractice(false)">Needs work</button><button class="btn bp" onclick="rateWeekPractice(true)">Recalled</button></div></section>'
+      : '<section class="attempt-form" aria-label="Your attempt"><label class="field-label" for="week-answer">Your attempt</label><textarea class="inp" id="week-answer" style="min-height:160px" oninput="S.weekPractice.answer=this.value">' + esc(p.answer) + '</textarea>'
+        + '<div class="actions"><button class="btn bp" onclick="revealWeekPractice(false)">Check my attempt</button><button class="btn bg" onclick="revealWeekPractice(true)">I’m stuck · show reference</button></div></section>');
 }
 function revealWeekPractice(assisted) {
   var p=S.weekPractice; if (!p || !p.questions[p.index]) return;
@@ -4558,6 +4646,90 @@ function renderMathInView() {
   document.querySelectorAll('#view .math-rich').forEach(renderStudyMath);
 }
 function scoreColor(s) { return s >= 2 ? 'var(--good)' : s === 1 ? 'var(--partial)' : 'var(--bad)'; }
+// C20-T4 — content component helpers (DESIGN_SPEC §4). Pure string builders: every study
+// surface renders statements, prompts, attempts, references, verdicts and metadata through
+// these, so one role has one look in every mode. Labels are fixed: "Your attempt" and
+// "Reference", nothing else.
+function _verdict(score, max) {
+  // Presentational only: full marks reads Correct, zero Incorrect, anything between Partial.
+  if (score === null || score === undefined || isNaN(score)) return { word: 'Not graded', cls: 'v-none' };
+  max = max || 3;
+  return score >= max ? { word: 'Correct', cls: 'v-ok' } : score <= 0 ? { word: 'Incorrect', cls: 'v-bad' } : { word: 'Partial', cls: 'v-partial' };
+}
+function verdictHTML(score, max, extra) {
+  var v = _verdict(score, max), has = !(score === null || score === undefined || isNaN(score));
+  var meta = [has ? score + ' of ' + (max || 3) : '', extra || ''].filter(Boolean).join(' · ');
+  return '<p class="verdict-line"><span class="verdict ' + v.cls + '">' + v.word + '</span>' + (meta ? '<span class="meta">' + meta + '</span>' : '') + '</p>';
+}
+// One threshold scheme for strong / developing / weak (presentational): 80 and 50.
+function _strengthWord(pct) { return pct >= 80 ? 'Strong' : pct >= 50 ? 'Developing' : 'Weak'; }
+function metaHTML(parts, cls) {
+  var p = (parts || []).filter(Boolean);
+  return p.length ? '<p class="meta' + (cls ? ' ' + cls : '') + '">' + p.join(' · ') + '</p>' : '';
+}
+// ATX headings (# to ####) on study surfaces become block headings, so AI feedback never
+// shows a literal "##". Runs as the _mathNormalize post-pass, after the light Markdown, with
+// math and code still set aside.
+function _mdHeadings(h) {
+  return h.replace(/^[ \t]{0,3}#{1,4}[ \t]+([^\n]+?)[ \t#]*(?:\n[ \t]*)*(?:\n|$)/gm, '<span class="md-h">$1</span>')
+    .replace(/\n+(<span class="md-h">)/g, '$1');   // the heading's own margin is the gap
+}
+function _richText(text) { return _mathNormalize(text == null ? '' : text, _mdHeadings); }
+function richHTML(text, cls) { return '<div class="math-rich ' + (cls || 'rich') + '">' + _richText(text) + '</div>'; }
+function promptHTML(metaParts, bodyHtml, cls) {
+  return '<div class="prompt' + (cls ? ' ' + cls : '') + '">' + metaHTML(metaParts) + '<div class="prompt-q math-rich">' + bodyHtml + '</div></div>';
+}
+function attemptHTML(text) {
+  var has = text != null && String(text).trim();
+  return '<div class="attempt"><span class="kind">Your attempt</span><div class="attempt-body math-rich' + (has ? '' : ' is-empty') + '">' + (has ? _richText(text) : 'No attempt recorded.') + '</div></div>';
+}
+function referenceHTML(text) {
+  return '<div class="reference"><span class="kind">Reference</span>' + _cardBodyHTML(text, 'reference-body') + '</div>';
+}
+function answerPairHTML(attempt, reference) {
+  return '<div class="answer-pair is-pair">' + attemptHTML(attempt) + referenceHTML(reference) + '</div>';
+}
+function noteHTML(kind, text, cls) {
+  return '<div class="note' + (cls ? ' ' + cls : '') + '"><span class="kind">' + esc(kind) + '</span><div class="note-body math-rich">' + _mathNormalize(text) + '</div></div>';
+}
+// Recognise an amsthm-style lead ("**Proof.**", "Theorem (Lagrange).") so a card back or a
+// reference renders as .proof or .stmt instead of a bold word in running text.
+function _stmtSplit(text) {
+  var s = String(text == null ? '' : text);
+  var m = /^\s*(?:\*\*|\*|_)?(Proof|Theorem|Lemma|Proposition|Corollary|Definition|Claim|Remark|Example)(?:\s*\(([^)\n]{1,80})\))?\s*(?:[.:]\s*(?:\*\*|\*|_)?|(?:\*\*|\*|_)\s*[.:])[ \t]*\n?/i.exec(s);
+  if (!m) return null;
+  var kind = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+  var body = s.slice(m[0].length), qed = false;
+  if (kind === 'Proof') {
+    var end = /\s*(?:\$\\(?:blacksquare|square|Box|qed)\$|\\qed|∎|□|\bQED\.?|\bq\.e\.d\.?)\s*$/i;
+    if (end.test(body)) { body = body.replace(end, ''); }
+    qed = true;
+  }
+  return { kind: kind, title: m[2] || '', body: body, qed: qed };
+}
+function _cardBodyHTML(text, bodyCls) {
+  var st = _stmtSplit(text);
+  if (!st) return '<div class="' + (bodyCls || 'rich') + ' math-rich">' + _richText(text) + '</div>';
+  if (st.kind === 'Proof') {
+    return '<div class="proof math-rich"><span class="proof-lead">Proof.</span>' + _mathNormalize(st.body) + '<span class="qed" aria-label="end of proof">∎</span></div>';
+  }
+  var upright = /^(Definition|Example|Remark)$/.test(st.kind);
+  return '<div class="stmt' + (upright ? ' is-def' : ' is-claim') + '"><span class="stmt-kind">' + st.kind + (st.title ? ' (' + esc(st.title) + ')' : '') + '.</span>'
+    + '<span class="stmt-body math-rich">' + _richText(st.body) + '</span></div>';
+}
+// The AI explain-back format uses bare uppercase headings (STRENGTHS:, GAPS:, …); turn them
+// into light-Markdown headings so they render as headings, not shouted plain text.
+function _explainToMarkdown(text) {
+  return String(text == null ? '' : text).replace(/^[ \t]*(STRENGTHS|GAPS|MISCONCEPTIONS|SUGGESTION|NEXT STEP|NEXT STEPS)[ \t]*:?[ \t]*\n?/gm, function(_, h) {
+    return '## ' + h.charAt(0) + h.slice(1).toLowerCase() + '\n';
+  });
+}
+function _overrideHTML(score, fn) {
+  return '<span class="override" role="group" aria-label="Override the score"><span class="meta">Override</span>'
+    + [0, 1, 2, 3].map(function(s) {
+        return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + (score === s) + '" onclick="' + fn + '(' + s + ')" title="Override score to ' + s + ' of 3">' + s + '</button>';
+      }).join('') + '</span>';
+}
 
 // A translucent tint of any colour, hex or theme token (C15-T1): replaces hex+alpha string
 // concatenation, which cannot work once colours come from var(--…).
@@ -4955,15 +5127,14 @@ function renderQuiz() {
   var picker = sectionPicker();
 
   var isClozeMode = S.queue.length && S.queue[0].type === 'cloze';
-  var header = '<div class="rowsb" style="margin-bottom:20px">'
-    + '<div><p class="ph" style="margin:0">Quiz</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
-    + '<div class="row">'
-    + (S.queue.length ? '<span style="font-family:var(--sans);font-size:14px;color:var(--mut)">' + (S.qi+1) + ' / ' + S.queue.length + '</span>' : '')
-    + (_historyInScope().filter(function(h){return (h.score||0)<2;}).length >= 2 ? '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="redoMistakes()">Redo mistakes</button>' : '')
-    + '<button class="btn bg btn-sm" onclick="genCloze()" title="Generate fill-in-the-blank questions graded instantly">' + (isClozeMode ? 'New Cloze' : 'Cloze') + '</button>'
-    + '<button class="btn bg" onclick="genQuiz()">' + (S.queue.length && !isClozeMode ? 'New Set' : 'Free Recall') + '</button>'
+  var header = '<div class="surface-head">'
+    + metaHTML(['Quiz', S.queue.length ? (S.qi + 1) + ' of ' + S.queue.length : ''])
+    + '<div class="row q-tools" style="gap:8px;flex-wrap:wrap">'
+    + (_historyInScope().filter(function(h){return (h.score||0)<2;}).length >= 2 ? '<button class="btn bg btn-sm" onclick="redoMistakes()">Redo mistakes</button>' : '')
+    + '<button class="btn bg btn-sm" onclick="genCloze()" title="Generate fill-in-the-blank questions graded instantly">' + (isClozeMode ? 'New cloze' : 'Cloze') + '</button>'
+    + '<button class="btn bg btn-sm" onclick="genQuiz()">' + (S.queue.length && !isClozeMode ? 'New set' : 'Free recall') + '</button>'
     + '</div></div>'
-    + (S.queue.length ? '<div class="prog" style="margin-bottom:18px"><div class="pf" style="width:' + Math.round((S.qi+1)/S.queue.length*100) + '%;background:var(--gold)"></div></div>' : '');
+    + (S.queue.length ? '<div class="study-progress"><div class="prog"><div class="pf" style="width:' + Math.round((S.qi+1)/S.queue.length*100) + '%"></div></div></div>' : '');
 
   var q = S.queue[S.qi];
   if (q && S.lastBatch && S.qi === 0) header += _lastBatchHtml();
@@ -4972,125 +5143,80 @@ function renderQuiz() {
       + empty(SVG_ICONS.check, 'Ready to quiz?', 'Click Generate to pull questions from your documents');
   }
 
-  // Cloze: replace "___" with a styled blank in the displayed sentence
-  var questionDisplay;
-  if (q.type === 'cloze') {
-    var clozeHtml = _mathNormalize(q.question).replace(/___+/, '<span style="display:inline-block;min-width:80px;border-bottom:2px solid var(--gold);background:var(--acc-t);border-radius:2px;padding:0 6px;font-style:normal">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>');
-    questionDisplay = '<p class="math-rich" style="font-family:var(--serif);font-size:18px;line-height:1.85;color:var(--tx)">' + clozeHtml + '</p>'
-      + '<span class="bdg bdg-neutral" style="margin-top:8px;display:inline-block">Fill in the blank</span>';
-  } else {
-    questionDisplay = '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7;color:var(--tx)">' + _mathNormalize(q.question) + '</p>';
-  }
-
-  var levelBadge = q.level && q.level !== 'recall' ? ' <span class="bdg bdg-neutral">' + esc(q.level) + '</span>' : '';
-  var prov = _questionProvenance(q);
-  var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
-    + '<div class="rowsb q-head">'
-    + '<p class="q-prov" title="Course · section · what this question is about">' + (prov.length ? prov.map(esc).join(' <span aria-hidden="true">·</span> ') : 'Source not recorded') + levelBadge + '</p>'
-    + '<div class="row q-flags">'
+  // Cloze: the blank is a plain rule in the sentence; the kind is stated in the label line.
+  var prov = _questionProvenance(q).map(esc);
+  var metaParts = prov.length ? prov : ['Source not recorded'];
+  if (q.type === 'cloze') metaParts = metaParts.concat(['Fill in the blank']);
+  else if (q.level && q.level !== 'recall') metaParts = metaParts.concat([esc(q.level)]);
+  var body = q.type === 'cloze'
+    ? _richText(q.question).replace(/___+/, '<span class="blank" aria-label="blank">&nbsp;</span>')
+    : _richText(q.question);
+  var qBlock = '<section class="prompt-block" aria-label="Question">'
+    + promptHTML(metaParts, body)
+    + '<div class="row q-flags" style="gap:8px;flex-wrap:wrap;margin:-16px 0 24px">'
     + (q.sourceSection ? _srcCiteLink(q.sourceSection, q.sourceDoc, q.sourceSectionId) : '')
     + (!_gradingStream ? '<button class="btn bg btn-sm" title="Unclear what this refers to: retire it and avoid the pattern" onclick="flagQ(\'vague\')">Vague</button>'
       + '<button class="btn bg btn-sm" title="Incorrect or not from your notes: retire it" onclick="flagQ(\'wrong\')">Wrong</button>' : '')
     + (!S.result && !_gradingStream ? '<button class="btn bg btn-sm" title="Skip this question for now" onclick="deleteQ()">Remove</button>' : '')
-    + '</div></div>'
-    + questionDisplay
-    + (q.hint ? '<div style="margin-top:14px;border-top:1px solid var(--brd);padding-top:12px">'
-      + '<button class="btn bg btn-sm" style="font-size:13px;color:var(--mut)" onclick="toggleHint()">' + (_hintShown ? 'Hide hint' : 'Show hint') + '</button>'
-      + (_hintShown ? '<p class="math-rich" style="margin-top:10px;font-size:14px;color:var(--mut);font-style:italic;line-height:1.65">' + _mathNormalize(q.hint) + '</p>' : '')
-      + '</div>' : '')
-    + '</div>';
+    + (q.hint ? '<button class="btn bg btn-sm" onclick="toggleHint()">' + (_hintShown ? 'Hide hint' : 'Show hint') + '</button>' : '')
+    + '</div>'
+    + (q.hint && _hintShown ? noteHTML('Hint', q.hint) : '')
+    + '</section>';
 
   var ansCard;
   if (_gradingStream !== null) {
     var previewText = extractStreamFeedback(_gradingStream.text) || '';
-    ansCard = '<div class="card fu" style="border-left:3px solid var(--gold)">'
-      + '<div class="row" style="margin-bottom:12px;gap:8px">'
-      + '<div style="width:7px;height:7px;border-radius:50%;background:var(--gold);animation:pulse 1s ease-in-out infinite;flex-shrink:0"></div>'
-      + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Grading</span>'
-      + '</div>'
-      + '<p id="grade-stream" class="math-rich" aria-live="polite" aria-atomic="true" style="font-family:var(--serif);font-size:15px;line-height:1.7;color:var(--tx);min-height:52px">'
-      + esc(previewText || '•••')
-      + '</p>'
-      + '</div>';
+    ansCard = '<section class="graded" aria-label="Grading">'
+      + '<p class="verdict-line"><span class="verdict v-none">Grading</span></p>'
+      + '<p id="grade-stream" class="math-rich feedback" aria-live="polite" aria-atomic="true">'
+      + esc(previewText || '…')
+      + '</p></section>';
   } else if (S.result) {
     var sc = S.result.score;
-    var col = scoreColor(sc);
-    var pips = [1,2,3].map(function(i) {
-      return '<div class="pip-fill" style="width:28px;height:5px;border-radius:2px;background:' + (i <= sc ? col : 'var(--brd)') + ';animation-delay:' + ((i-1)*0.12) + 's"></div>';
-    }).join('');
-    var scoreLabel = sc >= 3 ? 'Correct' : sc === 2 ? 'Mostly correct' : sc === 1 ? 'Partial' : 'Incorrect';
-    ansCard = '<div class="card fu" style="border-left:3px solid ' + col + '">'
-      + '<div class="row" style="margin-bottom:14px">' + pips
-      + '<span style="font-family:var(--sans);font-size:13px;color:' + col + ';font-weight:600;margin-left:8px;text-transform:uppercase;letter-spacing:.06em">' + scoreLabel + '</span>'
-      + '</div>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;line-height:1.7;margin-bottom:14px;color:var(--tx)">' + _mathNormalize(S.result.feedback) + '</p>'
-      + '<div style="padding:12px 16px;background:var(--card);border-radius:7px;border:1px solid var(--brd);margin-bottom:14px">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Your answer</p>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;color:var(--tx);line-height:1.65">' + _mathNormalize(S.ans || '') + '</p>'
-      + '</div>'
-      + '<div style="padding:12px 16px;background:var(--card2);border-radius:7px;border:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Reference answer</p>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;color:var(--tx);line-height:1.65">' + _mathNormalize(S.result.modelAnswer) + '</p>'
-      + '</div>'
-      + (S.result.keyIdea ? '<div style="margin-top:14px;padding:12px 16px;background:var(--acc-t);border-radius:7px;border-left:3px solid var(--gold)">'
-        + '<p style="font-family:var(--sans);font-size:13px;color:var(--gold);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Key idea</p>'
-        + '<p class="math-rich" style="font-family:var(--serif);font-size:14.5px;color:var(--tx);line-height:1.7">' + _mathNormalize(S.result.keyIdea) + '</p>'
-        + '</div>' : '')
-      + '<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">'
+    ansCard = '<section class="graded" aria-label="Result">'
+      + verdictHTML(sc, 3)
+      + '<div class="feedback math-rich">' + _richText(S.result.feedback) + '</div>'
+      + answerPairHTML(S.ans || '', S.result.modelAnswer)
+      + (S.result.keyIdea ? noteHTML('Key idea', S.result.keyIdea) : '')
+      + (S.result.misconception ? noteHTML('Misconception', S.result.misconception, 'is-warn') : '')
+      + '<div class="actions">'
       + '<button class="btn bp" id="q-continue" onclick="nextQ()" title="Press Enter">Continue &rarr;</button>'
-      + (S.result.score < 2 ? '<button class="btn bg btn-sm" style="color:var(--gold);border-color:var(--gold)" onclick="focusFollowUp()" title="Practice this same concept from a different angle, right now">Focused follow-up</button>' : '')
-      + (S.missedQOffer ? '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="addMissedToReview()" title="Add this question as a flashcard to review tomorrow">+ Add to review deck</button>' : '')
-      + '<div style="flex:1"></div>'
-      + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);align-self:center">Override:</span>'
-      + [0,1,2,3].map(function(s) {
-          var cols = ['var(--bad)','var(--partial)','var(--teal)','var(--good)'];
-          var lbls = ['0','1','2','3'];
-          var isAct = S.result && S.result.score === s;
-          return '<button class="btn btn-sm" style="padding:5px 10px;background:' + (isAct ? cols[s] : 'var(--card)') + ';color:' + (isAct ? '#fff' : cols[s]) + ';border:1.5px solid ' + cols[s] + '" onclick="overrideScore(' + s + ')" title="Override score to ' + s + '/3">' + lbls[s] + '</button>';
-        }).join('')
-      + '</div>'
-      + '</div>';
+      + (S.result.score < 2 ? '<button class="btn bg btn-sm" onclick="focusFollowUp()" title="Practice this same concept from a different angle, right now">Focused follow-up</button>' : '')
+      + (S.missedQOffer ? '<button class="btn bg btn-sm" onclick="addMissedToReview()" title="Add this question as a flashcard to review tomorrow">Add to review deck</button>' : '')
+      + '<span class="spacer"></span>'
+      + _overrideHTML(S.result.score, 'overrideScore')
+      + '</div></section>';
   } else {
     var isCloze = q && q.type === 'cloze';
-    ansCard = '<div class="card">'
+    ansCard = '<section class="attempt-form" aria-label="Your attempt">'
       + (!isCloze ? _confidenceRow() : '')
+      + '<label class="field-label" for="q-ans">Your attempt</label>'
       + '<div style="position:relative">'
       + (isCloze
-        ? '<input class="inp" id="q-ans" placeholder="Type the missing term\u2026" style="height:42px" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitQ()">'
-        : '<textarea class="inp" id="q-ans" placeholder="Your answer\u2026 (Ctrl+Enter to submit)" style="height:110px;padding-bottom:28px"></textarea>'
-            + '<span id="char-ct" style="position:absolute;bottom:10px;right:12px;font-family:var(--sans);font-size:13px;color:var(--dim)">0</span>')
+        ? '<input class="inp" id="q-ans" placeholder="Type the missing term…" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitQ()">'
+        : '<textarea class="inp" id="q-ans" placeholder="Write your attempt… (Ctrl+Enter to submit)" style="height:140px;padding-bottom:28px"></textarea>'
+            + '<span id="char-ct" class="meta" style="position:absolute;bottom:8px;right:12px">0</span>')
       + '</div>'
-      + '<div class="row" style="margin-top:12px;gap:8px">'
-      + '<button class="btn bp" onclick="submitQ()">' + (isCloze ? 'Check' : 'Submit Answer') + '</button>'
+      + '<div class="actions">'
+      + '<button class="btn bp" onclick="submitQ()">' + (isCloze ? 'Check' : 'Submit attempt') + '</button>'
       + (S.queue.length > 1 ? '<button class="btn bg btn-sm" onclick="skipQ()" title="Skip to next question">Skip</button>' : '')
-      + '</div>'
-      + '</div>';
-  }
-
-  // G5: misconception block below result
-  var misconceptionHTML = '';
-  if (S.result && S.result.misconception) {
-    misconceptionHTML = '<div class="card fu" style="margin-top:12px;border-left:3px solid var(--warn)">'
-      + '<p class="sh" style="margin-bottom:8px;color:var(--warn)">Misconception identified</p>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.75;color:var(--tx);white-space:pre-wrap">' + _mathNormalize(S.result.misconception) + '</p>'
-      + '</div>';
+      + '</div></section>';
   }
 
   var recent = '';
   var scopedHistory = _historyInScope();
   if (scopedHistory.length) {
-    var rows = scopedHistory.slice().reverse().slice(0,5).map(function(h, i) {
-      var col = scoreColor(h.score);
-      return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:' + (i<4?'1px solid var(--brd)':'none') + ';font-family:var(--sans);font-size:13px">'
-           + '<div style="width:4px;height:28px;border-radius:2px;background:' + col + ';flex-shrink:0"></div>'
-           + '<span class="math-rich" style="flex:1;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + _mathNormalize(h.question) + '</span>'
-           + badge(h.score+'/3', col)
-           + '</div>';
+    var rows = scopedHistory.slice().reverse().slice(0,5).map(function(h) {
+      var v = _verdict(h.score, 3);
+      return '<tr><td class="q-cell"><div class="math-rich">' + _mathNormalize(h.question) + '</div></td>'
+        + '<td class="vcol"><span class="verdict ' + v.cls + '">' + v.word + '</span></td>'
+        + '<td class="num">' + (h.score || 0) + ' of 3</td></tr>';
     }).join('');
-    recent = '<div class="card" style="margin-top:20px"><p class="sh">Recent</p>' + rows + '</div>';
+    recent = '<section class="recent" aria-label="Recent questions"><h3 class="sh" style="margin-top:48px">Recent</h3>'
+      + '<table class="results"><thead><tr><th>Question</th><th>Verdict</th><th class="num">Points</th></tr></thead><tbody>' + rows + '</tbody></table></section>';
   }
 
-  return warn + header + picker + qCard + ansCard + misconceptionHTML + recent;
+  return warn + header + picker + qBlock + ansCard + recent;
 }
 
 // ════════════════════════════════════════════
@@ -5678,8 +5804,7 @@ function renderToday() {
   var retention = fsrsAvgRetention(scopedCards);
   var insights = getScopedAnalyticsInsights();
 
-  var header = '<div class="rowsb" style="margin-bottom:20px">'
-    + '<div><p class="ph" style="margin:0">Today</p><div style="width:24px;height:2px;background:var(--acc);margin-top:7px;border-radius:1px"></div></div>'
+  var header = '<div class="surface-head"><h1 class="ph">Review</h1>'
     + (S.todayActive ? '<button class="btn bg btn-sm" onclick="endTodaySession()">End session</button>' : '')
     + '</div>';
 
@@ -5788,86 +5913,52 @@ function renderToday() {
 
   var progress = Math.round((S.todayIdx / S.todayQ.length) * 100);
   var phase = _todayPhaseLabel();
-  var phaseCol = phase === 'Warm-up' ? 'var(--info)' : phase === 'Consolidate' ? 'var(--bad)' : 'var(--acc)';
-  var progressBar = '<div class="rowsb" style="margin-bottom:8px">'
-    + '<span style="font-family:var(--sans);font-size:13px;font-weight:700;color:' + phaseCol + ';text-transform:uppercase;letter-spacing:.07em">' + phase + '</span>'
-    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">⏱ ' + _todayElapsedLabel() + '</span>'
+  var progressBar = '<div class="study-progress">'
+    + metaHTML([esc(phase), (S.todayIdx + 1) + ' of ' + S.todayQ.length, 'Elapsed ' + _todayElapsedLabel()])
+    + '<div class="prog"><div class="pf" style="width:' + progress + '%"></div></div>'
     + '</div>'
-    + '<div class="row" style="margin-bottom:16px;gap:8px">'
-    + '<div class="prog" style="flex:1"><div class="pf" style="width:' + progress + '%;background:' + phaseCol + '"></div></div>'
-    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
-    + '</div>'
-    + (S.todayNotice ? '<p role="status" style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:-8px 0 14px">' + esc(S.todayNotice) + '</p>' : '');
+    + (S.todayNotice ? '<p role="status" class="meta" style="margin:-16px 0 24px">' + esc(S.todayNotice) + '</p>' : '');
 
   // ── Quiz item ────────────────────────────────────────────────────────────
   if (todayItem.type === 'quiz') {
     var tq = todayItem.q;
     var itemHTML;
-    var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
-      + '<div style="margin-bottom:10px">'
-      + (tq.topic ? badge(tq.topic, 'var(--info)') : '')
-      + (tq.sourceSection ? _srcCiteLink(tq.sourceSection, tq.sourceDoc, tq.sourceSectionId) : '')
-      + '<span style="float:right;font-family:var(--sans);font-size:13px;color:var(--mut);background:var(--warn-t);padding:2px 8px;border-radius:10px;border:1px solid rgba(180,83,9,.2)">Targeted Q</span>'
-      + '</div>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7">' + _mathNormalize(tq.question) + '</p>'
-      + '</div>';
+    var qMeta = [tq.topic ? esc(tq.topic) : '', 'Targeted question'];
+    var qCard = '<section class="prompt-block" aria-label="Question">'
+      + promptHTML(qMeta, _richText(tq.question))
+      + (tq.sourceSection ? '<p class="meta" style="margin:-16px 0 24px">Source: ' + _srcCiteLink(tq.sourceSection, tq.sourceDoc, tq.sourceSectionId) + '</p>' : '')
+      + '</section>';
 
     if (S.todayGrading !== null) {
       var prevText = extractStreamFeedback(S.todayGrading.text) || '';
       itemHTML = qCard
-        + '<div class="card" style="border-left:3px solid var(--gold)">'
-        + '<div class="row" style="margin-bottom:10px;gap:8px">'
-        + '<div style="width:7px;height:7px;border-radius:50%;background:var(--gold);animation:pulse 1s ease-in-out infinite;flex-shrink:0"></div>'
-        + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Grading</span>'
-        + '</div>'
-        + '<p id="today-grade-stream" class="math-rich" aria-live="polite" aria-atomic="true" style="font-family:var(--serif);font-size:15px;line-height:1.7;min-height:40px">' + _mathNormalize(prevText || '•••') + '</p>'
-        + '</div>';
+        + '<section class="graded" aria-label="Grading">'
+        + '<p class="verdict-line"><span class="verdict v-none">Grading</span></p>'
+        + '<p id="today-grade-stream" class="math-rich feedback" aria-live="polite" aria-atomic="true">' + _mathNormalize(prevText || '…') + '</p>'
+        + '</section>';
     } else if (S.todayResult) {
-      var tsc = S.todayResult.score;
-      var tcol = scoreColor(tsc);
-      var tPips = [1,2,3].map(function(i) {
-        return '<div style="width:28px;height:5px;border-radius:2px;background:' + (i <= tsc ? tcol : 'var(--brd)') + '"></div>';
-      }).join('');
-      var tLabel = tsc >= 3 ? 'Correct' : tsc === 2 ? 'Mostly correct' : tsc === 1 ? 'Partial' : 'Incorrect';
       itemHTML = qCard
-        + '<div class="card" style="border-left:3px solid ' + tcol + '">'
-        + '<div class="row" style="margin-bottom:12px">' + tPips
-        + '<span style="font-family:var(--sans);font-size:13px;color:' + tcol + ';font-weight:600;margin-left:8px;text-transform:uppercase;letter-spacing:.06em">' + tLabel + '</span>'
-        + '</div>'
-        + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;line-height:1.7;margin-bottom:12px">' + _mathNormalize(S.todayResult.feedback) + '</p>'
-        + '<div style="padding:10px 14px;background:var(--card);border-radius:7px;border:1px solid var(--brd);margin-bottom:10px">'
-        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Your answer</p>'
-        + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.65">' + _mathNormalize(S.todayAns || '') + '</p>'
-        + '</div>'
-        + '<div style="padding:10px 14px;background:var(--card2);border-radius:7px;border:1px solid var(--brd)">'
-        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Reference answer</p>'
-        + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.65">' + _mathNormalize(S.todayResult.modelAnswer || '') + '</p>'
-        + '</div>'
-        + (S.todayResult.keyIdea ? '<div style="margin-top:10px;padding:10px 14px;background:var(--acc-t);border-radius:7px;border-left:3px solid var(--gold)">'
-          + '<p style="font-family:var(--sans);font-size:13px;color:var(--gold);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Key idea</p>'
-          + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.7">' + _mathNormalize(S.todayResult.keyIdea) + '</p>'
-          + '</div>' : '')
-        + '<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">'
+        + '<section class="graded" aria-label="Result">'
+        + verdictHTML(S.todayResult.score, 3)
+        + '<div class="feedback math-rich">' + _richText(S.todayResult.feedback) + '</div>'
+        + answerPairHTML(S.todayAns || '', S.todayResult.modelAnswer || '')
+        + (S.todayResult.keyIdea ? noteHTML('Key idea', S.todayResult.keyIdea) : '')
+        + (S.todayResult.misconception ? noteHTML('Misconception', S.todayResult.misconception, 'is-warn') : '')
+        + '<div class="actions">'
         + '<button class="btn bp" onclick="todayNextQ()">Continue &rarr;</button>'
-        + (S.missedQOffer ? '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="addMissedToReview()">+ Add to review deck</button>' : '')
-        + '<div style="flex:1"></div>'
-        + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);align-self:center">Override:</span>'
-        + [0,1,2,3].map(function(s) {
-            var cols = ['var(--bad)','var(--partial)','var(--teal)','var(--good)'];
-            var isAct = S.todayResult && S.todayResult.score === s;
-            return '<button class="btn btn-sm" style="padding:5px 10px;background:' + (isAct ? cols[s] : 'var(--card)') + ';color:' + (isAct ? '#fff' : cols[s]) + ';border:1.5px solid ' + cols[s] + '" onclick="todayOverrideScore(' + s + ')" title="Override score to ' + s + '/3">' + s + '</button>';
-          }).join('')
-        + '</div>'
-        + '</div>';
+        + (S.missedQOffer ? '<button class="btn bg btn-sm" onclick="addMissedToReview()">Add to review deck</button>' : '')
+        + '<span class="spacer"></span>'
+        + _overrideHTML(S.todayResult.score, 'todayOverrideScore')
+        + '</div></section>';
     } else {
       itemHTML = qCard
-        + '<div class="card">'
-        + '<textarea class="inp" id="today-q-ans" placeholder="Your answer… (Ctrl+Enter to submit)" style="height:90px" oninput="S.todayAns=this.value" onkeydown="if(event.ctrlKey&&event.key===\'Enter\')todaySubmitQ()">' + esc(S.todayAns) + '</textarea>'
-        + '<div class="row" style="margin-top:10px">'
-        + '<button class="btn bp" onclick="todaySubmitQ()">Submit</button>'
-        + '<button class="btn bg btn-sm" onclick="todayNextQ()" style="color:var(--dim)">Skip</button>'
-        + '</div>'
-        + '</div>';
+        + '<section class="attempt-form" aria-label="Your attempt">'
+        + '<label class="field-label" for="today-q-ans">Your attempt</label>'
+        + '<textarea class="inp" id="today-q-ans" placeholder="Write your attempt… (Ctrl+Enter to submit)" style="height:140px" oninput="S.todayAns=this.value" onkeydown="if(event.ctrlKey&&event.key===\'Enter\')todaySubmitQ()">' + esc(S.todayAns) + '</textarea>'
+        + '<div class="actions">'
+        + '<button class="btn bp" onclick="todaySubmitQ()">Submit attempt</button>'
+        + '<button class="btn bg btn-sm" onclick="todayNextQ()">Skip</button>'
+        + '</div></section>';
     }
     return header + progressBar + itemHTML;
   }
@@ -5875,22 +5966,25 @@ function renderToday() {
   // ── Flashcard item ────────────────────────────────────────────────────────
   var fc = S.cards.find(function(c) { return c.id === todayItem.id; });
   if (!fc) { S.todayIdx++; render(); return ''; }
-  var leechHTML = isLeechCard(fc) ? '<div class="card" style="border-left:3px solid var(--warn);margin-bottom:14px">'
-    + '<div class="rowsb"><div><p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--warn)">Leech card</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:2px">' + _leechLapses(fc) + ' lapses' + (fc.leechAckLapses ? ' since it was last rephrased' : '') + ' — it keeps slipping. Rephrase it, edit it, or suspend it.</p></div>'
-    + '<div class="row" style="gap:6px;flex-wrap:wrap">'
-    + '<button class="btn bg btn-sm" style="color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button>'
+  var leechHTML = isLeechCard(fc) ? '<div class="note is-warn" role="note" style="margin-top:0">'
+    + '<span class="kind">Leech card</span>'
+    + '<p class="meta" style="margin-bottom:12px">' + _leechLapses(fc) + ' lapses' + (fc.leechAckLapses ? ' since it was last rephrased' : '') + '. It keeps slipping: rephrase it, edit it, or suspend it.</p>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap">'
+    + '<button class="btn bg btn-sm" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button>'
     + '<button class="btn bg btn-sm" onclick="editCardStart(' + fc.id + ');setTab(\'cards\')">Edit</button>'
-    + '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="suspendCard(' + fc.id + ')">Suspend</button>'
-    + '</div></div>'
-    + '</div>' : '';
+    + '<button class="btn bg btn-sm" onclick="suspendCard(' + fc.id + ')">Suspend</button>'
+    + '</div></div>' : '';
 
   var isNew = !fc.fsrs || !fc.fsrs.reps;
-  progressBar = '<div class="row" style="margin-bottom:16px;gap:8px">'
-    + '<div class="prog" style="flex:1"><div class="pf" style="width:' + progress + '%;background:var(--acc)"></div></div>'
-    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
-    + (isNew ? '<span class="bdg bdg-neutral">New</span>' : '')
+  progressBar = '<div class="study-progress">'
+    + metaHTML(['Card ' + (S.todayIdx + 1) + ' of ' + S.todayQ.length, isNew ? 'New' : ''])
+    + '<div class="prog"><div class="pf" style="width:' + progress + '%"></div></div>'
     + '</div>';
+
+  var srcMeta = fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc)
+    ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span class="src-doc" style="cursor:pointer;text-decoration:underline dotted" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '')
+    : '';
+  var cardMeta = [fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId).replace('class="src-cite"', 'class="src-cite" style="margin:0"') : '', srcMeta];
 
   var cardHTML;
   if (S.todayFlipped) {
@@ -5907,48 +6001,40 @@ function renderToday() {
       } catch(e) {}
     }
 
-    cardHTML = '<div style="background:var(--card2);border:1px solid var(--acc-b);border-radius:var(--radius-lg);padding:24px 28px;margin-bottom:14px">'
-      + '<div style="margin-bottom:12px">'
-      + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
-      + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '')
-      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<span class="card-src">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</span>' : '')
-      + '</div>'
-      + '<p class="math-rich" style="font-family:var(--sans);font-size:15px;font-weight:600;color:var(--mut);margin-bottom:4px">' + _mathNormalize(fc.front) + '</p>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:18px;line-height:1.7">' + _mathNormalize(fc.back) + '</p>'
-      + (fc.note ? '<p class="math-rich" style="margin-top:12px;font-size:13px;color:var(--mut);font-style:italic;line-height:1.6;border-top:1px solid var(--brd);padding-top:10px">' + _mathNormalize(fc.note) + '</p>' : '')
-      + '</div>'
-      + '<div style="display:flex;gap:8px;margin-bottom:14px">'
+    // Anki's pattern: the prompt stays in place, a rule, then the answer beneath it.
+    cardHTML = '<section class="card-face" aria-label="Card">'
+      + promptHTML(cardMeta, _richText(fc.front))
+      + referenceHTML(fc.back)
+      + (fc.note ? noteHTML('Note', fc.note) : '')
+      + '</section>'
+      + '<div class="grade" role="group" aria-label="Grade your recall">'
       + [
           { r:1, cls:'rb-again', lbl:'Again' },
           { r:2, cls:'rb-hard',  lbl:'Hard'  },
           { r:3, cls:'rb-good',  lbl:'Good'  },
           { r:4, cls:'rb-easy',  lbl:'Easy'  },
         ].map(function(btn) {
-          return '<button class="rating-btn ' + btn.cls + '" onclick="rateCard(' + fc.id + ',' + btn.r + ')">'
+          return '<button class="rating-btn ' + btn.cls + '" onclick="rateCard(' + fc.id + ',' + btn.r + ')"' + (duePreviews[btn.r] ? ' aria-label="' + btn.lbl + ', next review ' + esc(duePreviews[btn.r]) + '"' : '') + '>'
             + '<span class="rb-label">' + btn.lbl + '</span>'
             + (duePreviews[btn.r] ? '<span class="rb-due">' + esc(duePreviews[btn.r]) + '</span>' : '')
             + '</button>';
         }).join('')
       + '</div>';
   } else if (fc.typed) {
-    // Typed-answer card: text input instead of flip
-    cardHTML = '<div class="card" style="margin-bottom:14px">'
-      + (fc.topic ? '<div style="margin-bottom:10px">' + badge(fc.topic, 'var(--info)') + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '') + '</div>' : '')
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7;margin-bottom:14px">' + _mathNormalize(fc.front) + '</p>'
-      + '<input class="inp" id="typed-card-ans" placeholder="Type your answer…" style="margin-bottom:10px" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitTypedCard(' + fc.id + ')">'
-      + '<button class="btn bp" onclick="submitTypedCard(' + fc.id + ')">Check</button>'
-      + '<button class="btn bg btn-sm" style="margin-left:8px" onclick="S.todayFlipped=true;render()">Reveal instead</button>'
-      + '</div>';
+    // Typed-answer card: text input instead of reveal
+    cardHTML = '<section class="card-face" aria-label="Card">'
+      + promptHTML(cardMeta, _richText(fc.front))
+      + '<label class="field-label" for="typed-card-ans">Your attempt</label>'
+      + '<input class="inp" id="typed-card-ans" placeholder="Type your attempt…" style="margin-bottom:12px" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitTypedCard(' + fc.id + ')">'
+      + '<div class="actions" style="margin-top:0"><button class="btn bp" onclick="submitTypedCard(' + fc.id + ')">Check</button>'
+      + '<button class="btn bg btn-sm" onclick="S.todayFlipped=true;render()">Reveal instead</button></div>'
+      + '</section>';
   } else {
-    cardHTML = '<div class="fc-wrap" style="margin-bottom:14px">'
-      + '<div class="fc-ghost" style="inset:14px 10px -14px;opacity:.28;transform:scale(.964);transform-origin:center bottom"></div>'
-      + '<div class="fc-ghost" style="inset:7px 5px -7px;opacity:.4;transform:scale(.982);transform-origin:center bottom"></div>'
-      + '<div class="fc-stage" onclick="S.todayFlipped=true;render()">'
-      + '<div class="fc-inner"><div class="fc-front">'
-      + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:20px;font-style:italic;text-align:center;line-height:1.6;margin:14px 0 0;max-width:480px">' + _mathNormalize(fc.front) + '</p>'
-      + '<p style="color:var(--dim);font-family:var(--sans);font-size:13px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
-      + '</div></div></div></div>';
+    cardHTML = '<section class="card-face" aria-label="Card">'
+      + promptHTML(cardMeta, _richText(fc.front))
+      + '<div class="actions"><button class="btn bp" id="today-reveal" onclick="S.todayFlipped=true;render()">Reveal answer</button>'
+      + '<span class="meta">Recall the answer first. Space also reveals.</span></div>'
+      + '</section>';
   }
 
   return header + progressBar + leechHTML + cardHTML;
@@ -6094,8 +6180,8 @@ function renderStats() {
 // ════════════════════════════════════════════
 // ── Solve intent (worked solution + self-verify) ──────────────────────────────
 function renderSolve() {
-  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Study modes</button>';
-  var header = '<p class="ph" style="margin:0 0 16px">Work through a problem</p>';
+  var back = '<button class="btn bg btn-sm back-link" onclick="goStudyIntent(null)">&#x2190; Study modes</button>';
+  var header = '<h1 class="ph">Work through a problem</h1>';
 
   if (S.solveBusy) {
     return back + header + '<div class="card" style="text-align:center;padding:44px"><div class="spin"></div>'
@@ -6104,24 +6190,18 @@ function renderSolve() {
 
   if (S.solveResult) {
     var r = S.solveResult;
-    var steps = (r.steps || []).map(function(s, i) {
-      return '<div style="display:flex;gap:11px;margin-bottom:12px">'
-        + '<span style="flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-family:var(--sans);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</span>'
-        + '<p class="math-rich" style="font-family:var(--serif);font-size:14.5px;line-height:1.65;color:var(--tx)">' + _mathNormalize(s) + '</p></div>';
+    var steps = (r.steps || []).map(function(s) {
+      return '<li><div class="math-rich">' + _richText(s) + '</div></li>';
     }).join('');
-    var card = '<div class="card" style="margin-bottom:14px">'
-      + '<div class="rowsb" style="margin-bottom:10px"><p style="font-family:var(--sans);font-size:14px;font-weight:700;color:var(--tx)">Worked solution</p>'
+    var card = '<section class="graded" aria-label="Worked solution">'
+      + '<div class="surface-head" style="margin-bottom:16px"><span class="kind" style="margin:0">Worked solution</span>'
       + '<button class="btn bg btn-sm" onclick="S.solveResult=null;render()">New problem</button></div>'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:14px;white-space:pre-wrap">' + esc(r.problem || '') + '</p>'
-      + steps
-      + '<div style="padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:8px;margin:8px 0 10px">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Answer</p>'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;line-height:1.6;color:var(--tx)">' + _mathNormalize(r.answer || '') + '</p></div>'
-      + (r.verification ? '<div style="padding:10px 14px;border-left:3px solid var(--acc);background:var(--card)">'
-          + '<p style="font-family:var(--sans);font-size:13px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;font-weight:700">Self-check</p>'
-          + '<p class="math-rich" style="font-family:var(--serif);font-size:13.5px;line-height:1.6;color:var(--mut)">' + _mathNormalize(r.verification) + '</p></div>' : '')
-      + '<button class="btn bg btn-sm" style="margin-top:14px" onclick="addSolveToReview()">+ Add to review deck</button>'
-      + '</div>';
+      + promptHTML(['Problem'], _richText(r.problem || ''))
+      + (steps ? '<ol class="steps">' + steps + '</ol>' : '')
+      + '<div class="answer-pair"><div class="reference"><span class="kind">Reference</span>' + _cardBodyHTML(r.answer || '', 'reference-body') + '</div></div>'
+      + (r.verification ? noteHTML('Self-check', r.verification) : '')
+      + '<div class="actions"><button class="btn bg btn-sm" onclick="addSolveToReview()">Add to review deck</button></div>'
+      + '</section>';
     return back + header + card;
   }
 
@@ -6601,11 +6681,8 @@ function _miniStat(val, lbl, col) {
 
 // ── Drill intent (standalone quiz inside Study) ───────────────────────────────
 function renderDrill() {
-  var back = '<div class="rowsb" style="margin-bottom:20px">'
-    + '<div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:13px">&#x2190; Study modes</button>'
-    + '<p class="ph" style="margin:0">Practice recall</p></div>'
-    + '</div>';
+  var back = '<button class="btn bg btn-sm back-link" onclick="goStudyIntent(null)">&#x2190; Study modes</button>'
+    + '<h1 class="ph">Practice recall</h1>';
   return back + renderQuiz();
 }
 
@@ -9484,8 +9561,8 @@ function setExamConfig(key, val) {
 }
 
 function renderExamConfig() {
-  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Study modes</button>';
-  var header = '<p class="ph" style="margin:0 0 16px">Timed test</p>';
+  var back = '<button class="btn bg btn-sm back-link" onclick="goStudyIntent(null)">&#x2190; Study modes</button>';
+  var header = '<h1 class="ph">Timed test</h1>';
   if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
 
   var cfg = S.examConfig || {};
@@ -9507,30 +9584,24 @@ function renderExamConfig() {
         + docSecs.map(function(s) {
             return '<option value="' + esc(s.id) + '"' + (sectionId === s.id ? ' selected' : '') + '>' + esc(s.title.length > 60 ? s.title.slice(0,58)+'…' : s.title) + '</option>';
           }).join('');
-      sectionPicker = '<div style="margin-top:12px">'
-        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Narrow to section (optional)</p>'
-        + '<select class="inp" onchange="setExamConfig(\'sectionId\',this.value)">' + secOpts + '</select>'
-        + '</div>';
+      sectionPicker = '<label class="field-label" for="exam-section" style="margin-top:16px">Narrow to a section (optional)</label>'
+        + '<select class="inp" id="exam-section" onchange="setExamConfig(\'sectionId\',this.value)">' + secOpts + '</select>';
     }
   }
 
-  var scopeCard = '<div class="card" style="margin-bottom:12px">'
-    + '<p class="sh" style="margin-bottom:10px">Scope</p>'
-    + '<select class="inp" onchange="setExamConfig(\'docName\',this.value)">' + docOpts + '</select>'
-    + sectionPicker
-    + '</div>';
+  var scopeCard = '<section class="config-group"><label class="field-label" for="exam-doc">Scope</label>'
+    + '<select class="inp" id="exam-doc" onchange="setExamConfig(\'docName\',this.value)">' + docOpts + '</select>'
+    + sectionPicker + '</section>';
 
   function sizeBtn(n) {
-    var active = size === n;
-    return '<button class="btn ' + (active ? 'bp' : 'bg') + ' btn-sm" onclick="setExamConfig(\'size\',' + n + ')" style="min-width:52px">' + n + '</button>';
+    return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + (size === n) + '" onclick="setExamConfig(\'size\',' + n + ')" style="min-width:52px">' + n + '</button>';
   }
-  var sizeCard = '<div class="card" style="margin-bottom:16px">'
-    + '<p class="sh" style="margin-bottom:10px">Questions</p>'
-    + '<div class="row" style="gap:8px">' + sizeBtn(5) + sizeBtn(10) + sizeBtn(15) + sizeBtn(20) + '</div>'
-    + '</div>';
+  var sizeCard = '<section class="config-group"><span class="field-label">Questions</span>'
+    + '<div class="row" role="group" aria-label="Number of questions" style="gap:8px">' + sizeBtn(5) + sizeBtn(10) + sizeBtn(15) + sizeBtn(20) + '</div>'
+    + '<p class="meta" style="margin-top:12px">No feedback until the end, as in the exam itself. Scores are provisional.</p></section>';
 
   return back + header + scopeCard + sizeCard
-    + '<button class="btn bp" onclick="startMockExam()">Start Exam &rarr;</button>';
+    + '<button class="btn bp" onclick="startMockExam()">Start the test &rarr;</button>';
 }
 
 async function startMockExam() {
@@ -9602,58 +9673,42 @@ function renderMockExam() {
   var isLocked     = !!(existingAns && !existingAns.skipped); // answered — cannot change
   var wasSkipped   = !!(existingAns &&  existingAns.skipped); // skipped — can retry
 
-  // Status chips under timer
-  var chips = '';
-  if (answeredCount) chips += '<span style="font-family:var(--sans);font-size:13px;color:var(--good)">' + answeredCount + ' answered</span>';
-  if (skippedCount)  chips += (chips ? ' · ' : '') + '<span style="font-family:var(--sans);font-size:13px;color:var(--warn)">' + skippedCount + ' skipped</span>';
-
-  var header = '<div class="rowsb" style="margin-bottom:14px">'
-    + '<div>'
-    + '<p class="ph" style="margin:0">Timed test</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + esc(me.topic) + '</p>'
-    + '</div>'
-    + '<div style="text-align:right">'
-    + '<p style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums">' + mm + ':' + ss + '</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + (qi + 1) + ' / ' + n + '</p>'
-    + (chips ? '<p style="margin-top:2px">' + chips + '</p>' : '')
+  var header = '<div class="surface-head">'
+    + '<div><h1 class="ph">Timed test</h1>' + metaHTML([esc(me.topic)]) + '</div>'
+    + '<div style="text-align:right"><p class="timer-text" aria-label="Elapsed time">' + mm + ':' + ss + '</p>'
+    + metaHTML(['Question ' + (qi + 1) + ' of ' + n, answeredCount ? answeredCount + ' answered' : '', skippedCount ? '<span style="color:var(--warn)">' + skippedCount + ' skipped</span>' : ''])
     + '</div></div>'
-    + '<div class="prog" style="margin-bottom:20px"><div class="pf" style="width:' + Math.round(touchedCount / n * 100) + '%;background:var(--gold)"></div></div>';
+    + '<div class="study-progress"><div class="prog"><div class="pf" style="width:' + Math.round(touchedCount / n * 100) + '%"></div></div></div>';
 
-  var bloom = q.level ? '<span class="bdg bdg-neutral" style="margin-bottom:12px;display:inline-block">' + esc(q.level) + '</span><br>' : '';
-  var skippedBadge = wasSkipped ? '<span class="bdg" style="background:var(--warn-t);color:var(--warn);margin-bottom:10px;display:inline-block">Previously skipped</span><br>' : '';
+  var qMeta = [q.topic ? esc(q.topic) : '', q.level ? esc(q.level) : '', wasSkipped ? 'Previously skipped' : ''];
+  var qCard = '<section class="prompt-block" aria-label="Question">' + promptHTML(qMeta, _richText(q.question)) + '</section>';
 
-  var qCard = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--gold)">'
-    + bloom + skippedBadge
-    + (q.topic ? badge(q.topic, 'var(--info)') + ' ' : '')
-    + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7;margin-top:10px;color:var(--tx)">' + _mathNormalize(q.question) + '</p>'
-    + '</div>';
-
+  var abandon = '<button class="btn bg btn-sm" onclick="if(confirm(\'Abandon this exam?\')){S.mockExam=null;goStudyIntent(null)}">Abandon</button>';
   var ansCard;
   if (isLocked) {
     // Already answered — show read-only view, allow navigating away
-    ansCard = '<div class="card">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:8px;font-weight:700;text-transform:uppercase;letter-spacing:.06em">Your answer · locked</p>'
-      + '<div style="padding:12px 16px;background:var(--bg);border-radius:7px;border:1px solid var(--brd);margin-bottom:14px">'
-      + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;color:var(--tx);line-height:1.65">' + _mathNormalize(existingAns.answer || '—') + '</p>'
-      + '</div>'
-      + '<div class="row" style="gap:8px">'
+    ansCard = '<section class="graded" aria-label="Your attempt">'
+      + '<div class="answer-pair">' + attemptHTML(existingAns.answer || '') + '</div>'
+      + '<p class="meta">Locked. Feedback comes after the test.</p>'
+      + '<div class="actions">'
       + (qi > 0 ? '<button class="btn bg btn-sm" onclick="navMockExam(' + (qi - 1) + ')">&#x2190; Back</button>' : '')
       + '<button class="btn bp" onclick="navMockExam(' + Math.min(qi + 1, n - 1) + ')">Next &rarr;</button>'
-      + '<button class="btn bg btn-sm" style="margin-left:auto;color:var(--mut)" onclick="if(confirm(\'Abandon this exam?\')){S.mockExam=null;goStudyIntent(null)}">Abandon</button>'
-      + '</div></div>';
+      + '<span class="spacer"></span>' + abandon
+      + '</div></section>';
   } else {
     // Unanswered or skipped — show input
     var allTouched = touchedCount === n;
-    ansCard = '<div class="card">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:8px;font-weight:700">YOUR ANSWER — no feedback until end</p>'
-      + '<textarea class="inp" id="exam-ans" placeholder="Write your answer here…" style="height:120px;margin-bottom:12px"></textarea>'
-      + '<div class="row" style="gap:8px;flex-wrap:wrap">'
+    ansCard = '<section class="attempt-form" aria-label="Your attempt">'
+      + '<label class="field-label" for="exam-ans">Your attempt</label>'
+      + '<textarea class="inp" id="exam-ans" placeholder="Write your attempt here…" style="height:160px"></textarea>'
+      + '<p class="meta" style="margin-top:8px">No feedback until the end of the test.</p>'
+      + '<div class="actions">'
       + (qi > 0 ? '<button class="btn bg btn-sm" onclick="navMockExam(' + (qi - 1) + ')">&#x2190; Back</button>' : '')
       + '<button class="btn bp" onclick="submitMockAnswer()">Submit &rarr;</button>'
-      + '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="submitMockAnswer(true)">' + (wasSkipped ? 'Keep skip' : 'Skip') + '</button>'
-      + (allTouched ? '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="finishMockExam()">Finish exam</button>' : '')
-      + '<button class="btn bg btn-sm" style="margin-left:auto;color:var(--mut)" onclick="if(confirm(\'Abandon this exam?\')){S.mockExam=null;goStudyIntent(null)}">Abandon</button>'
-      + '</div></div>';
+      + '<button class="btn bg btn-sm" onclick="submitMockAnswer(true)">' + (wasSkipped ? 'Keep skip' : 'Skip') + '</button>'
+      + (allTouched ? '<button class="btn bg btn-sm" onclick="finishMockExam()">Finish test</button>' : '')
+      + '<span class="spacer"></span>' + abandon
+      + '</div></section>';
   }
 
   return header + qCard + ansCard;
@@ -9758,34 +9813,13 @@ async function _scoreExam(me) {
 
 function renderExamReport() {
   var me = S.mockExam;
-  if (!me || !me.report) return '<p style="font-family:var(--sans);color:var(--mut);text-align:center;padding:40px">Scoring…</p>';
+  if (!me || !me.report) return '<p class="meta" style="text-align:center;padding:48px 0">Scoring…</p>';
   var rpt = me.report;
-  if (rpt.loading) return '<div class="card" style="text-align:center;padding:44px"><div class="spin"></div><p style="font-family:var(--sans);font-size:14px;color:var(--mut);margin-top:16px">Grading your answers…</p></div>';
+  if (rpt.loading) return '<div style="text-align:center;padding:48px 0"><div class="spin"></div><p class="meta" style="margin-top:16px">Grading your answers…</p></div>';
 
   var elapsed = me.elapsed || 0;
   var mm = Math.floor(elapsed / 60), ss = elapsed % 60;
   var pct = rpt.max > 0 ? Math.round(rpt.score / rpt.max * 100) : 0;
-  var col = pct >= 80 ? 'var(--good)' : pct >= 55 ? 'var(--partial)' : 'var(--bad)';
-
-  var header = '<div style="margin-bottom:24px">'
-    + '<p class="ph" style="margin:0">Exam Report</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + esc(me.topic) + ' · ' + mm + 'm ' + ss + 's</p></div>';
-
-  var scoreSummary = '<div class="card" style="margin-bottom:16px;text-align:center">'
-    + '<p style="font-family:var(--sans);font-size:44px;font-weight:700;color:' + col + '">' + (rpt.max ? pct + '%' : 'Not graded') + '</p>'
-    + '<p style="font-family:var(--sans);font-size:14px;color:var(--mut);margin-top:4px">' + rpt.score + ' / ' + rpt.max + ' points &middot; ' + me.questions.length + ' questions' + (rpt.ungraded ? ' · ' + rpt.ungraded + ' ungraded (excluded from score)' : '') + '</p>'
-    + '</div>';
-
-  var topicBreakdown = '<div class="card" style="margin-bottom:16px"><p class="sh">By topic</p>'
-    + Object.keys(rpt.byTopic).map(function(t) {
-        var d = rpt.byTopic[t];
-        var tc = d.n > 0 ? Math.round(d.ok / d.n * 100) : 0;
-        var tCol = tc >= 70 ? 'var(--good)' : tc >= 40 ? 'var(--partial)' : 'var(--bad)';
-        return '<div class="cbar"><span class="cbar-label">' + esc(t) + '</span>'
-          + '<div class="cbar-track"><div class="cbar-fill" style="width:' + tc + '%;background:' + tCol + '"></div></div>'
-          + '<span class="cbar-pct" style="color:' + tCol + '">' + tc + '%</span></div>';
-      }).join('')
-    + '</div>';
 
   // Build ordered list covering all questions (graded + skipped/empty)
   var gradedMap = {};
@@ -9795,91 +9829,79 @@ function renderExamReport() {
     var ans = me.answers[qi] || {};
     return { q: q, answer: ans.answer || '', skipped: true, result: null };
   });
+  var correctN = allItems.filter(function(i) { return i.result && (i.result.score || 0) >= 3; }).length;
+  var errors = allItems.filter(function(i) { return i.result && (i.result.score || 0) < 2; }).length;
+  var skippedN = allItems.filter(function(i) { return i.skipped && !i.result && !i.ungraded; }).length;
 
-  var itemList = allItems.length ? '<div class="card"><p class="sh">Question review</p>'
-    + allItems.map(function(item, i) {
-        var expanded = S.examExpandedIdx === i;
-        var sc = item.result ? (item.result.score || 0) : null;
-        var isSkipped = item.skipped && !item.result;
-        var col = isSkipped || item.ungraded ? 'var(--mut)' : scoreColor(sc);
-        var badgeLabel = item.ungraded ? 'ungraded' : isSkipped ? 'skipped' : sc + '/3';
-        var chevron = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--mut)">'
-          + (expanded ? '<polyline points="18 15 12 9 6 15"/>' : '<polyline points="6 9 12 15 18 9"/>') + '</svg>';
+  var header = '<div class="surface-head"><div><h1 class="ph">Test report</h1>'
+    + metaHTML([esc(me.topic), mm + ' min ' + ss + ' s', me.questions.length + ' questions']) + '</div></div>';
 
-        var row = '<div style="padding:12px 0;border-bottom:1px solid var(--brd)">'
-          + '<div class="rowsb" style="cursor:pointer;gap:10px" onclick="toggleExamItem(' + i + ')">'
-          + '<div style="display:flex;gap:8px;flex:1;overflow:hidden;align-items:' + (expanded ? 'flex-start' : 'center') + '">'
-          + '<div style="width:3px;flex-shrink:0;align-self:stretch;border-radius:2px;background:' + col + ';margin-top:1px"></div>'
-          + '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);flex:1;margin:0;overflow:hidden;text-overflow:ellipsis;' + (expanded ? '' : 'white-space:nowrap') + '">' + _mathNormalize(item.q.question) + '</p>'
-          + '</div>'
-          + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">' + badge(badgeLabel, col) + chevron + '</div>'
-          + '</div>';
+  // A sentence first, then the figure, then the table (DESIGN_SPEC §4 .results).
+  var lede = rpt.max
+    ? correctN + ' of ' + me.questions.length + ' fully correct; ' + rpt.score + ' of ' + rpt.max + ' points'
+      + (errors ? '; ' + errors + (errors === 1 ? ' answer needs' : ' answers need') + ' review' : '')
+      + (skippedN ? '; ' + skippedN + ' skipped' : '') + '.'
+    : 'Not graded: no answer could be scored.';
+  var scoreSummary = '<section class="results-summary" aria-label="Summary">'
+    + '<p class="results-lede">' + lede + '</p>'
+    + (rpt.ungraded ? '<p class="meta" style="margin-bottom:16px">' + rpt.ungraded + ' ungraded, excluded from the score.</p>' : '')
+    + (rpt.max ? '<div class="figure"><span class="figure-n">' + pct + '%</span><span class="figure-l">Points scored · ' + _strengthWord(pct) + '</span></div>' : '')
+    + '</section>';
 
-        if (expanded) {
-          row += '<div style="margin-top:12px;padding-left:11px">';
+  var topicRows = Object.keys(rpt.byTopic).map(function(t) {
+    var d = rpt.byTopic[t];
+    var tc = d.n > 0 ? Math.round(d.ok / d.n * 100) : 0;
+    return '<tr><td>' + esc(t) + '</td><td class="num">' + d.ok + ' of ' + d.n + '</td><td class="num">' + tc + '%</td><td>' + _strengthWord(tc) + '</td></tr>';
+  }).join('');
+  var topicBreakdown = topicRows ? '<section aria-label="By topic"><h2 class="sh" style="margin-top:32px">By topic</h2>'
+    + '<table class="results"><thead><tr><th>Topic</th><th class="num">Mostly correct</th><th class="num">Share</th><th>Standing</th></tr></thead><tbody>' + topicRows + '</tbody></table></section>' : '';
 
-          // Score row + feedback
-          if (item.result) {
-            var sc2 = item.result.score || 0, c2 = scoreColor(sc2);
-            var pips = [1,2,3].map(function(p) {
-              return '<div style="width:22px;height:4px;border-radius:2px;background:' + (p <= sc2 ? c2 : 'var(--brd)') + '"></div>';
-            }).join('');
-            var scoreLabel = sc2 >= 3 ? 'Correct' : sc2 === 2 ? 'Mostly correct' : sc2 === 1 ? 'Partial' : 'Incorrect';
-            row += '<div class="row" style="margin-bottom:10px;gap:6px">' + pips
-              + '<span style="font-family:var(--sans);font-size:13px;color:' + c2 + ';font-weight:600;text-transform:uppercase;letter-spacing:.06em">' + scoreLabel + '</span></div>';
-            if (item.result.feedback) {
-              row += '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);line-height:1.65;margin-bottom:10px">' + _mathNormalize(item.result.feedback) + '</p>';
-            }
-          } else if (item.ungraded) {
-            row += '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">Not graded: ' + esc(item.error) + '. Your answer is preserved below; this is not a wrong answer.</p>';
-          } else {
-            row += '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">Skipped — no answer recorded</p>';
-          }
+  var rows = allItems.map(function(item, i) {
+    var expanded = S.examExpandedIdx === i;
+    var sc = item.result ? (item.result.score || 0) : null;
+    var isSkipped = item.skipped && !item.result;
+    var v = item.ungraded ? { word: 'Not graded', cls: 'v-none' } : isSkipped ? { word: 'Skipped', cls: 'v-none' } : _verdict(sc, 3);
+    var row = '<tr class="' + (expanded ? 'is-open' : '') + '">'
+      + '<td class="num">' + (i + 1) + '</td>'
+      + '<td class="q-cell"><div class="math-rich">' + _mathNormalize(item.q.question) + '</div></td>'
+      + '<td class="vcol"><span class="verdict ' + v.cls + '">' + v.word + '</span></td>'
+      + '<td class="num">' + (sc === null ? '—' : sc + ' of 3') + '</td>'
+      + '<td class="num"><button class="row-btn" aria-expanded="' + expanded + '" onclick="toggleExamItem(' + i + ')">' + (expanded ? 'Hide' : 'Show') + '</button></td>'
+      + '</tr>';
+    if (!expanded) return row;
+    var d = '';
+    if (item.result) {
+      d += verdictHTML(sc, 3);
+      if (item.result.feedback) d += '<div class="feedback math-rich">' + _richText(item.result.feedback) + '</div>';
+    } else if (item.ungraded) {
+      d += '<p class="meta" style="margin-bottom:12px">Not graded: ' + esc(item.error) + '. Your answer is preserved below; this is not a wrong answer.</p>';
+    } else {
+      d += '<p class="meta" style="margin-bottom:12px">Skipped: no answer recorded.</p>';
+    }
+    // Reference: result.modelAnswer takes priority, falls back to q.answer.
+    var modelAns = (item.result && item.result.modelAnswer) || item.q.answer || '';
+    d += modelAns ? answerPairHTML(item.answer || '', modelAns) : '<div class="answer-pair">' + attemptHTML(item.answer || '') + '</div>';
+    var srcText = _sourceTextForQuestion(item.q);
+    if (srcText) {
+      var excerpt = srcText.slice(0, 600) + (srcText.length > 600 ? '…' : '');
+      d += '<details class="source-excerpt"><summary>Library source' + (item.q.sourceSection ? ' · ' + esc(item.q.sourceSection) : '') + '</summary>'
+        + '<div class="math-rich rich" style="margin-top:12px;color:var(--text-2);white-space:pre-wrap">' + _mathNormalize(excerpt) + '</div>'
+        + (item.q.sourceSection ? '<p class="meta" style="margin-top:8px">Open: ' + _srcCiteLink(item.q.sourceSection, item.q.sourceDoc, item.q.sourceSectionId) + '</p>' : '')
+        + '</details>';
+    }
+    return row + '<tr class="detail"><td></td><td colspan="4">' + d + '</td></tr>';
+  }).join('');
+  var itemList = allItems.length ? '<section aria-label="Question review"><h2 class="sh" style="margin-top:32px">Question review</h2>'
+    + '<table class="results"><thead><tr><th class="num">#</th><th>Question</th><th>Verdict</th><th class="num">Points</th><th class="num"><span class="sr-only">Details</span></th></tr></thead><tbody>' + rows + '</tbody></table></section>' : '';
 
-          // Your answer
-          if (item.answer) {
-            row += '<div style="padding:10px 14px;background:var(--card);border-radius:6px;border:1px solid var(--brd);margin-bottom:8px">'
-              + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Your answer</p>'
-              + '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);line-height:1.6">' + _mathNormalize(item.answer) + '</p>'
-              + '</div>';
-          }
-
-          // Model answer (result.modelAnswer takes priority, falls back to q.answer)
-          var modelAns = (item.result && item.result.modelAnswer) || item.q.answer || '';
-          if (modelAns) {
-            row += '<div style="padding:10px 14px;background:var(--card2);border-radius:6px;border:1px solid var(--brd);margin-bottom:8px">'
-              + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Model answer</p>'
-              + '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);line-height:1.6">' + _mathNormalize(modelAns) + '</p>'
-              + '</div>';
-          }
-
-          // Library source excerpt (collapsible)
-          var srcText = _sourceTextForQuestion(item.q);
-          if (srcText) {
-            var excerpt = srcText.slice(0, 600) + (srcText.length > 600 ? '…' : '');
-            row += '<details style="margin-top:4px">'
-              + '<summary style="font-family:var(--sans);font-size:13px;color:var(--acc);cursor:pointer;letter-spacing:.03em">Library source'
-              + (item.q.sourceSection ? ' · ' + esc(item.q.sourceSection) : '') + '</summary>'
-              + '<div style="margin-top:8px;padding:10px 14px;background:var(--bg);border-radius:6px;border:1px solid var(--brd)">'
-              + '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--mut);line-height:1.7;white-space:pre-wrap">' + _mathNormalize(excerpt) + '</p>'
-              + (item.q.sourceSection ? '<div style="margin-top:8px">' + _srcCiteLink(item.q.sourceSection, item.q.sourceDoc, item.q.sourceSectionId) + '</div>' : '')
-              + '</div></details>';
-          }
-
-          row += '</div>';
-        }
-
-        return row + '</div>';
-      }).join('')
-    + '</div>' : '';
-
-  var actions = '<div class="row" style="margin-top:20px;gap:10px;flex-wrap:wrap">'
-    + '<button class="btn bp" onclick="S.mockExam=null;goStudyIntent(null)">Done</button>'
+  var hasErrors = rpt.items.filter(function(i) { return i.result && (i.result.score||0)<2; }).length;
+  var actions = '<div class="actions">'
+    + (hasErrors ? '<button class="btn bp" onclick="S.mockExam=null;redoMistakes()">Review errors</button>' : '')
+    + '<button class="btn ' + (hasErrors ? 'bg' : 'bp') + '" onclick="S.mockExam=null;goStudyIntent(null)">Done</button>'
     + '<button class="btn bg" onclick="retakeExam()">Retake</button>'
-    + (rpt.items.filter(function(i) { return i.result && (i.result.score||0)<2; }).length ? '<button class="btn bg btn-sm" style="color:var(--warn)" onclick="S.mockExam=null;redoMistakes()">Drill weak answers</button>' : '')
     + '</div>';
 
-  return header + scoreSummary + topicBreakdown + itemList + actions;
+  return header + scoreSummary + actions + topicBreakdown + itemList;
 }
 
 function toggleExamItem(idx) {
@@ -9991,8 +10013,8 @@ async function explainSection() {
 // G4 — EXPLAIN-BACK (gap analysis → cards)
 // ════════════════════════════════════════════
 function renderExplainBack() {
-  var back = '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="margin-bottom:20px">&#x2190; Study modes</button>';
-  var header = '<p class="ph" style="margin:0 0 16px">Explain from memory</p>';
+  var back = '<button class="btn bg btn-sm back-link" onclick="goStudyIntent(null)">&#x2190; Study modes</button>';
+  var header = '<h1 class="ph">Explain from memory</h1>';
 
   if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
 
@@ -10017,15 +10039,14 @@ function renderExplainBack() {
       + '<p style="font-family:var(--sans);font-size:14px;color:var(--mut);margin-top:16px">Analyzing your explanation against the source notes…</p></div>';
   }
 
-  var resultCard = '<div class="card" style="margin-bottom:14px">'
-    + '<div class="rowsb" style="margin-bottom:12px"><p style="font-family:var(--sans);font-size:14px;font-weight:700;color:var(--tx)">Analysis: ' + esc(eb.topic) + '</p>'
+  var resultCard = '<section class="graded" aria-label="Analysis">'
+    + '<div class="surface-head" style="margin-bottom:16px"><div><span class="kind">Analysis</span><h2 class="ph" style="font-size:var(--fs-h2);line-height:var(--lh-h2)">' + esc(eb.topic) + '</h2></div>'
     + '<button class="btn bg btn-sm" onclick="S.explainBack=null;render()">Try again</button></div>'
-    + '<div class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.8;color:var(--tx);white-space:pre-wrap">' + _mathNormalize(eb.result) + '</div>'
-    + (eb.gaps && eb.gaps.length ? '<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--warn);margin-bottom:8px">GAPS FOUND — added to review deck:</p>'
-      + eb.gaps.map(function(g) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);padding:4px 0">• ' + esc(g) + '</p>'; }).join('')
-      + '</div>' : '')
-    + '</div>';
+    + (eb.userText && eb.userText !== '...' ? '<div class="answer-pair">' + attemptHTML(eb.userText) + '</div>' : '')
+    + richHTML(_explainToMarkdown(eb.result), 'feedback')
+    + (eb.gaps && eb.gaps.length ? '<div class="note is-warn"><span class="kind">Gaps added to the review deck</span>'
+      + '<ul class="gaps">' + eb.gaps.map(function(g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' : '')
+    + '</section>';
 
   return back + header + resultCard;
 }
@@ -10110,18 +10131,17 @@ function setConfidence(level) {
   var el = document.getElementById('conf-row');
   if (el) {
     el.querySelectorAll('button').forEach(function(b) {
-      b.style.opacity = b.dataset.conf === level ? '1' : '0.35';
+      b.setAttribute('aria-pressed', b.dataset.conf === level ? 'true' : 'false');
     });
   }
 }
 
 function _confidenceRow() {
-  return '<div id="conf-row" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
-    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em">Confidence:</span>'
+  // Confidence is committed before the reveal (DESIGN_SPEC §2.4): a toggle group, not colour.
+  return '<div id="conf-row" class="override" role="group" aria-label="Confidence before you see the reference" style="margin-bottom:16px"><span class="meta">Confidence</span>'
     + ['sure','unsure','guess'].map(function(c) {
         var lbl = c === 'sure' ? 'Sure' : c === 'unsure' ? 'Unsure' : 'Guessing';
-        var isAct = S.confidence === c;
-        return '<button data-conf="' + c + '" class="btn btn-sm bg" style="' + (isAct ? 'background:var(--acc);color:#fff;' : 'opacity:0.6;') + '" onclick="setConfidence(\'' + c + '\')">' + lbl + '</button>';
+        return '<button data-conf="' + c + '" class="btn btn-sm bg toggle-btn" aria-pressed="' + (S.confidence === c) + '" onclick="setConfidence(\'' + c + '\')">' + lbl + '</button>';
       }).join('')
     + '</div>';
 }
