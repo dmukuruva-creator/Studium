@@ -16,7 +16,7 @@ previous edition of this file is in git, before commit `C20-T6`.
 
 ## In motion
 
-- **Cycle 20** (opened 2026-12-18) covers four things:
+- **Cycle 20** (opened 2026-12-18) is produced and audited, and is waiting for Gate 2. It covers four things:
   - the presentation standard: serif text face, one muted accent, no emoji, icons or shadows, a
     print sheet;
   - shared components for statements, questions, attempts, references, verdicts and results;
@@ -41,6 +41,13 @@ Studium accepts every System lane (including `wellbeing`), and the Worklog secti
 cockpit's own block on repeated runs.
 
 As of 2026-12-18 the file does not exist, so no real week has been measured.
+
+## Known risk
+
+The vendored PDF.js 3.11.174 is affected by GHSA-wgrm-67xf-hhpq (CVE-2024-4367): importing a
+malicious PDF can run script in the app's origin. This was found by the cycle 20 maintainer
+sweep and predates cycle 20. Until the upgrade (proposed as C21's first task), import only PDFs
+from sources you trust.
 
 ## Evidence still needed
 
