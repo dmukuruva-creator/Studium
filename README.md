@@ -132,7 +132,7 @@ it on a different Mac:
 
 ## Use AI models
 
-1. Open **Settings** (gear icon).
+1. Open **Settings** (top navigation).
 2. Paste API keys for the providers you use:
    - **Anthropic** — [console.anthropic.com](https://console.anthropic.com) (Claude models)
    - **OpenAI** — [platform.openai.com](https://platform.openai.com) (GPT-6 models)
@@ -208,6 +208,8 @@ are never reported as exported before the JSONL append is flushed.
 | File | Purpose |
 |------|---------|
 | `studium.html` | Standalone app (used by installer & `Studium.command`) |
+| `GOALS.md` | Human-owned direction; product cycles are judged against it |
+| `worklog_week.py` | Weekly Worklog rollup; System's cockpit imports `write_weekly_metrics` from it |
 | `studium_server.py` | Local HTTP server, task reader, Worklog exporter, macOS Keychain helper, and AI proxy |
 | `studium_launcher.sh` | Shared launcher with owned helper-process cleanup |
 | `install_studium.sh` | Atomically builds and fingerprints `Studium.app`; `--here`, `--target`, and `--check` are supported |
@@ -239,6 +241,6 @@ After a revealed answer, **Verify & explain** sends the current ETS PDF page (or
 - **What the server will read** (hardening, 2026-10-30): banks only from the Quant Prep `Problem Bank/` folder (a bare `problems.json` resolves there) and the two named GRE bank files; never other files in your home folder, dotfiles or dot-folders, or anything else in the GRE folder (review, reserved, CSV, `data/` keys). CSV banks inside Quant Prep remain allowed.
 
 - **Practice book beside the question** (added 2026-10-30): for ETS items the drill splits into the question on the left and its practice-book page on the right, rendered with the vendored PDF.js. The next question turns the book automatically. The panel shows only the question's own page — in both books every question fits on its page and the facing page is scratch paper — so the answer key is never reachable from the panel; **Full book** opens the whole PDF (answer key included) in a new window, and **Hide** collapses the panel (remembered). At most six rendered pages are kept in memory. Under 1000 px wide the book stacks below the question. Authored and Quant items have no book panel.
-- **Drill typography**: the question, answer, result and summary views use one set of `.qz-*` classes on the theme tokens instead of inline styles — a fixed scale (11 px uppercase labels; 12 px notes; 13–14 px body; 16 px answers; 17 px ETS headings; 20 px serif for mathematical prompts only; 18 px stats, 28 px summary stats).
+- **Drill typography**: the question, answer, result and summary views use one set of `.qz-*` classes on the theme tokens instead of inline styles — since cycle 20 they sit on the shared type scale (13 px sans labels and notes, 14 px secondary text, serif body and prompts; nothing renders below 13 px).
 
 Drill accuracy is practice evidence, not a GRE score.

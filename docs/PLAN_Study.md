@@ -2,7 +2,7 @@
 
 2026-09-26. A proposal for evaluation, not a claim of shipped functionality or
 approval for a product cycle. Implements the direction requested by David while
-preserving `../../Academic Work/Dartmouth Coursework/26F/Documentation/26F_STUDY_WORKFLOW.md` and its September 18 amendment.
+preserving `../../../Academic Work/Dartmouth Coursework/26F/Documentation/26F_STUDY_WORKFLOW.md` and its September 18 amendment.
 
 ## Decision: one learning loop, optional subject criteria
 

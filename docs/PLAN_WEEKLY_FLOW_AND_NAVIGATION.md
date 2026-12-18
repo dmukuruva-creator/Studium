@@ -32,7 +32,7 @@ Reproductions: `.cycle/evals/weekly-plan-2026-09-27/falsifiers.js` and `code-fal
 
 **Recommendation for Gate 2: request narrow corrections and review their evidence, not automatic approval.** Retain cycle 17's bank, rotation and metering foundations; correct identity, durable retirement and spending language/behavior before dependent work. Prove that missing/mismatched/ambiguous sources are quarantined rather than guessed; retired items remain excluded after eviction and reload; the advertised budget behavior matches tests. Keep pending review and commit decisions explicit.
 
-The sidebar's unlabelled clickable dot is the selected-model indicator in `buildSidebar`, not the attention system itself. Remove that redundant dot or give it a keyboard-accessible label; keep genuine pending-work notices reachable.
+(Superseded 2026-12-18: C20-T5 replaced the sidebar with text navigation; the model is a labelled top-bar button.) The sidebar's unlabelled clickable dot was the selected-model indicator in `buildSidebar`, not the attention system itself. Remove that redundant dot or give it a keyboard-accessible label; keep genuine pending-work notices reachable.
 
 ## 3. Borrow from Aleph selectively
 

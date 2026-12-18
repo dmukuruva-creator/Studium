@@ -4,7 +4,7 @@ Recorded 2026-08-30, cycle 06 / C06-T3, closing pressure-test finding **F27**.
 
 ## Why these are here and not on a CDN
 
-`TASK.md` opens: *"a local, single-user study tool. One user, one machine … never exposed
+The original task brief (`docs/archive/2026-09-26/TASK.md`) opens: *"a local, single-user study tool. One user, one machine … never exposed
 to the internet."* Until 2026-08-30 the app contradicted that in five places — it fetched
 KaTeX, PDF.js and Atkinson Hyperlegible from three external CDNs at load time. Offline,
 behind a captive portal, or during a CDN outage there was **no math rendering and no PDF

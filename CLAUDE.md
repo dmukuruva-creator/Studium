@@ -19,7 +19,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 | `Build Studium App.command` / `Studium.command` | Thin double-click entry points. |
 | `vendor/` | Vendored third-party assets (KaTeX, PDF.js, Atkinson Hyperlegible, Charis SIL) + their licences, `SHA256SUMS` and `VENDOR.md`. Checked in on purpose; no package manager. |
 | `tests/` | JS unit tests + lint + Python server-security test. **Keep green.** |
-| `HANDOFF.md` | Current state and remaining operational evidence; historical handoff is archived. |
+| `HANDOFF.md` | Current state and remaining operational evidence; earlier editions are in git history. |
 | `TASK.md` | Private reconciled task register: shipped capabilities, operational evidence and deferred work. Public study proposal: `docs/PLAN_Study.md`. |
 
 ## Run & test
@@ -36,8 +36,9 @@ node tests/gre.test.js           # GRE preset, page links, A–E selection — 1
 node tests/gre-module.test.js    # GRE Study mode: routing, caps, ordering, pacing split, opt-in, analytics — 118
 node tests/gre-viewer.test.js    # practice-book split view, page window, drill typography — 29
 node tests/gre-coach.test.js     # GRE coach context, transport and rendered markup
+node tests/gre-recovery.test.js  # GRE book fetch recovery and retry
 node tests/hardening.test.js     # durability, merges, exposure export, bank wiring — 25
-node tests/math.test.js          # answer normalisation, $ pairing — 32
+node tests/math.test.js          # answer normalisation, $ pairing — 36
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
@@ -49,7 +50,7 @@ node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
 node tests/worklog-analytics.test.js  # W-C2 rollups, Quant join, timestamp zone — 17
 node tests/launch.test.js        # origin, lifecycle, package integrity — 18 (needs loopback bind)
 node tests/bundle-freshness.test.js  # stale-bundle refusal + surface identity — 36 (needs loopback bind)
-node tests/offline.test.js       # no CDN loads; vendored assets served + functional — 45
+node tests/offline.test.js       # no CDN loads; vendored assets served + functional — 47
 node tests/activity.test.js      # usage logging: idle, tabs, restore, delayed repeats — 17 scenarios
 node tests/model-transport.test.js  # provider request bodies + saved-ID migration — 36 fixtures
 node tests/study-ui.test.js      # recommendations, mode labels, Progress, navigation — no count
@@ -62,7 +63,7 @@ node tests/session-integrity.test.js # exam/batch/draft session accounting, warn
 node tests/data-safety.test.js   # a failed read never erases a store; restore marker; prune; cross-tab; reviews — 35
 node tests/honest-surfaces.test.js # protected stores refuse up front; Worklog batch; leech acknowledgement — 15
 node tests/themes.test.js        # light/dark theme boot script (saved, system, storage blocked) — 14
-node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 119
+node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 163
 node tests/presentation.test.js  # new≠due + daily cap, routing ceiling, $ pairing, light Markdown, Focus notices — 71
 node tests/quant-pause.test.js   # Quant pause: paused quant cards leave every review path; FSRS untouched — 19
 node tests/ui-alignment.test.js  # control heights, lock badge, flashcard controls, mobile strips — 14
@@ -84,6 +85,7 @@ python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomi
 python3 tests/test_worklog_contract.py  # System lanes accepted; server row → week file beside derive.py's block
 python3 tests/test_quant_paths.py       # Quant themes path precedence without the symlink
 python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), API no-store, 304 when unchanged
+python3 tests/test_gre_context.py       # bounded GRE refresher excerpt for the coach
 python3 tests/test_gre_resources.py     # GRE materials allowlist; reserved forms refused on both routes — 26
 python3 tests/test_server_containment.py # bank roots, dot paths, POST-only tracker, exposure log — 49
 ruff check .                     # Python lint
@@ -91,9 +93,9 @@ ruff check .                     # Python lint
 ```
 
 **Run the Python suites with `python3 <file>`, never with pytest.** They are
-assertion scripts with no `test_*` functions, so `python3 -m pytest tests/ -q`
-reports `no tests collected` — a green line that verified nothing. Measured
-2026-08-29; recorded as F29.
+assertion scripts with no `test_*` functions that assert at import time, so
+`python3 -m pytest tests/ -q` verifies nothing: on 2026-08-29 it reported `no tests
+collected`; on 2026-12-18 collection errored on three scripts. Recorded as F29.
 
 **`tests/lint.js` is a hard gate.** It statically checks `studium.html` and fails
 if: an inline `onclick=` handler names a function that isn't defined; a
@@ -109,7 +111,7 @@ every element you query a matching `id`, and define every handler you reference.
 - **No third-party runtime deps fetched at runtime. Python is stdlib-only.** This is
   what keeps the app "double-click local, no install." Don't add a build step or a
   package manager. Third-party *assets* are **vendored, not fetched**: `vendor/` holds
-  KaTeX (MIT), PDF.js (Apache-2.0) and Atkinson Hyperlegible (OFL-1.1), checked in and
+  KaTeX (MIT), PDF.js (Apache-2.0), Atkinson Hyperlegible and Charis SIL (both OFL-1.1), checked in and
   referenced by relative path, with versions, licences and SHA-256s in `vendor/VENDOR.md`.
   Same rationale as the inlined FSRS scheduler. `node tests/offline.test.js` fails if a
   CDN hostname reappears in a loading position.
@@ -126,7 +128,7 @@ This is the existing quant-specific integration, not a general study requirement
 unless noted:
 
 - **12-week trader roadmap** — `PREP_SCHEDULE` (mirrors
-  `Quant Prep/Roadmaps & Guides/Quant_Recruiting_Roadmap_26X`). Each week has
+  `Quant Prep/Roadmaps & Guides/Quant_Recruiting_Roadmap_26X.pdf`). Each week has
   `topics`, optional `difficulty`/`firm`, and a `res` string of resources. Program
   starts **2026-06-15**, 12 weeks.
 - **"What to do today"** — `_prepToday()` → `renderPrepToday()` renders the current
