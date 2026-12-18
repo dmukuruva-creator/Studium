@@ -1,0 +1,8 @@
+/* Charis 7.000 (SIL Global, OFL-1.1), unmodified woff2 from the official release
+   https://software.sil.org/downloads/r/charis/Charis-7.000.zip. It is the vendored fallback
+   for the Charter design (DESIGN_SPEC §3.1, decision D2): the text stack names Charter first,
+   so on macOS these files are never requested. font-display: block avoids a flash of a
+   different serif on machines without Charter. Bold serves weights 600-700. */
+@font-face{font-family:'Charis SIL';font-style:normal;font-weight:400;font-display:block;src:url(fonts/Charis-Regular.woff2) format('woff2')}
+@font-face{font-family:'Charis SIL';font-style:italic;font-weight:400;font-display:block;src:url(fonts/Charis-Italic.woff2) format('woff2')}
+@font-face{font-family:'Charis SIL';font-style:normal;font-weight:600 700;font-display:block;src:url(fonts/Charis-Bold.woff2) format('woff2')}

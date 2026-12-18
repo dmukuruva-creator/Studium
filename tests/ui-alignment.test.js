@@ -22,7 +22,8 @@ test('no stray &nbsp; text node before a badge inside a flex row', () => {
   assert.doesNotMatch(html, /&nbsp;<span class="bdg/);
 });
 test('review source line carries no extra indent', () => {
-  assert.match(html, /\.card-src\{font-family:var\(--sans\);font-size:12px;color:var\(--mut\)\}/);
+  // C20-T3: nothing renders below 13 px, so the review source line moved from 12 to 13 px.
+  assert.match(html, /\.card-src\{font-family:var\(--sans\);font-size:13px;color:var\(--mut\)\}/);
   assert.doesNotMatch(html, /color:var\(--mut\);margin-left:6px">Source: /);
 });
 test('flashcard controls: four ratings in one group, labelled nav on either side', () => {
@@ -43,8 +44,11 @@ test('mobile: tabs and filter chips stay on one scrollable line; ratings get the
   assert.match(mobile, /\.progress-tabs,\.seg-tabs,\.fc-filters\{flex-wrap:nowrap!important;overflow-x:auto/);
   assert.match(mobile, /\.card-controls \.fc-rate\{order:-1;flex:1 1 100%\}/);
 });
-test('page headers share the accent underline', () => {
-  assert.match(html, /\.study-heading \.ph::after\{content:'';display:block;width:24px;height:2px;background:var\(--gold\)/);
+// C20-T3: the gold underline under titles was decorative chrome (gold as a second accent);
+// headers now share one serif title style and carry no underline rule at all.
+test('page headers share one title style and no decorative underline', () => {
+  assert.doesNotMatch(html, /\.study-heading \.ph::after\{/);
+  assert.match(html, /\.ph\{font-family:var\(--serif\);font-size:var\(--fs-h1\)/);
 });
 test('stat tiles: numbers share one style; a word value is set smaller and muted', () => {
   const c = { esc: (s) => String(s) }; vm.createContext(c); vm.runInContext(grab('_miniStat'), c);

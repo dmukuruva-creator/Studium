@@ -37,47 +37,54 @@ if (_themeMedia) {
      so offline there was no math rendering and no PDF import. See vendor/VENDOR.md for
      versions, licences and SHA-256s. Same rationale as the inlined FSRS scheduler below. -->
 <link rel="stylesheet" href="vendor/atkinson-hyperlegible/atkinson.css">
+<link rel="stylesheet" href="vendor/charis/charis.css">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  /* Paper: soft paper page, white cards, hairline borders, forest-green accent. */
-  --bg:#FAF8F3;--surf:#F3F0E8;--card:#FFFFFF;--card2:#FBFAF6;
-  --brd:#E9E4D8;--brd2:#D9D2C2;
-  --acc:#0B7A4B;--acc-strong:#086640;--acc-fill:#0B7A4B;--acc-fill-h:#086640;--on-acc:#fff;
-  --acc-t:#E8F4ED;--acc-b:#B7DEC8;--ring:rgba(11,122,75,.24);
-  --warn:#A34B08;--warn-t:#FDF2E3;--gold:#825C0C;--ok:#086640;--on-status:#fff;
-  --bad:#BD3838;--good:#17744A;--teal:#0C7163;--partial:#855C0B;--info:#2F5FD0;--violet:#6A4BCF;--warm:#A0500E;
-  --topbar:rgba(250,248,243,.86);--veil:rgba(250,248,243,.86);
-  --hl:#D4FF00;
-  --tx:#1B1A17;--mut:#4A463F;--dim:#5B574F;
-  --dark:#141410;--dark-s:#1E1E1A;--dark-br:#2E2E2A;--dark-m:#9A9690;
+  /* C20 tokens (cycle-20 DESIGN_SPEC §3). Paper: neutral greys, one muted ink-blue accent;
+     status colour only on verdicts and overdue items. */
+  --bg:#FBFBF9;--surface:#F3F2EF;
+  --text:#1B1B1A;--text-2:#53524E;--text-3:#6B6A65;
+  --control:#8A8883;--hairline:#DAD8D3;
+  --accent:#35567A;--accent-h:#2B4766;--on-accent:#FBFBF9;
+  --ok:#2E6A3E;--bad:#A53A2C;--warn:#8A5A00;
+  /* Faces: Charter text (Charis SIL vendored as the fallback), Atkinson labels, system mono. */
+  --serif:Charter,"Bitstream Charter","Charis SIL",ui-serif,Georgia,serif;
   --sans:'Atkinson Hyperlegible',system-ui,sans-serif;
-  --rule:1px solid var(--brd);
-  --shadow-sm:0 1px 2px rgba(40,32,20,.05);
-  --shadow:0 1px 2px rgba(40,32,20,.04),0 8px 24px rgba(40,32,20,.06);
-  --shadow-lg:0 4px 12px rgba(40,32,20,.06),0 18px 40px rgba(40,32,20,.09);
-  --radius-sm:10px;--radius:14px;--radius-lg:20px;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --figures:tabular-nums lining-nums;
+  /* Type scale, ratio 1.2, line-heights on a 4 px grid. Nothing renders below 13 px. */
+  --fs-display:44px;--lh-display:48px;--fs-h1:31px;--lh-h1:36px;--fs-h2:26px;--lh-h2:32px;
+  --fs-h3:21px;--lh-h3:28px;--fs-lead:21px;--lh-lead:32px;--fs-body:18px;--lh-body:28px;
+  --fs-small:15px;--lh-small:24px;--fs-label:13px;--lh-label:16px;
+  /* Measure and spacing. */
+  --measure:min(66ch,42rem);--measure-wide:60rem;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:64px;--space-9:96px;
+  /* Shape: square panels, 3 px controls, no shadows. */
+  --radius-0:0;--radius-1:3px;--radius-sm:0;--radius:3px;--radius-lg:0;
+  /* Legacy names, kept so every existing use resolves to the new palette. */
+  --surf:var(--surface);--card:var(--bg);--card2:var(--surface);
+  --brd:var(--hairline);--brd2:var(--control);
+  --tx:var(--text);--mut:var(--text-2);--dim:var(--text-3);
+  --acc:var(--accent);--acc-strong:var(--accent);--acc-fill:var(--accent);--acc-fill-h:var(--accent-h);--on-acc:var(--on-accent);
+  --acc-t:var(--surface);--acc-b:var(--control);--ring:var(--accent);
+  --good:var(--ok);--partial:var(--warn);--warn-t:var(--surface);--on-status:var(--bg);
+  --gold:var(--text-2);--teal:var(--text-2);--info:var(--text-2);--violet:var(--text-2);--warm:var(--text-2);
+  --topbar:var(--bg);--veil:var(--bg);
 }
-/* Night (id "slate", kept so saved preferences survive): deep ink base, elevation by lighter
-   layers, emerald used sparingly. Filled buttons are a rich green with white text, not an
-   inverted mint; status colours are re-tuned for a dark ground rather than reused. */
+/* Night (id "slate", kept so saved preferences survive): off-black ground, off-white ink,
+   elevation by lightness, the same ink-blue lightened. */
 :root[data-theme="slate"]{
-  --bg:#14181B;--surf:#191E22;--card:#1D2227;--card2:#232A30;
-  --brd:#2C343B;--brd2:#3D4852;
-  --acc:#52D49C;--acc-strong:#7FE2B8;--acc-fill:#16875A;--acc-fill-h:#11744D;--on-acc:#fff;
-  --acc-t:rgba(82,212,156,.12);--acc-b:rgba(82,212,156,.34);--ring:rgba(82,212,156,.30);
-  --warn:#F0A95B;--warn-t:rgba(240,169,91,.12);--gold:#E3B45E;--ok:#2FAE72;--on-status:#101416;
-  --bad:#F2837C;--good:#5DD49E;--teal:#4CC9B5;--partial:#E3B45E;--info:#8EAEFF;--violet:#B9A4FF;--warm:#F2A65A;
-  --tx:#E9E7E2;--mut:#B5B9BB;--dim:#9AA1A6;
-  --topbar:rgba(20,24,27,.82);--veil:rgba(20,24,27,.86);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.35);
-  --shadow:inset 0 1px 0 rgba(255,255,255,.03),0 8px 24px rgba(0,0,0,.32);
-  --shadow-lg:inset 0 1px 0 rgba(255,255,255,.04),0 16px 40px rgba(0,0,0,.45);
+  --bg:#161615;--surface:#1F1F1D;
+  --text:#E4E2DC;--text-2:#ADABA4;--text-3:#8F8D87;
+  --control:#75736D;--hairline:#3A3936;
+  --accent:#9BB5D1;--accent-h:#B3C8DE;--on-accent:#161615;
+  --ok:#8CC49A;--bad:#EC9A8C;--warn:#D8B25E;
 }
-:root[data-theme="slate"] .bno{color:#24190D}
 .theme-control{max-width:340px}.theme-control label{display:block;font-weight:700;margin-bottom:8px}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:16px;line-height:1.75;font-variant-numeric:var(--figures);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:3px}
 ::-webkit-scrollbar-thumb:hover{background:var(--dim)}
 #app{position:relative;z-index:1;height:100%;display:flex}
@@ -86,188 +93,177 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 .sb-logo{font-family:var(--sans);font-size:15px;color:var(--acc);padding:6px 0 16px;letter-spacing:.05em;font-weight:700}
 .nb{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);cursor:pointer;border:none;background:transparent;transition:background .15s,color .15s;color:var(--mut)}
 .nb:hover{background:var(--brd);color:var(--tx)}
-.nb.act{background:var(--acc-t);color:var(--acc);box-shadow:inset 0 0 0 1px var(--ring)}
+.nb.act{background:var(--acc-t);color:var(--acc)}
 .nb svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.nb .tt{position:absolute;left:calc(100% + 10px);background:var(--card);border:1px solid var(--brd);color:var(--tx);font-family:var(--sans);font-size:12px;padding:4px 10px;border-radius:var(--radius-sm);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;z-index:200;box-shadow:var(--shadow-sm)}
+.nb .tt{position:absolute;left:calc(100% + 10px);background:var(--card);border:1px solid var(--brd);color:var(--tx);font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:var(--radius-sm);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;z-index:200}
 .nb:hover .tt{opacity:1}
 .sb-spacer{flex:1}
 .sb-div{width:24px;height:1px;background:var(--brd);margin:6px 0}
 /* Main */
 #main{flex:1;display:flex;flex-direction:column;overflow:hidden}
-#topbar{height:48px;flex-shrink:0;background:var(--topbar);border-bottom:1px solid var(--brd);backdrop-filter:blur(14px);display:flex;align-items:center;padding:0 28px;gap:12px;z-index:5}
+#topbar{height:48px;flex-shrink:0;background:var(--topbar);border-bottom:1px solid var(--brd);display:flex;align-items:center;padding:0 28px;gap:12px;z-index:5}
 #topbar-title{font-family:var(--sans);font-size:14px;color:var(--tx);flex:1;letter-spacing:.01em;font-weight:700}
 #content{flex:1;overflow-y:auto;padding:32px}
 #view{max-width:820px;margin:0 auto}
 /* Cards */
-.card{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:22px;margin-bottom:14px;box-shadow:var(--shadow-sm);transition:border-color .2s,box-shadow .2s,transform .2s}
-.card:hover{border-color:var(--acc-b);box-shadow:var(--shadow-lg);transform:translateY(-2px)}
-.card-hi{border-color:var(--acc)!important;box-shadow:0 0 0 1px var(--ring),var(--shadow-lg)}
+.card{background:var(--card);border:1px solid var(--brd);border-radius:0;padding:24px;margin-bottom:16px}
+.card-hi{border-color:var(--acc)!important}
 /* Inputs */
-.inp{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--brd);border-radius:var(--radius);color:var(--tx);font-family:var(--sans);font-size:15px;outline:none;transition:border-color .18s,box-shadow .18s;resize:none;font-weight:400}
-.inp:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
+.inp{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--control);border-radius:3px;color:var(--tx);font-family:var(--sans);font-size:15px;outline:none;transition:border-color .12s;resize:none;font-weight:400}
+.inp:focus{border-color:var(--acc);outline:2px solid var(--accent);outline-offset:2px}
+textarea.inp{font-family:var(--serif);font-size:18px;line-height:28px}
 input.inp{height:42px}
 /* Buttons */
-.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:none;border-radius:999px;cursor:pointer;font-family:var(--sans);font-size:13.5px;font-weight:700;transition:filter .15s,opacity .15s,transform .12s;white-space:nowrap;line-height:1}
-.btn:hover:not(:disabled){filter:brightness(0.96);transform:translateY(-1px)}
-.btn:active:not(:disabled){transform:translateY(0.5px) scale(0.99)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid transparent;border-radius:3px;cursor:pointer;font-family:var(--sans);font-size:15px;font-weight:400;transition:background-color .12s,border-color .12s;white-space:nowrap;line-height:1.1}
 .btn:disabled{opacity:.32;cursor:not-allowed;filter:none}
-.bp{background:var(--acc-fill);color:var(--on-acc);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.bp:hover:not(:disabled){background:var(--acc-fill-h);box-shadow:0 4px 14px var(--ring)}
-.bg{background:var(--card);color:var(--tx);border:1px solid var(--brd)}
-.bg:hover:not(:disabled){background:var(--surf);border-color:var(--acc-b);filter:none;box-shadow:var(--shadow-sm)}
-.bno{background:var(--warn);color:#fff}
-.btn-sm{padding:5px 12px;font-size:12.5px}
+.bp{background:var(--acc-fill);color:var(--on-acc);font-weight:700}
+.bp:hover:not(:disabled){background:var(--acc-fill-h)}
+.bg{background:transparent;color:var(--tx);border:1px solid var(--control)}
+.bg:hover:not(:disabled){background:var(--surf);border-color:var(--text-2)}
+.bno{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.btn-sm{padding:5px 12px;font-size:13px}
 /* Badge */
-.bdg{display:inline-block;padding:2px 9px;border-radius:20px;font-family:var(--sans);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
-.bdg-neutral{background:var(--surf);color:var(--dim);border:1px solid var(--brd)}
+/* Badges are retired as shapes (C20-T5): a former badge reads as quiet .meta text. */
+.bdg{display:inline;padding:0;border:0!important;background:none!important;font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:.02em;color:var(--text-3)}
+.bdg-neutral{color:var(--dim)}
 /* Attention layer — global urgency for pending tasks/TODOs */
-.nb-badge{position:absolute;top:1px;right:1px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;font-family:var(--sans);font-size:9.5px;font-weight:800;line-height:15px;text-align:center;color:var(--on-acc);background:var(--acc-fill);box-shadow:0 0 0 1.5px var(--bg)}
-.nb-badge-now{background:var(--bad);color:var(--on-status)}
-.nb-badge-soon{background:var(--gold);color:var(--on-status)}
-.attn-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:20px;border:1px solid var(--brd);background:var(--card);font-family:var(--sans);font-size:12px;font-weight:700;color:var(--tx);cursor:pointer;transition:filter .15s,transform .12s;max-width:340px}
-.attn-chip:hover{filter:brightness(.97);transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+
+.attn-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:3px;border:1px solid var(--brd);background:transparent;font-family:var(--sans);font-size:13px;font-weight:400;color:var(--tx);cursor:pointer;max-width:340px}
+.attn-chip:hover{background:var(--surf)}
 .attn-chip .attn-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attn-dot{width:7px;height:7px;border-radius:50%;background:var(--acc);flex-shrink:0}
-.attn-now{border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
-.attn-now .attn-dot{background:var(--bad);box-shadow:0 0 7px color-mix(in srgb,var(--bad) 60%,transparent);animation:attnPulse 1.6s ease-in-out infinite}
-.attn-soon{border-color:var(--gold)}
-.attn-soon .attn-dot{background:var(--gold)}
-.attn-info .attn-dot{background:var(--acc)}
-@keyframes attnPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.attn-dot{display:none}
+.attn-now .attn-txt{color:var(--bad)}
+.attn-soon .attn-txt{color:var(--warn)}
 #topbar-attention{position:relative;display:flex;align-items:center}
 .attn-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
-.attn-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:300px;max-width:min(300px,78vw);background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:6px;animation:attnDrop .13s ease}
+.attn-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:300px;max-width:min(300px,78vw);background:var(--card);border:1px solid var(--control);border-radius:0;padding:6px}
 @keyframes attnDrop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.attn-panel-hd{display:flex;justify-content:space-between;align-items:center;font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:6px 10px 5px}
+.attn-panel-hd{display:flex;justify-content:space-between;align-items:center;font-family:var(--sans);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:6px 10px 5px}
 .attn-row{display:flex;align-items:center;gap:4px;border-radius:var(--radius-sm);transition:background .12s}
 .attn-row:hover{background:var(--surf)}
-.attn-rmain{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;background:transparent;border:none;padding:8px 4px 8px 10px;cursor:pointer;font-family:var(--sans);font-size:12.5px;color:var(--tx)}
+.attn-rmain{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;background:transparent;border:none;padding:8px 4px 8px 10px;cursor:pointer;font-family:var(--sans);font-size:13px;color:var(--tx)}
 .attn-rdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .attn-rlabel{flex:1;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attn-raction{flex-shrink:0;margin-right:7px;padding:3px 10px;border-radius:20px;border:1px solid var(--acc-b);background:var(--acc-t);color:var(--acc-strong);font-family:var(--sans);font-size:11px;font-weight:700;cursor:pointer;transition:filter .12s}
+.attn-raction{flex-shrink:0;margin-right:7px;padding:3px 10px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--accent);font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;transition:filter .12s}
 .attn-raction:hover{filter:brightness(.96)}
 /* Pomodoro (pomotroid-inspired) */
 #topbar-pomo{position:relative;display:flex;align-items:center}
-.pomo-chip{display:inline-flex;align-items:center;gap:7px;padding:3px 11px 3px 6px;border-radius:20px;border:1px solid var(--brd);background:var(--card);cursor:pointer;transition:filter .15s,transform .12s}
-.pomo-chip:hover{filter:brightness(.97);transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.pomo-chip{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border-radius:3px;border:1px solid var(--brd);background:transparent;color:var(--tx);cursor:pointer;font-family:var(--sans)}
+.pomo-chip:hover{background:var(--surf)}
 .pomo-mini{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center}
-.pomo-time{font-family:var(--mono,ui-monospace,monospace);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.pomo-time{font-family:var(--mono,ui-monospace,monospace);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .pomo-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
-.pomo-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:330px;max-height:calc(100vh - 76px);overflow-y:auto;background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:16px;animation:attnDrop .13s ease;text-align:center}
+.pomo-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:330px;max-width:calc(100vw - 24px);max-height:calc(100vh - 76px);overflow-y:auto;background:var(--card);border:1px solid var(--control);border-radius:0;padding:16px;text-align:center}
 .pomo-modes{display:flex;gap:4px;justify-content:center;margin-bottom:14px}
-.pomo-mode{flex:1;padding:5px 6px;border-radius:20px;border:1px solid var(--brd);background:transparent;color:var(--mut);font-family:var(--sans);font-size:11px;font-weight:700;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+.pomo-mode{flex:1;padding:5px 6px;border-radius:3px;border:1px solid var(--brd);background:transparent;color:var(--mut);font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
 .pomo-mode:hover{background:var(--surf)}
 .pomo-mode.act{background:var(--surf);color:var(--tx);border-color:var(--acc-b)}
 .pomo-dial{position:relative;width:168px;height:168px;margin:0 auto 12px}
 .pomo-dial-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .pomo-dial-time{font-family:var(--mono,ui-monospace,monospace);font-size:38px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
-.pomo-dial-lbl{font-family:var(--sans);font-size:11px;color:var(--mut);font-weight:600}
+.pomo-dial-lbl{font-family:var(--sans);font-size:13px;color:var(--mut);font-weight:600}
 .pomo-dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
 .pomo-dot{width:7px;height:7px;border-radius:50%;transition:background .2s}
 .pomo-ctrls{display:flex;gap:7px;align-items:center;justify-content:center;margin-bottom:12px}
-.pomo-stats{font-family:var(--sans);font-size:11px;color:var(--mut);border-top:1px solid var(--brd);padding-top:10px;line-height:1.6}
+.pomo-stats{font-family:var(--sans);font-size:13px;color:var(--mut);border-top:1px solid var(--brd);padding-top:10px;line-height:1.6}
 /* Layout helpers */
 .row{display:flex;align-items:center;gap:12px}
 .rowsb{display:flex;align-items:center;justify-content:space-between}
-.ph{font-family:var(--sans);font-size:22px;color:var(--tx);margin-bottom:20px;font-weight:700;letter-spacing:-.015em;line-height:1.3}
-.sh{font-family:var(--sans);font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.09em;margin-bottom:10px;font-weight:700}
+.ph{font-family:var(--serif);font-size:var(--fs-h1);line-height:var(--lh-h1);color:var(--tx);margin-bottom:24px;font-weight:600;letter-spacing:0}
+.sh{font-family:var(--sans);font-size:13px;line-height:16px;color:var(--text-2);letter-spacing:.06em;margin-bottom:12px;font-weight:700}
 /* Progress */
-.prog{height:5px;background:var(--brd);border-radius:3px;overflow:hidden}
-.pf{height:100%;border-radius:3px;background:var(--acc);transition:width .5s}
+.prog{height:2px;background:var(--brd);border-radius:0;overflow:hidden}
+.pf{height:100%;border-radius:0;background:var(--acc);transition:width .12s}
 /* Drop zone */
-.drop{border:1px dashed var(--brd2);border-radius:var(--radius-lg);padding:44px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:14px;background:var(--card)}
+.drop{border:1px dashed var(--brd2);border-radius:0;padding:44px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:14px;background:var(--card)}
 .drop:hover,.drop.dg{border-color:var(--acc);background:var(--acc-t)}
 /* Flashcard */
 .fc-wrap{position:relative;height:300px;margin-bottom:14px}
-.fc-ghost{position:absolute;background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);pointer-events:none;box-shadow:var(--shadow-sm)}
+.fc-ghost{display:none}
 .fc-stage{position:absolute;inset:0;perspective:1400px;cursor:pointer}
 .fc-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .52s cubic-bezier(.4,0,.2,1)}
 .fc-inner.flip{transform:rotateY(180deg)}
 .fc-front,.fc-back{position:absolute;inset:0;border-radius:var(--radius-lg);backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;justify-content:safe center;padding:22px 36px;overflow-y:auto}
 .fc-front>*,.fc-back>*{flex-shrink:0}
-.fc-front{background:var(--card);border:1px solid var(--brd);box-shadow:var(--shadow-sm)}
-.fc-back{background:var(--card2);border:1px solid var(--acc-b);box-shadow:var(--shadow-sm);transform:rotateY(180deg)}
+.fc-front{background:var(--card);border:1px solid var(--brd)}
+.fc-back{background:var(--card);border:1px solid var(--brd);transform:rotateY(180deg)}
 /* Stat grid */
 .sg{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px}
 @media(max-width:700px){.sg{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:480px){.sg{grid-template-columns:repeat(2,1fr)}}
-.sc{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:14px 12px;text-align:center;box-shadow:var(--shadow-sm);transition:transform .2s,box-shadow .2s}
-.sc:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--acc-b)}
-.sv{font-family:var(--sans);font-size:24px;font-weight:700;line-height:1;letter-spacing:-.01em}
-.sl{font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:5px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.sc{background:transparent;border:0;border-top:1px solid var(--brd);border-radius:0;padding:12px 0;text-align:left}
+.sv{font-family:var(--serif);font-size:26px;font-weight:400;line-height:32px;color:var(--tx)!important}
+.sl{font-family:var(--sans);font-size:13px;color:var(--text-3);margin-top:4px;letter-spacing:.02em;font-weight:400}
 /* Spinner */
-#spinner{position:fixed;inset:0;background:var(--veil);z-index:1000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
-.spin-box{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:36px 60px;text-align:center;box-shadow:var(--shadow-lg)}
+#spinner{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);z-index:1000;display:none;align-items:center;justify-content:center}
+.spin-box{background:var(--card);border:1px solid var(--control);border-radius:0;padding:36px 60px;text-align:center}
 @keyframes spin{to{transform:rotate(360deg)}}
 .spin{width:30px;height:30px;border:2px solid var(--brd);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .fu{animation:fadeUp .28s ease both}
 @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
 /* Toast */
-#toast{position:fixed;bottom:24px;right:24px;z-index:500;background:var(--card);border:1px solid var(--brd);border-left:3px solid var(--acc);border-radius:var(--radius);padding:10px 16px;font-family:var(--sans);font-size:13px;color:var(--tx);box-shadow:var(--shadow-lg);max-width:320px;transition:opacity .3s;display:none}
+#toast{position:fixed;bottom:24px;right:24px;z-index:500;background:var(--card);border:1px solid var(--control);border-radius:0;padding:10px 16px;font-family:var(--sans);font-size:15px;color:var(--tx);max-width:min(320px,calc(100vw - 48px));transition:opacity .12s;display:none}
 /* Empty */
-.empty{text-align:center;padding:56px 24px;border:1px solid var(--brd);border-radius:10px;margin-bottom:14px;background:var(--card)}
+.empty{text-align:center;padding:48px 24px;border-top:1px solid var(--brd);border-bottom:1px solid var(--brd);margin-bottom:16px}
 /* No-key warning */
-.nokey{background:color-mix(in srgb,var(--gold) 8%,transparent);border:1px solid color-mix(in srgb,var(--gold) 25%,transparent);border-left:3px solid var(--gold);border-radius:7px;padding:11px 15px;font-family:var(--sans);font-size:13px;color:var(--gold);margin-bottom:14px}
+.nokey{border-top:1px solid var(--brd);border-bottom:1px solid var(--brd);padding:12px 0;font-family:var(--sans);font-size:15px;color:var(--tx);margin-bottom:16px}
+.nokey::before{content:'Note: ';font-weight:700;color:var(--warn)}
 /* Model cards */
-.mc{flex:1 1 calc(50% - 6px);min-width:0;background:var(--card);border:1px solid var(--brd);border-radius:9px;padding:14px;cursor:pointer;position:relative;transition:border-color .2s,opacity .2s}
+.mc{flex:1 1 calc(50% - 6px);min-width:0;background:var(--card);border:1px solid var(--brd);border-radius:0;padding:14px;cursor:pointer;position:relative;transition:border-color .2s,opacity .2s}
 .mc:hover:not(.locked){border-color:var(--brd2)}
 .mc.locked{cursor:default}.mc.locked p{opacity:.62}.mc-lock{position:absolute;top:12px;right:12px;display:flex;color:var(--mut)}
 /* Toggle */
-.tog{width:44px;height:24px;border-radius:12px;flex-shrink:0;cursor:pointer;position:relative;transition:background .2s}
-.tog-knob{position:absolute;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.tog{width:44px;height:24px;border-radius:3px;flex-shrink:0;cursor:pointer;position:relative;transition:background .2s}
+.tog-knob{position:absolute;top:3px;width:18px;height:18px;border-radius:2px;background:var(--bg);transition:left .12s}
 /* Chart bars */
 .cbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-family:var(--sans);font-size:13px}
 .cbar-label{width:150px;color:var(--mut);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cbar-track{flex:1;height:8px;background:var(--brd);border-radius:4px;overflow:hidden}
-.cbar-fill{height:100%;border-radius:4px;transition:width .6s}
+.cbar-track{flex:1;height:2px;background:var(--brd);border-radius:0;overflow:hidden}
+.cbar-fill{height:100%;border-radius:0;transition:width .12s}
 .cbar-pct{width:36px;text-align:right;font-weight:600}
 /* Timeline */
 .tl{display:flex;gap:4px;align-items:flex-end;height:72px}
-.tl-b{flex:1;min-width:8px;border-radius:3px 3px 0 0;transition:height .4s,background .4s}
+.tl-b{flex:1;min-width:8px;border-radius:0;transition:height .4s,background .4s}
 /* Keyboard hints */
 .kh{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
-.key{display:inline-block;padding:2px 6px;background:var(--brd);border:1px solid var(--brd2);border-radius:4px;font-family:var(--sans);font-size:11px;color:var(--mut);line-height:1.5}
-.kh-sep{color:var(--dim);font-family:var(--sans);font-size:12px}
+.key{display:inline-block;padding:2px 6px;background:transparent;border:1px solid var(--control);border-radius:3px;font-family:var(--sans);font-size:13px;color:var(--mut);line-height:1.5}
+.kh-sep{color:var(--dim);font-family:var(--sans);font-size:13px}
 /* Streak */
-.streak-dot{width:8px;height:8px;border-radius:50%;background:var(--warm);box-shadow:0 0 6px var(--warm);flex-shrink:0}
-.sb-model{display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0 0 4px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
-.sb-model span{width:8px;height:8px;border-radius:50%;transition:all .4s}
-.sb-model:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
 /* Pip animation */
-@keyframes pipIn{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
-.pip-fill{animation:pipIn .35s ease both}
+
 /* Respect reduced-motion preference (WCAG 2.3.3): neutralise animations/transitions */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
 /* Today tab */
-.today-stat{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:18px 14px;text-align:center;box-shadow:var(--shadow-sm)}
-.today-sv{font-size:32px;font-weight:700;line-height:1;letter-spacing:-.02em}
-.today-sl{font-size:11px;color:var(--mut);margin-top:5px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.today-stat{background:transparent;border:0;border-top:1px solid var(--brd);border-radius:0;padding:12px 0;text-align:left}
+.today-sv{font-family:var(--serif);font-size:31px;font-weight:400;line-height:36px;color:var(--tx)!important}
+.today-sl{font-family:var(--sans);font-size:13px;color:var(--text-3);margin-top:4px;letter-spacing:.02em;font-weight:400}
 /* FSRS rating buttons */
-.rating-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1.5px solid var(--brd);border-radius:var(--radius);cursor:pointer;background:var(--card);transition:all .15s;font-family:var(--sans);outline:none}
-.rating-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:var(--shadow)}.rating-btn:disabled{opacity:.45;cursor:not-allowed}
-.rb-again{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 38%,transparent)}.rb-again:hover{background:color-mix(in srgb,var(--bad) 9%,transparent)}
-.rb-hard{color:var(--partial);border-color:color-mix(in srgb,var(--partial) 38%,transparent)}.rb-hard:hover{background:color-mix(in srgb,var(--partial) 9%,transparent)}
-.rb-good{color:var(--teal);border-color:color-mix(in srgb,var(--teal) 38%,transparent)}.rb-good:hover{background:color-mix(in srgb,var(--teal) 9%,transparent)}
-.rb-easy{color:var(--info);border-color:color-mix(in srgb,var(--info) 38%,transparent)}.rb-easy:hover{background:color-mix(in srgb,var(--info) 9%,transparent)}
-.rb-label{font-size:13px;font-weight:700;line-height:1}
-.rb-due{font-size:11px;color:var(--dim);margin-top:1px}
+/* Grade buttons (.grade, DESIGN_SPEC §4): four plain text buttons, no status colour ("Again" is a
+   schedule choice, not a failure); the next interval sits beneath in tabular sans. */
+.rating-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1px solid var(--control);border-radius:3px;cursor:pointer;background:transparent;color:var(--text);transition:background-color .12s;font-family:var(--sans)}
+.rating-btn:hover:not(:disabled){background:var(--surf)}.rating-btn:disabled{opacity:.45;cursor:not-allowed}
+.rb-again,.rb-hard,.rb-good,.rb-easy{color:var(--text)}
+.rb-label{font-size:15px;font-weight:700;line-height:1.1}
+.rb-due{font-size:13px;color:var(--text-3);margin-top:1px;font-variant-numeric:var(--figures)}
 /* Source citation */
-.src-cite{display:inline-block;font-family:var(--sans);font-size:11px;color:var(--mut);background:var(--surf);border:1px solid var(--brd);border-radius:20px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.src-cite{display:inline;font-family:var(--sans);font-size:13px;color:var(--text-2);background:none;border:0;padding:0;margin-left:6px}
 /* KaTeX math rendering */
 .math-rich{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.math-rich[data-math-error]::after{content:"Some notation could not be typeset; original notation is shown.";display:block;color:var(--warn);font-size:12px;font-family:var(--sans);margin-top:8px}
-.math-rich .katex{font-size:1.05em;overflow-wrap:normal;word-break:normal;text-indent:0;font-style:normal}
+.math-rich[data-math-error]::after{content:"Some notation could not be typeset; original notation is shown.";display:block;color:var(--warn);font-size:13px;font-family:var(--sans);margin-top:8px}
+.katex{font-size:1.116em}
+.math-rich .katex{font-size:1.116em;overflow-wrap:normal;word-break:normal;text-indent:0;font-style:normal}
 .math-rich .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.3em .15em .5em;margin:.65em 0;white-space:nowrap;overscroll-behavior-x:contain}
 .math-rich .katex-display>.katex{display:block;width:max-content;min-width:100%;text-align:center}
 .math-rich .math-overflow{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:.2em .1em .35em;vertical-align:middle;white-space:nowrap;overscroll-behavior-x:contain}
 .math-rich .katex-error{color:var(--warn)!important;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--sans);font-size:.9em}
-.math-rich .math-code-block{display:block;max-width:100%;overflow-x:auto;white-space:pre;padding:12px;background:var(--bg);border:1px solid var(--brd);border-radius:8px}
-.math-rich code{font-size:.9em;white-space:pre-wrap}
+.math-rich .math-code-block{display:block;max-width:100%;overflow-x:auto;white-space:pre;padding:12px;background:var(--surface);border:0;border-radius:0}
+.math-rich code{font-family:var(--mono);font-size:.9em;white-space:pre-wrap}
 .math-rich .md-li{display:block;margin:.2em 0}
-.math-rich .md-mk{color:var(--acc);font-weight:700;margin-right:.45em}
+.math-rich .md-mk{color:var(--text-3);font-weight:400;margin-right:.45em}
 .math-rich .math-code-block{white-space:pre}
 .math-rich [tabindex="0"]{scrollbar-width:thin;scrollbar-color:var(--mut) var(--surf)}
 .math-rich [tabindex="0"]::-webkit-scrollbar{height:6px}
@@ -278,26 +274,25 @@ input.inp{height:42px}
 
 /* Cycle 07: clear hierarchy and keyboard-accessible study navigation. */
 .study-heading {margin-bottom:24px}.study-heading p,.next-action p,.mode-card p {color:var(--mut);line-height:1.65;margin:10px 0;font-family:var(--sans)}
-.study-heading .ph {margin:0}.study-controls,.progress-tabs,.progress-filters {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}.study-controls p {flex:1;min-width:180px;font-size:12px;color:var(--mut);line-height:1.6}
-.study-label {display:grid;gap:7px;font:600 12px var(--sans);color:var(--mut)}.study-label select {min-width:160px}.progress-filters>div {flex:1;min-width:180px}
-.next-action {border-left:3px solid var(--acc);margin:20px 0}.next-action h2,.mode-card h3 {font-family:var(--sans);font-size:18px;margin:8px 0;color:var(--tx)}.eyebrow {text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700}.mode-meta {font:12px/1.7 var(--sans);color:var(--mut);margin:12px 0}
-.mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:13px}.mode-card .mode-meta {font-size:12px}
-.progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0!important;padding:16px 8px!important}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:4px}.btn:disabled {opacity:.55;cursor:not-allowed}
+.study-heading .ph {margin:0}.study-controls,.progress-tabs,.progress-filters {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}.study-controls p {flex:1;min-width:180px;font-size:13px;color:var(--mut);line-height:1.6}
+.study-label {display:grid;gap:7px;font:600 13px var(--sans);color:var(--mut)}.study-label select {min-width:160px}.progress-filters>div {flex:1;min-width:180px}
+.next-action {margin:24px 0}.next-action h2,.mode-card h3 {font-family:var(--serif);font-size:21px;line-height:28px;font-weight:600;margin:8px 0;color:var(--tx)}.eyebrow {text-transform:uppercase;letter-spacing:.06em;font-size:13px;font-weight:700;color:var(--text-3)}.mode-meta {font:13px/1.6 var(--sans);color:var(--text-2);margin:12px 0}
+.mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:15px}.mode-card .mode-meta {font-size:13px}
+.progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0!important;padding:16px 8px!important}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
 @media(max-width:600px){#content{padding:18px 14px}#topbar{padding:0 14px;gap:8px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
 /* C16 rework — one themed chevron for every dropdown, same inset as the text */
-:root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234A463F' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23B5B9BB' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+:root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2353524E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ADABA4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 select.inp{-webkit-appearance:none;appearance:none;height:42px;background-image:var(--chev);background-repeat:no-repeat;background-position:right 14px center;background-size:12px 12px;padding-right:40px!important;text-overflow:ellipsis;cursor:pointer}
 select.inp[style*="height:3"]{background-position:right 9px center;background-size:11px 11px;padding-right:28px!important}
 input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer;margin-left:6px}
-.seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--brd);background:var(--card);color:var(--tx);font:700 12.5px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--brd2)}
-.tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--brd);background:var(--card);color:var(--tx);font:600 12px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
+.seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--tx);font:400 13px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--brd2)}
+.tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 10px;border-radius:3px;border:1px solid var(--brd);background:transparent;color:var(--tx);font:400 13px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
 /* C17 — question provenance and feedback */
-.q-head{gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap}.q-prov{flex:1;min-width:200px;margin:0;font:600 12.5px/1.5 var(--sans);color:var(--mut)}.q-prov .bdg{margin-left:6px}.q-flags{gap:6px;flex-wrap:wrap}
+.q-head{gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap}.q-prov{flex:1;min-width:200px;margin:0;font:400 13px/1.5 var(--sans);color:var(--text-3)}.q-prov .bdg{margin-left:6px}.q-flags{gap:6px;flex-wrap:wrap}
 /* C16 — alignment pass: one control-height scale, consistent headers, stable rows */
 .btn{justify-content:center;min-height:36px}.btn-sm{min-height:30px}
 .btn-danger{color:var(--bad)}.btn-danger:hover:not(:disabled){border-color:var(--bad)}
 .row:has(>.inp)>.btn,.rowsb:has(>.inp)>.btn{align-self:stretch}
-.study-heading .ph::after{content:'';display:block;width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px}
 .study-heading p{margin:12px 0 0}
 .study-controls{align-items:flex-end}.study-controls p{margin:0;min-height:42px;display:flex;align-items:center}
 .next-action{padding:22px 24px}.next-action .eyebrow{margin:0}.next-action h2{margin:6px 0 4px}.next-action>p{margin:6px 0}.next-action>.btn,.next-action>.row{margin-top:10px}
@@ -309,29 +304,30 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-stat{text-align:center;min-width:54px}
 .qz-stat-val{font:700 18px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--tx)}
 .qz-stat-val.big{font-size:28px}
-.qz-label{font:700 11px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.qz-label{font:700 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
 .qz-stat .qz-label{margin-top:5px}
-.qz-prompt{border-left:3px solid var(--gold)}
+.qz-prompt{border-left:1px solid var(--brd)}
 .qz-q{font:400 20px/1.6 var(--serif);color:var(--tx)}
 .qz-q-plain{font:700 17px/1.4 var(--sans);color:var(--tx)}
 .qz-sub{font:14px/1.6 var(--sans);color:var(--mut);margin-top:6px}
 .qz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-.qz-chip{font:600 11px/1.7 var(--sans);color:var(--mut);background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-sm);padding:0 8px}
-.qz-chip.is-id{color:var(--dim)}.qz-chip.is-topic{color:var(--acc)}.qz-chip.is-easy{color:var(--good)}.qz-chip.is-medium{color:var(--partial)}.qz-chip.is-hard{color:var(--bad)}
+.qz-chip{font:400 13px/1.6 var(--sans);color:var(--text-3);background:none;border:0;border-radius:0;padding:0}
+.qz-chip+.qz-chip::before{content:'\00B7';margin-right:6px;color:var(--text-3)}
+.qz-chip.is-id{color:var(--dim)}.qz-chip.is-topic{color:var(--text-2)}.qz-chip.is-easy,.qz-chip.is-medium,.qz-chip.is-hard{color:var(--text-3)}
 .qz-panel{padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-sm);margin-bottom:10px}
 .qz-val{font:400 16px/1.5 var(--serif);color:var(--tx);margin-top:4px}
 .qz-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .qz-letters{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .qz-letters .btn{min-width:46px;justify-content:center}
 .qz-input{height:46px;font-size:16px}
-.qz-status{font:700 12px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em}
+.qz-status{font:700 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em}
 .qz-status.ok{color:var(--good)}.qz-status.bad{color:var(--bad)}
-.qz-note{font:12px/1.6 var(--sans);color:var(--dim);margin-top:10px}
+.qz-note{font:13px/1.6 var(--sans);color:var(--dim);margin-top:10px}
 .qz-row{font:13px/1.5 var(--sans)}
-.qz-hint{margin-top:12px;padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--gold);border-radius:var(--radius-sm);font:13px/1.6 var(--sans);color:var(--tx)}
+.qz-hint{margin-top:12px;padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-sm);font:13px/1.6 var(--sans);color:var(--tx)}
 .qz-result.ok{border-left:3px solid var(--good)}.qz-result.bad{border-left:3px solid var(--bad)}
-.qz-timeup{border-left:3px solid var(--gold);text-align:center;padding:28px 18px}
-.qz-timeup .qz-stat-val{color:var(--gold);font-size:24px;letter-spacing:.05em}
+.qz-timeup{text-align:center;padding:28px 18px}
+.qz-timeup .qz-stat-val{color:var(--warn);font-size:24px;letter-spacing:.05em}
 .qz-split{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:18px;align-items:start}
 .qz-book{position:sticky;top:0;padding:12px 14px;margin-bottom:0}
 .qz-book-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
@@ -339,16 +335,16 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-book canvas{width:100%;height:auto;display:block;border:1px solid var(--brd);border-radius:var(--radius-sm)}
 @media(max-width:1000px){.qz-split{grid-template-columns:1fr}.qz-book{position:static}}
 .progress-filters{align-items:stretch}.progress-filters>*{margin:0!important}
-.progress-filters>.study-label{background:var(--card);border:1px solid var(--brd);border-radius:var(--radius-lg);padding:14px 16px;box-shadow:var(--shadow-sm);align-content:start;gap:14px;font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
+.progress-filters>.study-label{background:var(--card);border:1px solid var(--brd);border-radius:0;padding:14px 16px;align-content:start;gap:14px;font:700 13px var(--sans);letter-spacing:.06em;color:var(--mut)}
 .progress-filters>.study-label select{text-transform:none;letter-spacing:normal}
-.card-src{font-family:var(--sans);font-size:12px;color:var(--mut)}
-.fc-wrap{margin-bottom:28px}.fc-filters{flex-wrap:wrap;gap:8px;margin-bottom:6px}.fc-rule{font:11.5px/1.5 var(--sans);color:var(--mut);margin:0 0 16px}
+.card-src{font-family:var(--sans);font-size:13px;color:var(--mut)}
+.fc-wrap{margin-bottom:28px}.fc-filters{flex-wrap:wrap;gap:8px;margin-bottom:6px}.fc-rule{font:13px/1.5 var(--sans);color:var(--mut);margin:0 0 16px}
 .card-controls{display:flex;align-items:stretch;gap:10px;margin-bottom:10px}
 .card-controls .fc-rate{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .card-controls .rating-btn{justify-content:center;min-height:44px;padding:8px 6px}
 .card-controls .fc-nav-btn{min-width:44px;min-height:44px;padding:0 14px}
 .card-controls .fc-extra{display:flex;gap:6px}.card-controls .fc-extra .btn{align-self:stretch}
-.paused-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;border:1px dashed var(--brd2);border-radius:var(--radius);font:12.5px/1.5 var(--sans);color:var(--mut)}.paused-line p{flex:1;min-width:180px;margin:0}
+.paused-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;border:1px dashed var(--brd2);border-radius:0;font:13px/1.5 var(--sans);color:var(--mut)}.paused-line p{flex:1;min-width:180px;margin:0}
 @media(max-width:600px){
 .card-controls{flex-wrap:wrap}.card-controls .fc-rate{order:-1;flex:1 1 100%}.card-controls .fc-extra{margin-left:auto}
 .progress-tabs,.seg-tabs,.fc-filters{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
@@ -379,7 +375,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
   <div class="spin-box">
     <div class="spin"></div>
     <p id="spin-msg" style="font-family:var(--sans);font-size:14px;color:var(--mut);animation:pulse 1.8s ease infinite">Loading…</p>
-    <button class="btn bg btn-sm" style="margin-top:14px;font-size:12px" onclick="cancelGeneration()">Cancel</button>
+    <button class="btn bg btn-sm" style="margin-top:14px;font-size:13px" onclick="cancelGeneration()">Cancel</button>
   </div>
 </div>
 <div id="toast"></div>
@@ -4245,7 +4241,7 @@ function renderSessionSummary() {
     return '<div class="today-stat"><p class="today-sv" style="color:' + (col || 'var(--tx)') + '">' + val + '</p><p class="today-sl">' + label + '</p></div>';
   };
   var chips = function(arr, col) {
-    return arr.map(function(t) { return '<span style="display:inline-block;font-family:var(--sans);font-size:12px;color:' + col + ';background:var(--card);border:1px solid ' + _tint(col, 20) + ';border-radius:12px;padding:3px 10px;margin:3px 4px 0 0">' + esc(t) + '</span>'; }).join('');
+    return arr.map(function(t) { return '<span style="display:inline-block;font-family:var(--sans);font-size:13px;color:' + col + ';background:var(--card);border:1px solid ' + _tint(col, 20) + ';border-radius:12px;padding:3px 10px;margin:3px 4px 0 0">' + esc(t) + '</span>'; }).join('');
   };
 
   var html = '<div class="card" style="text-align:center;padding:34px 24px 26px">'
@@ -4261,14 +4257,14 @@ function renderSessionSummary() {
 
   if (improved.length || stillWeak.length) {
     html += '<div class="card" style="margin-bottom:12px">'
-      + (improved.length ? '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--good);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Solid this session</p>' + chips(improved, 'var(--good)') : '')
+      + (improved.length ? '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--good);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Solid this session</p>' + chips(improved, 'var(--good)') : '')
       + (improved.length && stillWeak.length ? '<div style="height:12px"></div>' : '')
-      + (stillWeak.length ? '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--bad);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Still shaky</p>' + chips(stillWeak, 'var(--bad)') : '')
+      + (stillWeak.length ? '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--bad);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Still shaky</p>' + chips(stillWeak, 'var(--bad)') : '')
       + '</div>';
   }
 
   html += '<div class="card" style="border-left:3px solid var(--acc);margin-bottom:16px">'
-    + '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Recommended next</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Recommended next</p>'
     + recs.map(function(r) { return '<p style="font-family:var(--sans);font-size:13.5px;line-height:1.6;color:var(--tx);margin-bottom:6px">• ' + r + '</p>'; }).join('')
     + '</div>';
 
@@ -4504,7 +4500,7 @@ function sectionPicker() {
   return '<div class="card" style="padding:14px 16px;margin-bottom:16px">'
     + '<p class="sh" style="margin-bottom:8px">Study scope</p>'
     + '<select class="inp" style="font-family:var(--sans);height:42px" onchange="setSectionScope(this.value)">' + opts + '</select>'
-    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:8px">Section sessions keep nearby and parent sections as dependency context.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:8px">Section sessions keep nearby and parent sections as dependency context.</p>'
     + '</div>';
 }
 
@@ -4836,11 +4832,11 @@ function docRow(d) {
        + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
        + '<div style="flex:1;overflow:hidden">'
        + '<p style="font-family:var(--sans);font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(d.name) + '</p>'
-       + '<p style="color:var(--mut);font-family:var(--sans);font-size:12px">' + d.content.length.toLocaleString() + ' characters</p>'
+       + '<p style="color:var(--mut);font-family:var(--sans);font-size:13px">' + d.content.length.toLocaleString() + ' characters</p>'
        + '</div>'
-       + (S.subjects && S.subjects.length ? '<select class="inp" aria-label="Course for ' + esc(d.name) + '" style="width:auto;max-width:150px;height:32px;padding:2px 8px;font-size:12px" onchange="assignDocCourse(\'' + esc(jsEsc(d.name)) + '\', this.value)"><option value="">No course</option>'
+       + (S.subjects && S.subjects.length ? '<select class="inp" aria-label="Course for ' + esc(d.name) + '" style="width:auto;max-width:150px;height:32px;padding:2px 8px;font-size:13px" onchange="assignDocCourse(\'' + esc(jsEsc(d.name)) + '\', this.value)"><option value="">No course</option>'
          + S.subjects.map(function(c) { return '<option value="' + esc(c.id) + '"' + (_docCourse(d.name) && _docCourse(d.name).id === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' : '')
-       + '<label style="font-size:12px;max-width:150px">Weeks / units<input class="inp" aria-label="Weeks for ' + esc(d.name) + '" value="' + esc(_weekLabels(d.weeks).join(', ')) + '" placeholder="Unassigned" onchange="setDocWeeks(\'' + esc(jsEsc(d.name)) + '\',this.value)"></label>'
+       + '<label style="font-size:13px;max-width:150px">Weeks / units<input class="inp" aria-label="Weeks for ' + esc(d.name) + '" value="' + esc(_weekLabels(d.weeks).join(', ')) + '" placeholder="Unassigned" onchange="setDocWeeks(\'' + esc(jsEsc(d.name)) + '\',this.value)"></label>'
        + '<button class="btn bg btn-sm" onclick="openReader(\'' + esc(jsEsc(d.name)) + '\')">Read</button>'
        + '<button class="btn bg btn-sm btn-danger" onclick="removeDoc(\'' + esc(jsEsc(d.name)) + '\')">Remove</button>'
        + '</div>';
@@ -4869,8 +4865,8 @@ function renderReader(doc) {
 function renderCoursesPanel() {
   var rows = (S.subjects || []).map(function(c) {
     return '<div class="rowsb" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--brd);flex-wrap:wrap">'
-      + '<span style="font-family:var(--sans);font-size:14px;font-weight:600">' + esc(c.name) + ' <span style="color:var(--mut);font-weight:400;font-size:12px">' + (c.docNames || []).length + ' docs</span></span>'
-      + '<span style="display:flex;gap:6px;align-items:center"><select class="inp" aria-label="AI permission for ' + esc(c.name) + '" style="width:auto;height:32px;padding:2px 8px;font-size:12px" onchange="setCourseAi(\'' + esc(jsEsc(c.id)) + '\', this.value)">'
+      + '<span style="font-family:var(--sans);font-size:14px;font-weight:600">' + esc(c.name) + ' <span style="color:var(--mut);font-weight:400;font-size:13px">' + (c.docNames || []).length + ' docs</span></span>'
+      + '<span style="display:flex;gap:6px;align-items:center"><select class="inp" aria-label="AI permission for ' + esc(c.name) + '" style="width:auto;height:32px;padding:2px 8px;font-size:13px" onchange="setCourseAi(\'' + esc(jsEsc(c.id)) + '\', this.value)">'
       + '<option value="manual"' + (c.ai === 'allowed' ? '' : ' selected') + '>AI: manual only</option><option value="allowed"' + (c.ai === 'allowed' ? ' selected' : '') + '>AI: allowed</option></select>'
       + '<button class="btn bg btn-sm" onclick="renameCourse(\'' + esc(jsEsc(c.id)) + '\')">Rename</button>'
       + '<button class="btn bno btn-sm" onclick="deleteCourse(\'' + esc(jsEsc(c.id)) + '\')">Delete</button></span></div>';
@@ -4893,9 +4889,9 @@ function renderUpload() {
   if (subjs.length > 0) {
     subjs.forEach(function(subj) {
       docListHTML += '<p class="sh" style="margin-top:14px;margin-bottom:4px">' + esc(subj.name) + ' <span style="font-weight:400;color:var(--mut)">· ' + (subj.ai === 'allowed' ? 'AI allowed' : 'manual only') + '</span>'
-                  + ' <input type="date" style="margin-left:12px;height:32px;padding:4px;border-radius:6px;border:1px solid var(--brd);font-family:var(--sans);font-size:12px"'
+                  + ' <input type="date" style="margin-left:12px;height:32px;padding:4px;border-radius:6px;border:1px solid var(--brd);font-family:var(--sans);font-size:13px"'
                   + ' value="' + esc(subj.examDate || '') + '" onchange="setSubjectExamDate(\'' + esc(jsEsc(subj.id)) + '\', this.value || null)">'
-                  + (subj.examDate ? ' <span style="color:var(--mut);font-size:12px;margin-left:8px">(' + esc(examDaysLeftForSubject(subj)) + ' days)</span>' : '')
+                  + (subj.examDate ? ' <span style="color:var(--mut);font-size:13px;margin-left:8px">(' + esc(examDaysLeftForSubject(subj)) + ' days)</span>' : '')
                   + '</p>';
       docListHTML += _weekLinks(subj);
       subj.docNames.forEach(function(dn) {
@@ -4920,7 +4916,7 @@ function renderUpload() {
     extractWarnHTML = '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--warn)">'
       + '<div class="rowsb"><div>'
       + '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--warn)">PDF extraction warning</p>'
-      + S.extractWarnings.map(function(w) { return '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:4px">' + esc(w) + '</p>'; }).join('')
+      + S.extractWarnings.map(function(w) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + esc(w) + '</p>'; }).join('')
       + '</div><button class="btn bg btn-sm" onclick="S.extractWarnings=[];lsSet(\'sd_extractWarnings\',[]);render()">Dismiss</button></div>'
       + '</div>';
   }
@@ -4932,7 +4928,7 @@ function renderUpload() {
     + '<div class="drop" id="drop-zone" onclick="document.getElementById(\'file-inp\').click()">'
     + '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="margin:0 auto 12px;display:block;color:var(--mut)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
     + '<p style="color:var(--mut);font-family:var(--sans);font-size:14px">Drop files here or click to browse</p>'
-    + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:4px;letter-spacing:.03em">.txt &nbsp;&middot;&nbsp; .md &nbsp;&middot;&nbsp; .tex &nbsp;&middot;&nbsp; .pdf</p>'
+    + '<p style="color:var(--dim);font-family:var(--sans);font-size:13px;margin-top:4px;letter-spacing:.03em">.txt &nbsp;&middot;&nbsp; .md &nbsp;&middot;&nbsp; .tex &nbsp;&middot;&nbsp; .pdf</p>'
     + '</div>'
     + '<input type="file" id="file-inp" multiple accept=".txt,.md,.pdf,.tex" style="display:none" onchange="handleFiles(this.files)">'
     + '<div class="card">'
@@ -4999,7 +4995,7 @@ function renderQuiz() {
     + '</div></div>'
     + questionDisplay
     + (q.hint ? '<div style="margin-top:14px;border-top:1px solid var(--brd);padding-top:12px">'
-      + '<button class="btn bg btn-sm" style="font-size:12px;color:var(--mut)" onclick="toggleHint()">' + (_hintShown ? 'Hide hint' : 'Show hint') + '</button>'
+      + '<button class="btn bg btn-sm" style="font-size:13px;color:var(--mut)" onclick="toggleHint()">' + (_hintShown ? 'Hide hint' : 'Show hint') + '</button>'
       + (_hintShown ? '<p class="math-rich" style="margin-top:10px;font-size:14px;color:var(--mut);font-style:italic;line-height:1.65">' + _mathNormalize(q.hint) + '</p>' : '')
       + '</div>' : '')
     + '</div>';
@@ -5010,7 +5006,7 @@ function renderQuiz() {
     ansCard = '<div class="card fu" style="border-left:3px solid var(--gold)">'
       + '<div class="row" style="margin-bottom:12px;gap:8px">'
       + '<div style="width:7px;height:7px;border-radius:50%;background:var(--gold);animation:pulse 1s ease-in-out infinite;flex-shrink:0"></div>'
-      + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Grading</span>'
+      + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Grading</span>'
       + '</div>'
       + '<p id="grade-stream" class="math-rich" aria-live="polite" aria-atomic="true" style="font-family:var(--serif);font-size:15px;line-height:1.7;color:var(--tx);min-height:52px">'
       + esc(previewText || '•••')
@@ -5025,19 +5021,19 @@ function renderQuiz() {
     var scoreLabel = sc >= 3 ? 'Correct' : sc === 2 ? 'Mostly correct' : sc === 1 ? 'Partial' : 'Incorrect';
     ansCard = '<div class="card fu" style="border-left:3px solid ' + col + '">'
       + '<div class="row" style="margin-bottom:14px">' + pips
-      + '<span style="font-family:var(--sans);font-size:12px;color:' + col + ';font-weight:600;margin-left:8px;text-transform:uppercase;letter-spacing:.06em">' + scoreLabel + '</span>'
+      + '<span style="font-family:var(--sans);font-size:13px;color:' + col + ';font-weight:600;margin-left:8px;text-transform:uppercase;letter-spacing:.06em">' + scoreLabel + '</span>'
       + '</div>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;line-height:1.7;margin-bottom:14px;color:var(--tx)">' + _mathNormalize(S.result.feedback) + '</p>'
       + '<div style="padding:12px 16px;background:var(--card);border-radius:7px;border:1px solid var(--brd);margin-bottom:14px">'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Your answer</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Your answer</p>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;color:var(--tx);line-height:1.65">' + _mathNormalize(S.ans || '') + '</p>'
       + '</div>'
       + '<div style="padding:12px 16px;background:var(--card2);border-radius:7px;border:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Reference answer</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Reference answer</p>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;color:var(--tx);line-height:1.65">' + _mathNormalize(S.result.modelAnswer) + '</p>'
       + '</div>'
       + (S.result.keyIdea ? '<div style="margin-top:14px;padding:12px 16px;background:var(--acc-t);border-radius:7px;border-left:3px solid var(--gold)">'
-        + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--gold);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Key idea</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--gold);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Key idea</p>'
         + '<p class="math-rich" style="font-family:var(--serif);font-size:14.5px;color:var(--tx);line-height:1.7">' + _mathNormalize(S.result.keyIdea) + '</p>'
         + '</div>' : '')
       + '<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">'
@@ -5045,7 +5041,7 @@ function renderQuiz() {
       + (S.result.score < 2 ? '<button class="btn bg btn-sm" style="color:var(--gold);border-color:var(--gold)" onclick="focusFollowUp()" title="Practice this same concept from a different angle, right now">Focused follow-up</button>' : '')
       + (S.missedQOffer ? '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="addMissedToReview()" title="Add this question as a flashcard to review tomorrow">+ Add to review deck</button>' : '')
       + '<div style="flex:1"></div>'
-      + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);align-self:center">Override:</span>'
+      + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);align-self:center">Override:</span>'
       + [0,1,2,3].map(function(s) {
           var cols = ['var(--bad)','var(--partial)','var(--teal)','var(--good)'];
           var lbls = ['0','1','2','3'];
@@ -5062,7 +5058,7 @@ function renderQuiz() {
       + (isCloze
         ? '<input class="inp" id="q-ans" placeholder="Type the missing term\u2026" style="height:42px" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitQ()">'
         : '<textarea class="inp" id="q-ans" placeholder="Your answer\u2026 (Ctrl+Enter to submit)" style="height:110px;padding-bottom:28px"></textarea>'
-            + '<span id="char-ct" style="position:absolute;bottom:10px;right:12px;font-family:var(--sans);font-size:12px;color:var(--dim)">0</span>')
+            + '<span id="char-ct" style="position:absolute;bottom:10px;right:12px;font-family:var(--sans);font-size:13px;color:var(--dim)">0</span>')
       + '</div>'
       + '<div class="row" style="margin-top:12px;gap:8px">'
       + '<button class="btn bp" onclick="submitQ()">' + (isCloze ? 'Check' : 'Submit Answer') + '</button>'
@@ -5173,11 +5169,11 @@ function renderCards() {
       + (isLeechCard(fc) ? badge('Leech', 'var(--warn)') : '')
       + (isCardSuspended(fc) ? badge('Suspended', 'var(--dim)') : '')
       + '<p class="math-rich" style="font-family:var(--serif);font-size:20px;font-style:italic;text-align:center;line-height:1.6;margin:14px 0 0;max-width:480px">' + _mathNormalize(fc.front) + '</p>'
-      + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
+      + '<p style="color:var(--dim);font-family:var(--sans);font-size:13px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
       + '</div>'
       + '<div class="fc-back">'
       + (fc.sourceSection ? '<div style="margin-bottom:8px">' + _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) + '</div>' : '')
-      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:8px">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="event.stopPropagation();openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</p>' : '')
+      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:8px">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span style="cursor:pointer;text-decoration:underline dotted" onclick="event.stopPropagation();openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</p>' : '')
       + '<p class="math-rich" style="font-family:var(--sans);font-size:17px;text-align:center;line-height:1.7;max-width:480px">' + _mathNormalize(fc.back) + '</p>'
       + (fc.note ? '<p class="math-rich" style="margin-top:14px;font-size:13px;color:var(--mut);font-style:italic;line-height:1.6;text-align:center;max-width:440px;border-top:1px solid var(--brd);padding-top:12px">' + _mathNormalize(fc.note) + '</p>' : '')
       + '</div>'
@@ -5193,7 +5189,7 @@ function renderCards() {
     + '<button class="rating-btn rb-easy"' + dis + ' title="Easy (4)" onclick="rateLibraryCard(4)"><span class="rb-label">Easy</span></button></div>'
     + '<button class="btn bg fc-nav-btn fc-next" aria-label="Next card" title="Next (→)" onclick="fcGo(1)">&rarr;</button>'
     + '<div class="fc-extra"><button class="btn bg btn-sm" title="Edit this card" onclick="editCardStart(' + fc.id + ')">Edit</button>'
-    + (_cardPaused(fc) ? '<span class="mode-meta" style="margin:0;align-self:center">Quant is paused · read only</span>' : isCardSuspended(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="unsuspendCard(' + fc.id + ')">Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm" style="font-size:11px;color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button><button class="btn bg btn-sm" style="font-size:11px;color:var(--warn)" onclick="suspendCard(' + fc.id + ')">Suspend</button>' : ''))
+    + (_cardPaused(fc) ? '<span class="mode-meta" style="margin:0;align-self:center">Quant is paused · read only</span>' : isCardSuspended(fc) ? '<button class="btn bg btn-sm" style="font-size:13px;color:var(--acc)" onclick="unsuspendCard(' + fc.id + ')">Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm" style="font-size:13px;color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button><button class="btn bg btn-sm" style="font-size:13px;color:var(--warn)" onclick="suspendCard(' + fc.id + ')">Suspend</button>' : ''))
     + '</div></div>' : '')
     + (!S.editingCardId ? '<p style="text-align:center;color:var(--mut);font-family:var(--sans);font-size:13px;margin-bottom:6px">' + (S.fcIdx+1) + ' / ' + filtered.length + '</p>' : '')
     + (!S.editingCardId ? '<div class="kh"><span class="key">Space</span><span class="kh-sep">flip</span>'
@@ -5239,16 +5235,16 @@ function renderMap() {
 
   var legend = '<div class="row" style="flex-wrap:wrap;gap:10px;margin:8px 0 10px 2px">'
     + Object.keys(CAT_COL).map(function(name) {
-        return '<span style="display:flex;align-items:center;gap:5px;font-family:var(--sans);font-size:12px;color:var(--mut)">'
+        return '<span style="display:flex;align-items:center;gap:5px;font-family:var(--sans);font-size:13px;color:var(--mut)">'
              + '<span style="width:8px;height:8px;border-radius:50%;background:' + CAT_COL[name] + ';display:inline-block;flex-shrink:0"></span>'
              + name.charAt(0).toUpperCase() + name.slice(1) + '</span>';
       }).join('')
-    + '<span style="margin-left:auto;font-family:var(--sans);font-size:11px;color:var(--dim)">'
+    + '<span style="margin-left:auto;font-family:var(--sans);font-size:13px;color:var(--dim)">'
     + S.cmap.nodes.length + ' nodes · ' + S.cmap.edges.length + ' edges</span>'
-    + '<span style="font-family:var(--sans);font-size:11px;color:var(--dim)">drag to rearrange · click to focus</span>'
+    + '<span style="font-family:var(--sans);font-size:13px;color:var(--dim)">drag to rearrange · click to focus</span>'
     + '</div>';
 
-  var canvasWrap = '<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;border:1px solid var(--brd2);box-shadow:0 24px 70px rgba(0,0,0,.34);border-radius:10px">'
+  var canvasWrap = '<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;border:1px solid var(--brd2);border-radius:0">'
     + '<div id="cmap-live" style="width:100%;min-height:420px"></div>'
     + '</div>';
 
@@ -5274,7 +5270,7 @@ function renderMapDetail() {
   }).filter(Boolean);
 
   var nbHtml = nbrs.length ? '<div style="margin-top:12px">'
-    + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Relations (' + nbrs.length + ')</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Relations (' + nbrs.length + ')</p>'
     + '<div style="display:flex;flex-wrap:wrap;gap:6px">'
     + nbrs.map(function(nb) {
         var nc = CAT_COL[nb.node.category]||'#888';
@@ -5282,8 +5278,8 @@ function renderMapDetail() {
         return '<button onclick="selectNode(\'' + esc(jsEsc(nb.node.id)) + '\')" '
              + 'style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;border-radius:20px;'
              + 'border:1px solid ' + _tint(nc, 19) + ';background:' + _tint(nc, 5) + ';cursor:pointer;font-family:var(--sans);'
-             + 'font-size:12px;color:var(--tx);transition:background .15s">'
-             + '<span style="color:var(--mut);font-size:10px">' + esc(arrow) + ' ' + esc(nb.label) + '</span>'
+             + 'font-size:13px;color:var(--tx);transition:background .15s">'
+             + '<span style="color:var(--mut);font-size:13px">' + esc(arrow) + ' ' + esc(nb.label) + '</span>'
              + '<span style="width:6px;height:6px;border-radius:50%;background:' + nc + ';flex-shrink:0"></span>'
              + '<span style="color:' + nc + ';font-weight:600">' + esc(nb.node.label) + '</span>'
              + '</button>';
@@ -5293,13 +5289,13 @@ function renderMapDetail() {
   var desc = selNode.desc || selNode.description || '';
   var descHtml = desc ? '<p class="math-rich" style="font-family:var(--serif);font-size:14px;color:var(--mut);line-height:1.65;margin-top:8px;font-style:italic">' + _mathNormalize(desc) + '</p>' : '';
 
-  return '<div class="card math-rich" style="border-left:3px solid '+selCol+';box-shadow:0 12px 30px rgba(0,0,0,.18);margin-bottom:14px">'
+  return '<div class="card math-rich" style="border-left:3px solid '+selCol+';margin-bottom:14px">'
     + '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">'
     + '<div style="flex:1;min-width:0">'
     + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">'
     + '<strong style="font-family:var(--serif);font-size:17px;color:var(--tx)">' + esc(selNode.label) + '</strong>'
     + badge(selNode.category, selCol)
-    + (nbrs.length ? '<span style="font-family:var(--sans);font-size:11px;color:var(--dim)">' + nbrs.length + ' connection' + (nbrs.length!==1?'s':'') + '</span>' : '')
+    + (nbrs.length ? '<span style="font-family:var(--sans);font-size:13px;color:var(--dim)">' + nbrs.length + ' connection' + (nbrs.length!==1?'s':'') + '</span>' : '')
     + '</div>'
     + descHtml + nbHtml
     + '</div>'
@@ -5464,10 +5460,8 @@ function lmDraw() {
   var zx=LM.zoom.x, zy=LM.zoom.y, zk=LM.zoom.k;
 
   ctx.clearRect(0,0,W,H);
-  // Whitewashed Aegean wash — sunlit limestone fading to a faint sea haze.
-  var bg=ctx.createLinearGradient(0,0,0,H);
-  bg.addColorStop(0,P.bg0); bg.addColorStop(1,P.bg1);
-  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  // C20-T3: a flat ground; the presentation standard allows no gradients.
+  ctx.fillStyle=P.bg0; ctx.fillRect(0,0,W,H);
 
   // Faint, sparse dot grid — gentle structure without clutter (airy).
   ctx.fillStyle=P.grid;
@@ -5543,13 +5537,9 @@ function lmDraw() {
       ctx.strokeStyle=n.col+'3a'; ctx.lineWidth=2; ctx.stroke();
     }
 
-    // soft sun-shadow beneath the disc, then a whitewashed fill tinted by category
+    // C20-T3: a flat fill tinted by category; no shadow, no gradient.
     ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
-    ctx.shadowColor='rgba(40,72,92,0.20)'; ctx.shadowBlur=(isSel||isHov)?16:9; ctx.shadowOffsetY=3;
-    var rg=ctx.createRadialGradient(n.x-n.r*.4,n.y-n.r*.5,n.r*0.1,n.x,n.y,n.r);
-    rg.addColorStop(0,P.core); rg.addColorStop(1,lmTint(n.col, P.mix, P.mixTo));
-    ctx.fillStyle=rg; ctx.fill();
-    ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+    ctx.fillStyle=lmTint(n.col, P.mix, P.mixTo); ctx.fill();
 
     // category-color rim
     ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
@@ -5711,13 +5701,13 @@ function renderToday() {
       ? (function() {
           var col = readiness.pct >= 80 ? 'var(--good)' : readiness.pct >= 55 ? 'var(--partial)' : 'var(--bad)';
           var gapText = readiness.gaps.length
-            ? '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin-top:6px">Untested: ' + readiness.gaps.map(function(g) { return esc(g); }).join(' · ') + '</p>'
+            ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:6px">Untested: ' + readiness.gaps.map(function(g) { return esc(g); }).join(' · ') + '</p>'
             : '';
           var weakText = readiness.weakTopics.length
-            ? '<p style="font-family:var(--sans);font-size:11.5px;color:var(--warn);margin-top:4px">Weak: ' + readiness.weakTopics.map(function(t) { return esc(t); }).join(' · ') + '</p>'
+            ? '<p style="font-family:var(--sans);font-size:13px;color:var(--warn);margin-top:4px">Weak: ' + readiness.weakTopics.map(function(t) { return esc(t); }).join(' · ') + '</p>'
             : '';
           return '<div class="card" style="margin-bottom:14px">'
-            + '<div class="rowsb" style="margin-bottom:8px"><p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Exam Readiness</p>'
+            + '<div class="rowsb" style="margin-bottom:8px"><p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Exam Readiness</p>'
             + '<span style="font-family:var(--sans);font-size:22px;font-weight:700;color:' + col + '">' + readiness.pct + '%</span></div>'
             + '<div class="prog" style="margin-bottom:6px"><div class="pf" style="width:' + readiness.pct + '%;background:' + col + '"></div></div>'
             + readinessProvenanceHTML(readiness, '11.5px')
@@ -5729,14 +5719,14 @@ function renderToday() {
       ? '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--warn)">'
         + '<div class="rowsb"><div>'
         + '<p style="font-family:var(--sans);font-size:14px;font-weight:700;color:var(--warn)">Exam in ' + Math.max(0, plan.days) + ' day' + (Math.max(0, plan.days) === 1 ? '' : 's') + '</p>'
-        + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:2px">Target retention ' + Math.round(plan.retention * 100) + '% · daily new cap ' + cap + (plan.cram ? ' · cram mode' : '') + '</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:2px">Target retention ' + Math.round(plan.retention * 100) + '% · daily new cap ' + cap + (plan.cram ? ' · cram mode' : '') + '</p>'
         + '</div><button class="btn bg btn-sm" onclick="setTab(\'settings\')">Adjust</button></div>'
         + '</div>'
       : '';
     var statsGrid = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">'
       + '<div class="today-stat"><p class="today-sv" style="color:var(--warn)">' + dueCount + '</p><p class="today-sl">Due</p></div>'
       + '<div class="today-stat"><p class="today-sv" style="color:var(--info)">' + newCount + '</p><p class="today-sl">New</p></div>'
-      + '<div class="today-stat"><p class="today-sv" style="color:' + retCol + '">' + retLabel + '</p><p class="today-sl" style="font-size:9px">' + retSub + '</p></div>'
+      + '<div class="today-stat"><p class="today-sv" style="color:' + retCol + '">' + retLabel + '</p><p class="today-sl" style="font-size:13px">' + retSub + '</p></div>'
       + '</div>';
 
     var weakStr = insights.weakTopics.length
@@ -5771,13 +5761,13 @@ function renderToday() {
         + '<button class="btn bp" style="padding:14px 40px;font-size:16px" onclick="startTodaySession(\'standard\')">'
         + '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="margin-right:7px;vertical-align:middle"><polygon points="5 3 19 12 5 21 5 3"/></svg>'
         + 'Start focus session</button>'
-        + (sessionDesc ? '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:10px">' + esc(sessionDesc) + '</p>' : '')
+        + (sessionDesc ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:10px">' + esc(sessionDesc) + '</p>' : '')
         + '<div class="row" style="gap:8px;justify-content:center;margin-top:12px">'
         + '<button class="btn bg btn-sm" onclick="startTodaySession(\'quick\')" title="~8 items">Quick</button>'
         + '<button class="btn bg btn-sm" onclick="startTodaySession(\'standard\')" title="~16 items">Standard</button>'
         + '<button class="btn bg btn-sm" onclick="startTodaySession(\'deep\')" title="~30 items">Deep</button>'
         + '</div>'
-        + '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);margin-top:8px">Warm-up → interleaved recall → consolidation of misses</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:8px">Warm-up → interleaved recall → consolidation of misses</p>'
         + '</div>';
     } else {
       startArea = '<div style="text-align:center;padding:32px 0">'
@@ -5800,14 +5790,14 @@ function renderToday() {
   var phase = _todayPhaseLabel();
   var phaseCol = phase === 'Warm-up' ? 'var(--info)' : phase === 'Consolidate' ? 'var(--bad)' : 'var(--acc)';
   var progressBar = '<div class="rowsb" style="margin-bottom:8px">'
-    + '<span style="font-family:var(--sans);font-size:11px;font-weight:700;color:' + phaseCol + ';text-transform:uppercase;letter-spacing:.07em">' + phase + '</span>'
-    + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut)">⏱ ' + _todayElapsedLabel() + '</span>'
+    + '<span style="font-family:var(--sans);font-size:13px;font-weight:700;color:' + phaseCol + ';text-transform:uppercase;letter-spacing:.07em">' + phase + '</span>'
+    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">⏱ ' + _todayElapsedLabel() + '</span>'
     + '</div>'
     + '<div class="row" style="margin-bottom:16px;gap:8px">'
     + '<div class="prog" style="flex:1"><div class="pf" style="width:' + progress + '%;background:' + phaseCol + '"></div></div>'
-    + '<span style="font-family:var(--sans);font-size:12px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
+    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
     + '</div>'
-    + (S.todayNotice ? '<p role="status" style="font-family:var(--sans);font-size:12px;color:var(--mut);margin:-8px 0 14px">' + esc(S.todayNotice) + '</p>' : '');
+    + (S.todayNotice ? '<p role="status" style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:-8px 0 14px">' + esc(S.todayNotice) + '</p>' : '');
 
   // ── Quiz item ────────────────────────────────────────────────────────────
   if (todayItem.type === 'quiz') {
@@ -5817,7 +5807,7 @@ function renderToday() {
       + '<div style="margin-bottom:10px">'
       + (tq.topic ? badge(tq.topic, 'var(--info)') : '')
       + (tq.sourceSection ? _srcCiteLink(tq.sourceSection, tq.sourceDoc, tq.sourceSectionId) : '')
-      + '<span style="float:right;font-family:var(--sans);font-size:10.5px;color:var(--mut);background:var(--warn-t);padding:2px 8px;border-radius:10px;border:1px solid rgba(180,83,9,.2)">Targeted Q</span>'
+      + '<span style="float:right;font-family:var(--sans);font-size:13px;color:var(--mut);background:var(--warn-t);padding:2px 8px;border-radius:10px;border:1px solid rgba(180,83,9,.2)">Targeted Q</span>'
       + '</div>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:19px;font-style:italic;line-height:1.7">' + _mathNormalize(tq.question) + '</p>'
       + '</div>';
@@ -5828,7 +5818,7 @@ function renderToday() {
         + '<div class="card" style="border-left:3px solid var(--gold)">'
         + '<div class="row" style="margin-bottom:10px;gap:8px">'
         + '<div style="width:7px;height:7px;border-radius:50%;background:var(--gold);animation:pulse 1s ease-in-out infinite;flex-shrink:0"></div>'
-        + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Grading</span>'
+        + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em">Grading</span>'
         + '</div>'
         + '<p id="today-grade-stream" class="math-rich" aria-live="polite" aria-atomic="true" style="font-family:var(--serif);font-size:15px;line-height:1.7;min-height:40px">' + _mathNormalize(prevText || '•••') + '</p>'
         + '</div>';
@@ -5842,26 +5832,26 @@ function renderToday() {
       itemHTML = qCard
         + '<div class="card" style="border-left:3px solid ' + tcol + '">'
         + '<div class="row" style="margin-bottom:12px">' + tPips
-        + '<span style="font-family:var(--sans);font-size:12px;color:' + tcol + ';font-weight:600;margin-left:8px;text-transform:uppercase;letter-spacing:.06em">' + tLabel + '</span>'
+        + '<span style="font-family:var(--sans);font-size:13px;color:' + tcol + ';font-weight:600;margin-left:8px;text-transform:uppercase;letter-spacing:.06em">' + tLabel + '</span>'
         + '</div>'
         + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;line-height:1.7;margin-bottom:12px">' + _mathNormalize(S.todayResult.feedback) + '</p>'
         + '<div style="padding:10px 14px;background:var(--card);border-radius:7px;border:1px solid var(--brd);margin-bottom:10px">'
-        + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Your answer</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Your answer</p>'
         + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.65">' + _mathNormalize(S.todayAns || '') + '</p>'
         + '</div>'
         + '<div style="padding:10px 14px;background:var(--card2);border-radius:7px;border:1px solid var(--brd)">'
-        + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Reference answer</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Reference answer</p>'
         + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.65">' + _mathNormalize(S.todayResult.modelAnswer || '') + '</p>'
         + '</div>'
         + (S.todayResult.keyIdea ? '<div style="margin-top:10px;padding:10px 14px;background:var(--acc-t);border-radius:7px;border-left:3px solid var(--gold)">'
-          + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--gold);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Key idea</p>'
+          + '<p style="font-family:var(--sans);font-size:13px;color:var(--gold);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Key idea</p>'
           + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.7">' + _mathNormalize(S.todayResult.keyIdea) + '</p>'
           + '</div>' : '')
         + '<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">'
         + '<button class="btn bp" onclick="todayNextQ()">Continue &rarr;</button>'
         + (S.missedQOffer ? '<button class="btn bg btn-sm" style="color:var(--acc);border-color:var(--acc-b)" onclick="addMissedToReview()">+ Add to review deck</button>' : '')
         + '<div style="flex:1"></div>'
-        + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);align-self:center">Override:</span>'
+        + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);align-self:center">Override:</span>'
         + [0,1,2,3].map(function(s) {
             var cols = ['var(--bad)','var(--partial)','var(--teal)','var(--good)'];
             var isAct = S.todayResult && S.todayResult.score === s;
@@ -5887,7 +5877,7 @@ function renderToday() {
   if (!fc) { S.todayIdx++; render(); return ''; }
   var leechHTML = isLeechCard(fc) ? '<div class="card" style="border-left:3px solid var(--warn);margin-bottom:14px">'
     + '<div class="rowsb"><div><p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--warn)">Leech card</p>'
-    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:2px">' + _leechLapses(fc) + ' lapses' + (fc.leechAckLapses ? ' since it was last rephrased' : '') + ' — it keeps slipping. Rephrase it, edit it, or suspend it.</p></div>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:2px">' + _leechLapses(fc) + ' lapses' + (fc.leechAckLapses ? ' since it was last rephrased' : '') + ' — it keeps slipping. Rephrase it, edit it, or suspend it.</p></div>'
     + '<div class="row" style="gap:6px;flex-wrap:wrap">'
     + '<button class="btn bg btn-sm" style="color:var(--acc)" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button>'
     + '<button class="btn bg btn-sm" onclick="editCardStart(' + fc.id + ');setTab(\'cards\')">Edit</button>'
@@ -5898,7 +5888,7 @@ function renderToday() {
   var isNew = !fc.fsrs || !fc.fsrs.reps;
   progressBar = '<div class="row" style="margin-bottom:16px;gap:8px">'
     + '<div class="prog" style="flex:1"><div class="pf" style="width:' + progress + '%;background:var(--acc)"></div></div>'
-    + '<span style="font-family:var(--sans);font-size:12px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
+    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + S.todayIdx + ' / ' + S.todayQ.length + '</span>'
     + (isNew ? '<span class="bdg bdg-neutral">New</span>' : '')
     + '</div>';
 
@@ -5917,7 +5907,7 @@ function renderToday() {
       } catch(e) {}
     }
 
-    cardHTML = '<div style="background:var(--card2);border:1px solid var(--acc-b);border-radius:var(--radius-lg);padding:24px 28px;margin-bottom:14px;box-shadow:var(--shadow-sm)">'
+    cardHTML = '<div style="background:var(--card2);border:1px solid var(--acc-b);border-radius:var(--radius-lg);padding:24px 28px;margin-bottom:14px">'
       + '<div style="margin-bottom:12px">'
       + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
       + (fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '')
@@ -5957,7 +5947,7 @@ function renderToday() {
       + '<div class="fc-inner"><div class="fc-front">'
       + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
       + '<p class="math-rich" style="font-family:var(--serif);font-size:20px;font-style:italic;text-align:center;line-height:1.6;margin:14px 0 0;max-width:480px">' + _mathNormalize(fc.front) + '</p>'
-      + '<p style="color:var(--dim);font-family:var(--sans);font-size:12px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
+      + '<p style="color:var(--dim);font-family:var(--sans);font-size:13px;margin-top:18px;letter-spacing:.05em;text-transform:uppercase">click to reveal</p>'
       + '</div></div></div></div>';
   }
 
@@ -5982,7 +5972,7 @@ function renderStats() {
     var td = insights.trend.delta;
     var tCol = td > 0 ? 'var(--good)' : td < 0 ? 'var(--bad)' : 'var(--mut)';
     var tArrow = td > 0 ? '&#x25B2; +' : td < 0 ? '&#x25BC; ' : '= ';
-    trendHTML = '<p style="font-family:var(--sans);font-size:11px;color:' + tCol + ';margin-top:3px">'
+    trendHTML = '<p style="font-family:var(--sans);font-size:13px;color:' + tCol + ';margin-top:3px">'
       + tArrow + td + '% vs prior</p>';
   }
   var accCard = '<div class="sc"><p class="sv" style="color:' + accCol + '">' + insights.accuracy + '%</p><p class="sl">Accuracy</p>' + trendHTML + '</div>';
@@ -5993,7 +5983,7 @@ function renderStats() {
     + scard(eligibleCards.length ? mastered + '/' + eligibleCards.length : '—', 'Cards Mastered', 'var(--violet)')
     + scard(streakDisplay, 'Streak', 'var(--warm)')
     + '</div>';
-  var masteryProvenance = '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:-8px 0 16px">'
+  var masteryProvenance = '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:-8px 0 16px">'
     + esc(_scopeInfo().label) + ' · ' + mastered + '/' + eligibleCards.length + ' eligible cards · '
     + esc(masteryRuleText()) + '</p>';
 
@@ -6001,7 +5991,7 @@ function renderStats() {
   var redoBtn = mistakeCount >= 2 ? '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--warn)">'
     + '<div class="rowsb"><div>'
     + '<p style="font-family:var(--sans);font-weight:600;font-size:14px;color:var(--warn)">Mistakes to review</p>'
-    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:2px">' + mistakeCount + ' low-score answers in history</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:2px">' + mistakeCount + ' low-score answers in history</p>'
     + '</div><button class="btn bno btn-sm" onclick="redoMistakes()">Redo mistakes</button></div></div>' : '';
 
   if (!insights.attempts) return header + grid + masteryProvenance + redoBtn + empty(SVG_ICONS.chart, 'No data yet', 'Complete some quiz questions to start tracking progress and weaknesses');
@@ -6061,7 +6051,7 @@ function renderStats() {
           return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd)">'
             + '<div style="font-family:var(--sans);font-size:14px;min-width:0">'
             + '<span style="color:var(--tx);font-weight:500">' + esc(item.topic) + '</span>'
-            + '<span style="color:var(--bad);margin-left:10px;font-size:12px">' + item.accuracy + '%</span>'
+            + '<span style="color:var(--bad);margin-left:10px;font-size:13px">' + item.accuracy + '%</span>'
             + '</div>'
             + '<button class="btn bp btn-sm" style="flex-shrink:0" onclick="practiceWeakTopic(\'' + esc(jsEsc(item.topic)) + '\')">Practice</button>'
             + '</div>';
@@ -6116,19 +6106,19 @@ function renderSolve() {
     var r = S.solveResult;
     var steps = (r.steps || []).map(function(s, i) {
       return '<div style="display:flex;gap:11px;margin-bottom:12px">'
-        + '<span style="flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-family:var(--sans);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</span>'
+        + '<span style="flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-family:var(--sans);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</span>'
         + '<p class="math-rich" style="font-family:var(--serif);font-size:14.5px;line-height:1.65;color:var(--tx)">' + _mathNormalize(s) + '</p></div>';
     }).join('');
     var card = '<div class="card" style="margin-bottom:14px">'
       + '<div class="rowsb" style="margin-bottom:10px"><p style="font-family:var(--sans);font-size:14px;font-weight:700;color:var(--tx)">Worked solution</p>'
       + '<button class="btn bg btn-sm" onclick="S.solveResult=null;render()">New problem</button></div>'
-      + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:14px;white-space:pre-wrap">' + esc(r.problem || '') + '</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:14px;white-space:pre-wrap">' + esc(r.problem || '') + '</p>'
       + steps
       + '<div style="padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:8px;margin:8px 0 10px">'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Answer</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Answer</p>'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:15px;line-height:1.6;color:var(--tx)">' + _mathNormalize(r.answer || '') + '</p></div>'
       + (r.verification ? '<div style="padding:10px 14px;border-left:3px solid var(--acc);background:var(--card)">'
-          + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;font-weight:700">Self-check</p>'
+          + '<p style="font-family:var(--sans);font-size:13px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;font-weight:700">Self-check</p>'
           + '<p class="math-rich" style="font-family:var(--serif);font-size:13.5px;line-height:1.6;color:var(--mut)">' + _mathNormalize(r.verification) + '</p></div>' : '')
       + '<button class="btn bg btn-sm" style="margin-top:14px" onclick="addSolveToReview()">+ Add to review deck</button>'
       + '</div>';
@@ -6136,8 +6126,8 @@ function renderSolve() {
   }
 
   var scopeNote = S.docs.length
-    ? '<p style="font-family:var(--sans);font-size:12px;color:var(--dim);margin-top:10px">Your current scope notes are used as context when relevant.</p>'
-    : '<p style="font-family:var(--sans);font-size:12px;color:var(--dim);margin-top:10px">Tip: upload notes in Library to ground solutions in your course’s methods.</p>';
+    ? '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:10px">Your current scope notes are used as context when relevant.</p>'
+    : '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:10px">Tip: upload notes in Library to ground solutions in your course’s methods.</p>';
   var form = '<div class="card"><p class="sh" style="margin-bottom:10px">Enter a problem</p>'
     + '<textarea class="inp" id="solve-in" placeholder="Paste or type a problem to solve step by step…" style="height:150px;margin-bottom:12px">' + esc(S.solveInput || '') + '</textarea>'
     + '<button class="btn bp" onclick="startSolve()">Solve step by step</button>'
@@ -6192,15 +6182,15 @@ function renderSettings() {
         var isAct = m.id === S.cfg.activeModel;
         var usage = (S.cfg.usage[m.id] || 0);
         return '<div class="mc' + (isAct?' card-hi':'') + (!avail?' locked':'') + '"'
-             + ' style="' + (isAct ? 'border-color:'+m.col+';box-shadow:0 0 0 1px '+_tint(m.col, 13)+';' : '') + '"'
+             + ' style="' + (isAct ? 'border-color:var(--accent);' : '') + '"'
              + (avail ? ' onclick="selectModel(\'' + m.id + '\')"' : '') + '>'
-             + (isAct ? '<div style="position:absolute;top:10px;right:10px;width:7px;height:7px;border-radius:50%;background:'+m.col+';box-shadow:0 0 7px '+m.col+'"></div>' : '')
+             + (isAct ? '<div style="position:absolute;top:10px;right:10px;width:7px;height:7px;border-radius:50%;background:'+m.col+'"></div>' : '')
              + (!avail && !isDead ? '<span class="mc-lock" style="right:' + (isAct ? '26px' : '12px') + '" title="Needs an API key for this provider">' + SVG_ICONS.lock + '</span>' : '')
              + '<p style="font-family:var(--sans);font-weight:600;font-size:14px;color:var(--tx);margin-bottom:3px;padding-right:22px">' + esc(m.name) + '</p>'
-             + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:4px">' + (providerLabel[m.prov] || m.prov) + ' &middot; ' + m.tier + '</p>'
-             + '<p style="font-family:var(--sans);font-size:12px;color:var(--dim)">' + esc(m.desc) + '</p>'
-             + (isDead ? '<p style="font-family:var(--sans);font-size:11px;color:var(--bad);margin-top:4px">Not found on provider</p>' : '')
-             + (usage > 0 ? '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:6px">' + usage.toLocaleString() + ' tokens</p>' : '')
+             + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:4px">' + (providerLabel[m.prov] || m.prov) + ' &middot; ' + m.tier + '</p>'
+             + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim)">' + esc(m.desc) + '</p>'
+             + (isDead ? '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin-top:4px">Not found on provider</p>' : '')
+             + (usage > 0 ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:6px">' + usage.toLocaleString() + ' tokens</p>' : '')
              + '</div>';
       }).join('')
     + '</div>'
@@ -6282,7 +6272,7 @@ function renderSettings() {
     + '</div>'
     + '<div class="tog" onclick="toggleFallback()" style="background:' + (tog?'var(--gold)':'var(--brd2)') + '">'
     + '<div class="tog-knob" style="left:' + (tog?'22px':'3px') + '"></div></div></div>'
-    + (tog && fbOrder ? '<p style="font-family:var(--sans);font-size:12px;color:var(--dim);margin-top:10px;padding-top:10px;border-top:1px solid var(--brd)">Order: ' + esc(am.short) + ' \u2192 ' + esc(fbOrder) + '</p>' : '')
+    + (tog && fbOrder ? '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:10px;padding-top:10px;border-top:1px solid var(--brd)">Order: ' + esc(am.short) + ' \u2192 ' + esc(fbOrder) + '</p>' : '')
     + '</div>'
 
     + (function() {
@@ -6293,14 +6283,14 @@ function renderSettings() {
         ];
         var cur = S.cfg.routingMode || 'hybrid';
         return '<div class="card" style="margin-bottom:16px"><p class="sh">Model routing</p>'
-          + (cur === 'offline' && modelRole(am) !== 'local' ? '<p role="note" style="font-family:var(--sans);font-size:12px;color:var(--warn);margin-bottom:10px">Your chosen model, ' + esc(am.name) + ', is a cloud model, so notes are sent to it. Endpoint-first only changes the fallback order.</p>' : '')
-          + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:12px">Your chosen model always answers first when it has a key. These settings only order the fallbacks, which stay within your chosen model\u2019s catalogue tier (not a price guarantee), and Studium tells you whenever another model answered.</p>'
+          + (cur === 'offline' && modelRole(am) !== 'local' ? '<p role="note" style="font-family:var(--sans);font-size:13px;color:var(--warn);margin-bottom:10px">Your chosen model, ' + esc(am.name) + ', is a cloud model, so notes are sent to it. Endpoint-first only changes the fallback order.</p>' : '')
+          + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:12px">Your chosen model always answers first when it has a key. These settings only order the fallbacks, which stay within your chosen model\u2019s catalogue tier (not a price guarantee), and Studium tells you whenever another model answered.</p>'
           + modes.map(function(m) {
               var active = cur === m.id;
               return '<label style="display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;cursor:pointer">'
                 + '<input type="radio" name="routing-mode" value="' + m.id + '" ' + (active ? 'checked' : '') + ' onchange="S.cfg.routingMode=this.value;saveCfg();render()" style="margin-top:3px;accent-color:var(--acc)">'
                 + '<div><p style="font-family:var(--sans);font-size:14px;font-weight:' + (active ? '700' : '400') + ';color:' + (active ? 'var(--acc)' : 'var(--tx)') + '">' + esc(m.label) + '</p>'
-                + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">' + esc(m.desc) + '</p></div>'
+                + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + esc(m.desc) + '</p></div>'
                 + '</label>';
             }).join('')
           + '</div>';
@@ -6310,21 +6300,21 @@ function renderSettings() {
         var cur = S.cfg.persona || 'tutor';
         var order = ['tutor', 'socratic', 'concise', 'rigorous', 'encouraging'];
         return '<div class="card" style="margin-bottom:16px"><p class="sh">Study style</p>'
-          + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:12px">How the tutor generates questions, grades, and explains. Applies across every session.</p>'
+          + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:12px">How the tutor generates questions, grades, and explains. Applies across every session.</p>'
           + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">'
           + order.map(function(id) {
               var p = PERSONAS[id]; var active = cur === id;
               return '<button class="btn btn-sm" onclick="S.cfg.persona=\'' + id + '\';saveCfg();render()" style="padding:6px 12px;background:' + (active ? 'var(--acc)' : 'var(--card)') + ';color:' + (active ? '#fff' : 'var(--tx)') + ';border:1.5px solid ' + (active ? 'var(--acc)' : 'var(--brd)') + '">' + esc(p.name) + '</button>';
             }).join('')
           + '</div>'
-          + '<p style="font-family:var(--sans);font-size:11.5px;color:var(--dim);margin-bottom:16px">' + esc((PERSONAS[cur] || PERSONAS.tutor).sys) + '</p>'
+          + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-bottom:16px">' + esc((PERSONAS[cur] || PERSONAS.tutor).sys) + '</p>'
           + '<div class="row" style="gap:10px;flex-wrap:wrap">'
-          + '<div style="flex:1;min-width:160px"><p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:5px">Your level (optional)</p>'
+          + '<div style="flex:1;min-width:160px"><p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:5px">Your level (optional)</p>'
           + '<input class="inp" placeholder="e.g. first-year undergrad" value="' + esc(S.profile.level || '') + '" onchange="S.profile.level=this.value.trim();saveProfile()"></div>'
-          + '<div style="flex:1;min-width:160px"><p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:5px">Your goal (optional)</p>'
+          + '<div style="flex:1;min-width:160px"><p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:5px">Your goal (optional)</p>'
           + '<input class="inp" placeholder="e.g. ace the final" value="' + esc(S.profile.goal || '') + '" onchange="S.profile.goal=this.value.trim();saveProfile()"></div>'
           + '</div>'
-          + '<p style="font-family:var(--sans);font-size:11.5px;color:var(--dim);margin-top:10px">Level and goal are woven into prompts so questions and feedback fit you.</p>'
+          + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:10px">Level and goal are woven into prompts so questions and feedback fit you.</p>'
           + '</div>';
       })()
 
@@ -6335,7 +6325,7 @@ function renderSettings() {
     + keyRow('Google AI', 'googleKey', 'AIza\u2026')
     + keyRow('OpenAI-compatible Base URL', 'openaiCompatibleBaseUrl', 'https://openrouter.ai/api/v1', 'text')
     + keyRow('OpenAI-compatible API Key', 'openaiCompatibleKey', 'sk-or-…')
-    + '<div style="padding:10px 14px;background:var(--card2);border-radius:8px;font-family:var(--sans);font-size:12px;color:var(--dim)">Free models work through an OpenAI-compatible endpoint such as OpenRouter. API keys are stored in your macOS Keychain, and the base URL is kept locally for convenience.</div>'
+    + '<div style="padding:10px 14px;background:var(--card2);border-radius:8px;font-family:var(--sans);font-size:13px;color:var(--dim)">Free models work through an OpenAI-compatible endpoint such as OpenRouter. API keys are stored in your macOS Keychain, and the base URL is kept locally for convenience.</div>'
     + '</div>'
 
     + usageHTML
@@ -6347,7 +6337,7 @@ function renderSettings() {
     + '<input class="inp" type="date" value="' + esc(S.meta.examDate || '') + '" onchange="S.meta.examDate=this.value||null;saveMeta();render()"></div>'
     + (S.meta.examDate ? '<button class="btn bg btn-sm" onclick="S.meta.examDate=null;saveMeta();render()">Clear</button>' : '')
     + '</div>'
-    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:10px">' + esc(examStatus) + '</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:10px">' + esc(examStatus) + '</p>'
     + '</div>'
 
     + '<div class="card" style="margin-bottom:16px">'
@@ -6388,13 +6378,13 @@ function _renderDiagResults() {
     return '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:13px;align-items:baseline">'
       + '<span style="width:14px;flex-shrink:0;text-align:center">' + icon(c.state) + '</span>'
       + '<span style="flex:1;color:var(--tx)">' + esc(c.label) + '</span>'
-      + '<span style="color:var(--mut);font-size:12px;text-align:right">' + esc(c.detail || '') + '</span>'
+      + '<span style="color:var(--mut);font-size:13px;text-align:right">' + esc(c.detail || '') + '</span>'
       + '</div>';
   }).join('');
   var nBad = (d.checks || []).filter(function (c) { return c.state === 'bad'; }).length;
   var nWarn = (d.checks || []).filter(function (c) { return c.state === 'warn'; }).length;
   var summaryCol = nBad ? 'var(--bad)' : nWarn ? 'var(--partial)' : 'var(--good)';
-  var summary = '<p style="font-family:var(--sans);font-size:12px;color:' + summaryCol + ';font-weight:700;margin-top:10px">'
+  var summary = '<p style="font-family:var(--sans);font-size:13px;color:' + summaryCol + ';font-weight:700;margin-top:10px">'
     + (nBad ? nBad + ' problem' + (nBad === 1 ? '' : 's') + ' found' : nWarn ? 'Checks completed with ' + nWarn + ' note' + (nWarn === 1 ? '' : 's') : 'All systems green') + '</p>';
   return '<div>' + rows + '</div>' + summary;
 }
@@ -6605,7 +6595,7 @@ function _miniStat(val, lbl, col) {
   var textual = !/\d/.test(String(val)) && String(val).length > 3;
   return '<div style="background:var(--card);border:1px solid var(--brd);border-radius:var(--radius);padding:10px 16px;text-align:center;min-width:70px;display:flex;flex-direction:column;justify-content:center">'
     + '<p style="font-family:var(--sans);font-size:' + (textual ? '14px' : '20px') + ';font-weight:700;color:' + (textual ? 'var(--mut)' : col) + ';line-height:' + (textual ? '20px' : '1') + '">' + esc(val) + '</p>'
-    + '<p style="font-family:var(--sans);font-size:10px;color:var(--mut);margin-top:4px;text-transform:uppercase;letter-spacing:.06em;font-weight:700">' + esc(lbl) + '</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px;text-transform:uppercase;letter-spacing:.06em;font-weight:700">' + esc(lbl) + '</p>'
     + '</div>';
 }
 
@@ -6613,7 +6603,7 @@ function _miniStat(val, lbl, col) {
 function renderDrill() {
   var back = '<div class="rowsb" style="margin-bottom:20px">'
     + '<div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Study modes</button>'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:13px">&#x2190; Study modes</button>'
     + '<p class="ph" style="margin:0">Practice recall</p></div>'
     + '</div>';
   return back + renderQuiz();
@@ -7335,7 +7325,7 @@ function _greHomeBanner() {
 }
 function _greBack() {
   return '<div class="rowsb" style="margin-bottom:20px"><div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Study modes</button>'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:13px">&#x2190; Study modes</button>'
     + '<p class="ph" style="margin:0">GRE Mathematics</p></div></div>';
 }
 function renderGRE() {
@@ -7405,7 +7395,7 @@ function renderGREProgress() {
       + '<p class="mode-meta">' + ar + ' · ' + x.seen + ' items</p></div>';
   }).join('');
   var weak = a.topics.filter(function(r) { return r.topic !== '(untagged)' && r.seen; }).slice(0, 5).map(function(r) {
-    return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12.5px"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
+    return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:13px"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
       + '<button class="btn bg btn-sm" onclick="startGREDrill(\'repair\',{topic:' + esc(JSON.stringify(r.topic)) + '})">Repair</button></div>';
   }).join('');
   return head + '<div class="card"><p class="mode-meta">' + log.length + ' set' + (log.length === 1 ? '' : 's') + ' · ' + items + ' items answered · '
@@ -8050,8 +8040,8 @@ function renderQuantNewTheme() {
     + '<b style="color:var(--acc)">' + esc(t) + '</b> shows up in your problem bank but isn’t in your '
     + '<code>Quant_Themes.tex</code> refresher'
     + (news.length > 1 ? ' <span style="color:var(--mut)">(+' + (news.length - 1) + ' more after this)</span>' : '') + '.</p>'
-    + (reading ? '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin-top:6px;line-height:1.5">📖 ' + esc(reading) + '</p>' : '')
-    + '<input class="inp" id="quant-theme-note" placeholder="One-line note: the trigger/cue that signals this theme (optional)" style="margin:10px 0 8px;font-size:12.5px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();noteQuantTheme(' + arg + ');}">'
+    + (reading ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:6px;line-height:1.5">📖 ' + esc(reading) + '</p>' : '')
+    + '<input class="inp" id="quant-theme-note" placeholder="One-line note: the trigger/cue that signals this theme (optional)" style="margin:10px 0 8px;font-size:13px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();noteQuantTheme(' + arg + ');}">'
     + '<div class="row" style="gap:8px">'
     + '<button class="btn bp btn-sm" onclick="noteQuantTheme(' + arg + ')">Note it down →</button>'
     + '<button class="btn bg btn-sm" onclick="dismissQuantTheme(' + arg + ')">Skip</button>'
@@ -8107,15 +8097,15 @@ function _prepAssess() {
 function renderPrepToday() {
   var t = _prepToday();
   var chip = function (txt, col) {
-    return '<span style="font-family:var(--sans);font-size:11px;font-weight:600;color:' + (col || 'var(--acc)')
+    return '<span style="font-family:var(--sans);font-size:13px;font-weight:600;color:' + (col || 'var(--acc)')
       + ';background:var(--card2);border:1px solid var(--brd);border-radius:10px;padding:2px 9px">' + esc(txt) + '</span>';
   };
   var extLink = function (nm, url) {
     return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--acc);font-weight:600;text-decoration:none">' + nm + ' ↗</a>';
   };
   var daily = '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--brd)">'
-    + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Daily protocol</p>'
-    + '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:2px 0;line-height:1.7">'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Daily protocol</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:2px 0;line-height:1.7">'
     + '<b style="color:var(--tx)">①</b> Warm-up — ' + extLink('Zetamac', 'https://arithmetic.zetamac.com/') + ' + ' + extLink('Figgie', 'https://www.figgie.com/') + ' → log scores below &nbsp;·&nbsp; '
     + '<b style="color:var(--tx)">②</b> Timed set — “Drill this week’s focus” above (firm-tag filter instead while a countdown is live) &nbsp;·&nbsp; '
     + '<b style="color:var(--tx)">③</b> One fresh firm-tagged question — ' + extLink('PuzzledQuant', 'https://puzzledquant.com/') + ' / ' + extLink('Glassdoor', 'https://www.glassdoor.com/Interview/index.htm') + ' &nbsp;·&nbsp; '
@@ -8124,11 +8114,11 @@ function renderPrepToday() {
     var ni = S.nextInterview;
     if (!ni) {
       return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid var(--brd)">'
-        + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-bottom:7px"><b style="color:var(--tx)">Next interview</b> <span style="color:var(--dim)">— none set. Set it and this card suggests the right T-minus playbook (INTERVIEW_COUNTDOWN.md).</span></p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:7px"><b style="color:var(--tx)">Next interview</b> <span style="color:var(--dim)">— none set. Set it and this card suggests the right T-minus playbook (INTERVIEW_COUNTDOWN.md).</span></p>'
         + '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">'
-        + '<input class="inp" id="ni-date" type="date" style="width:auto;height:30px;padding:2px 8px;font-size:12px" aria-label="Interview date">'
-        + '<input class="inp" id="ni-firm" placeholder="firm" style="width:110px;height:30px;padding:2px 8px;font-size:12px" aria-label="Firm">'
-        + '<select class="inp" id="ni-stage" style="width:auto;height:30px;padding:2px 8px;font-size:12px" aria-label="Round type">'
+        + '<input class="inp" id="ni-date" type="date" style="width:auto;height:30px;padding:2px 8px;font-size:13px" aria-label="Interview date">'
+        + '<input class="inp" id="ni-firm" placeholder="firm" style="width:110px;height:30px;padding:2px 8px;font-size:13px" aria-label="Firm">'
+        + '<select class="inp" id="ni-stage" style="width:auto;height:30px;padding:2px 8px;font-size:13px" aria-label="Round type">'
         + '<option value="oa">Mental-math / sequences OA</option>'
         + '<option value="oab">Quant OA battery (Optiver-style)</option>'
         + '<option value="phone" selected>Probability phone screen</option>'
@@ -8143,31 +8133,31 @@ function renderPrepToday() {
     var tTxt = cd.stale ? 'passed' : cd.days === 0 ? 'TODAY' : 'T-' + cd.days;
     return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid ' + (hot ? 'var(--gold)' : 'var(--brd)') + '">'
       + '<div class="rowsb" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:5px">'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin:0"><b style="color:var(--tx)">Next interview</b> &nbsp;'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0"><b style="color:var(--tx)">Next interview</b> &nbsp;'
       + (ni.firm ? esc(ni.firm) + ' · ' : '') + esc(cd.label)
       + ' &nbsp;<span style="font-weight:800;color:' + col + '">' + tTxt + '</span></p>'
-      + '<button class="btn bno btn-sm" style="padding:2px 9px;font-size:11px" onclick="clearNextInterview()">Clear</button></div>'
-      + '<p style="font-family:var(--sans);font-size:12px;color:var(--tx);margin:0;line-height:1.55">→ ' + esc(cd.focus) + '</p>'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--dim);margin-top:4px">Where to log: the assessment’s <b style="color:var(--mut)">SCORE_LOG.md</b> in Quant Prep + your speed scores below · full playbook: Mock Interviews/INTERVIEW_COUNTDOWN.md · T-tasks via /task</p>'
+      + '<button class="btn bno btn-sm" style="padding:2px 9px;font-size:13px" onclick="clearNextInterview()">Clear</button></div>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);margin:0;line-height:1.55">→ ' + esc(cd.focus) + '</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:4px">Where to log: the assessment’s <b style="color:var(--mut)">SCORE_LOG.md</b> in Quant Prep + your speed scores below · full playbook: Mock Interviews/INTERVIEW_COUNTDOWN.md · T-tasks via /task</p>'
       + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">'
       + '<button class="btn bp btn-sm" style="padding:4px 11px" onclick="askExamFeedback()"' + (S.examFeedbackBusy ? ' disabled' : '') + '>' + (S.examFeedbackBusy ? 'Reading your scores…' : '🎯 Ask AI — exam readiness') + '</button>'
-      + '<span style="font-family:var(--sans);font-size:10px;color:var(--dim)">context: your logged speed scores + drill perf + targets</span>'
+      + '<span style="font-family:var(--sans);font-size:13px;color:var(--dim)">context: your logged speed scores + drill perf + targets</span>'
       + '</div>'
-      + (S.examFeedback ? '<div style="margin-top:8px;padding:9px 11px;background:var(--card2);border:1px solid var(--brd);border-radius:8px;font-family:var(--sans);font-size:12px;color:var(--tx);line-height:1.6;white-space:pre-wrap">' + esc(S.examFeedback) + '</div>' : '')
+      + (S.examFeedback ? '<div style="margin-top:8px;padding:9px 11px;background:var(--card2);border:1px solid var(--brd);border-radius:8px;font-family:var(--sans);font-size:13px;color:var(--tx);line-height:1.6;white-space:pre-wrap">' + esc(S.examFeedback) + '</div>' : '')
       + '</div>';
   };
   var wrap = function (inner) { return '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--acc)">' + inner + '</div>'; };
-  var resLine = function (res) { return res ? '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin:2px 0 10px;line-height:1.55"><b style="color:var(--tx)">Use this week:</b> ' + esc(res) + '</p>' : ''; };
+  var resLine = function (res) { return res ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:2px 0 10px;line-height:1.55"><b style="color:var(--tx)">Use this week:</b> ' + esc(res) + '</p>' : ''; };
   var assess = function () {
     var a = _prepAssess(), out = '';
-    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:12.5px;color:var(--bad);margin:3px 0;line-height:1.5">⚠ ' + esc(p) + '</p>'; }).join('');
-    out += a.recs.slice(0, 3).map(function (r) { return '<p style="font-family:var(--sans);font-size:12.5px;color:var(--tx);margin:3px 0;line-height:1.5">→ ' + esc(r) + '</p>'; }).join('');
+    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin:3px 0;line-height:1.5">⚠ ' + esc(p) + '</p>'; }).join('');
+    out += a.recs.slice(0, 3).map(function (r) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);margin:3px 0;line-height:1.5">→ ' + esc(r) + '</p>'; }).join('');
     var pf = a.perf, foot = '';
-    if (pf.sessions) foot = '<p style="font-family:var(--sans);font-size:10.5px;color:var(--dim);margin-top:8px">Tracking: ' + pf.sessions + ' drill' + (pf.sessions === 1 ? '' : 's')
+    if (pf.sessions) foot = '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:8px">Tracking: ' + pf.sessions + ' drill' + (pf.sessions === 1 ? '' : 's')
       + (pf.overallAcc !== null ? ' · ' + pf.overallAcc + '% overall' : '') + (pf.daysSince !== null ? ' · last ' + pf.daysSince + 'd ago' : '') + '</p>';
     if (!out && !foot) return '';
     return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Assistant</p>' + out + foot + '</div>';
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Assistant</p>' + out + foot + '</div>';
   };
   var speedPanel = function () {
     var sp = _speedPerf(), wk = (t.week && t.week.n) || 1;
@@ -8179,10 +8169,10 @@ function renderPrepToday() {
     }).join(' &nbsp;·&nbsp; ');
     var opts = SPEED_TYPES.map(function (s) { return '<option value="' + s.key + '">' + esc(s.label) + '</option>'; }).join('');
     return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-bottom:7px"><b style="color:var(--tx)">Speed &amp; live game</b> &nbsp; ' + bits + '</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:7px"><b style="color:var(--tx)">Speed &amp; live game</b> &nbsp; ' + bits + '</p>'
       + '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">'
-      + '<select class="inp" id="speed-kind" style="width:auto;height:30px;padding:2px 8px;font-size:12px">' + opts + '</select>'
-      + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:12px">'
+      + '<select class="inp" id="speed-kind" style="width:auto;height:30px;padding:2px 8px;font-size:13px">' + opts + '</select>'
+      + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:13px">'
       + '<button class="btn bg btn-sm" style="padding:4px 11px" onclick="logSpeedScore(document.getElementById(\'speed-kind\').value, document.getElementById(\'speed-val\').value)">Log</button>'
       + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Open weekly metrics ↗</button>'
       + '<button class="btn bg btn-sm" onclick="openHistoricalTracker()" title="Frozen Weeks 1–5 workbook">Historical xlsx</button>'
@@ -8197,22 +8187,22 @@ function renderPrepToday() {
         var col = c.acc == null ? 'var(--dim)' : (c.acc >= 75 ? 'var(--good)' : c.acc >= 60 ? 'var(--gold)' : 'var(--bad)');
         return '<span title="' + esc(c.week + (c.note ? ' — ' + c.note : '')) + '" style="color:' + col + ';font-weight:700">' + (c.acc == null ? '–' : c.acc + '%') + '</span>';
       }).join(' <span style="color:var(--dim)">·</span> ');
-      body = '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:0">✓ Logged this week — '
+      body = '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0">✓ Logged this week — '
         + '<b style="color:' + (st.done.acc >= 75 ? 'var(--good)' : st.done.acc >= 60 ? 'var(--gold)' : 'var(--bad)') + '">' + (st.done.acc == null ? 'noted' : st.done.acc + '%') + '</b>'
         + (st.done.note ? ' <span style="color:var(--dim)">— ' + esc(st.done.note) + '</span>' : '')
-        + '</p><p style="font-family:var(--sans);font-size:11px;color:var(--dim);margin-top:5px">Recent: ' + hist + '</p>';
+        + '</p><p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:5px">Recent: ' + hist + '</p>';
     } else {
       var live = st.live.answered
         ? 'This week so far: <b style="color:var(--tx)">' + (st.live.acc == null ? '—' : st.live.acc + '%') + '</b> over ' + st.live.answered + ' drilled.'
         : '<span style="color:var(--dim)">Run a cold drill this week, then log the read.</span>';
-      body = '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:0 0 7px">' + live + '</p>'
+      body = '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0 0 7px">' + live + '</p>'
         + '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">'
-        + '<input class="inp" id="checkpoint-note" placeholder="One-line cold read: what held up / what slipped" style="flex:1;min-width:150px;height:30px;padding:2px 8px;font-size:12px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();logCheckpoint();}">'
+        + '<input class="inp" id="checkpoint-note" placeholder="One-line cold read: what held up / what slipped" style="flex:1;min-width:150px;height:30px;padding:2px 8px;font-size:13px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();logCheckpoint();}">'
         + '<button class="btn bp btn-sm" style="padding:4px 11px" onclick="logCheckpoint()">Log checkpoint</button>'
         + '</div>';
     }
     return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-bottom:7px">' + head + '</p>' + body + '</div>';
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:7px">' + head + '</p>' + body + '</div>';
   };
   if (t.state === 'pre')
     return wrap('<p class="sh" style="margin-bottom:6px">Prep plan</p><p style="font-family:var(--sans);font-size:13px;color:var(--tx)">Program starts <b>15 Jun 2026</b> — Week 1: ' + esc(PREP_SCHEDULE[0].label) + '. Warm up with mental-math + Figgie until then.</p>' + resLine(PREP_SCHEDULE[0].res) + countdownPanel() + speedPanel() + checkpointPanel() + assess() + daily);
@@ -8231,17 +8221,17 @@ function renderPrepToday() {
       + (x.n === curN ? ' (current)' : '') + ' — ' + esc(x.label) + '</option>';
   }).join('');
   var weekPicker = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
-    + '<select class="inp" id="prep-week-select" style="width:auto;max-width:100%;height:30px;padding:2px 8px;font-size:12px" '
+    + '<select class="inp" id="prep-week-select" style="width:auto;max-width:100%;height:30px;padding:2px 8px;font-size:13px" '
     + 'onchange="setPrepWeek(this.value)" aria-label="Choose which roadmap week to focus on">'
     + '<option value="auto"' + (offCurrent ? '' : ' selected') + '>Current week (auto)</option>' + weekOpts + '</select>'
-    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:11px;color:var(--acc);border-color:var(--acc-b)" onclick="setPrepWeek(\'auto\')">↺ Back to current</button>' : '')
+    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:13px;color:var(--acc);border-color:var(--acc-b)" onclick="setPrepWeek(\'auto\')">↺ Back to current</button>' : '')
     + '</div>';
   return wrap(
     '<div class="rowsb" style="margin-bottom:8px"><p class="sh" style="margin:0">'
     + (offCurrent ? 'Revisiting — Week ' + w.n + ' of 12' : 'Today’s prep — Week ' + w.n + ' of 12') + '</p>'
-    + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut)">' + esc(_prepRange(w)) + '</span></div>'
+    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + esc(_prepRange(w)) + '</span></div>'
     + weekPicker
-    + (offCurrent ? '<p style="font-family:var(--sans);font-size:11px;color:var(--gold);margin:-4px 0 8px">Catch-up mode — you’re actually in Week ' + curN + '. Drilling this earlier focus to fill gaps.</p>' : '')
+    + (offCurrent ? '<p style="font-family:var(--sans);font-size:13px;color:var(--gold);margin:-4px 0 8px">Catch-up mode — you’re actually in Week ' + curN + '. Drilling this earlier focus to fill gaps.</p>' : '')
     + '<p style="font-family:var(--sans);font-size:15px;font-weight:700;color:var(--tx);margin-bottom:9px">' + esc(w.label) + '</p>'
     + (chips ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:9px">' + chips + '</div>' : '')
     + resLine(w.res)
@@ -8803,7 +8793,7 @@ function _quantAIPanel(sess) {
     return contextNote + '<button class="btn bg btn-sm" style="margin-top:14px" onclick="quantAIExplain()" title="Independently checks the answer, teaches the intuition, and points to a resource">&#10022; Verify &amp; explain (AI)</button>';
   }
   var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--acc);border-radius:7px">';
-  var head = '<span style="font-family:var(--sans);font-size:10.5px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">&#10022; AI verify &amp; coach</span>';
+  var head = '<span style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">&#10022; AI verify &amp; coach</span>';
   if (ai.error) {
     return wrap + head + '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin-top:8px">' + esc(ai.error) + '</p>'
       + '<button class="btn bg btn-sm" style="margin-top:10px" onclick="quantAIExplain()">Retry</button></div>';
@@ -8851,7 +8841,7 @@ function _quantReference(item) {
 
 function _quantBack() {
   return '<div class="rowsb" style="margin-bottom:20px"><div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:12px">&#x2190; Study modes</button>'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:13px">&#x2190; Study modes</button>'
     + '<p class="ph" style="margin:0">Quant practice</p></div></div>';
 }
 
@@ -8866,7 +8856,7 @@ function renderQuantDashboard() {
   var a = _quantAnalytics(), rec = _quantRecommendation();
   var stat = function(val, lbl, col) {
     return '<div style="text-align:center;min-width:78px"><p style="font-family:var(--sans);font-size:22px;font-weight:700;color:' + (col || 'var(--tx)') + ';line-height:1">' + val + '</p>'
-      + '<p style="font-family:var(--sans);font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:4px">' + lbl + '</p></div>';
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin-top:4px">' + lbl + '</p></div>';
   };
   var rows = a.topics.slice(0, 6).map(function(r) {
     var col = r.skill >= 80 ? 'var(--good)' : r.skill >= 62 ? 'var(--partial)' : 'var(--bad)';
@@ -8876,9 +8866,9 @@ function renderQuantDashboard() {
     var trend = '';
     if (r.trend != null && Math.abs(r.trend) >= 8) {
       var up = r.trend > 0;
-      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:10px;margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? '▲' : '▼') + Math.abs(r.trend) + '</span>';
+      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:13px;margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? '▲' : '▼') + Math.abs(r.trend) + '</span>';
     }
-    var grid = '<div style="display:grid;grid-template-columns:minmax(120px,1.4fr) 70px 74px 92px 74px 88px;gap:8px;align-items:center;padding:8px 0 0;font-family:var(--sans);font-size:12px">'
+    var grid = '<div style="display:grid;grid-template-columns:minmax(120px,1.4fr) 70px 74px 92px 74px 88px;gap:8px;align-items:center;padding:8px 0 0;font-family:var(--sans);font-size:13px">'
       + '<span style="color:var(--tx);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(r.topic) + '</span>'
       + '<span style="color:var(--mut)">' + r.seen + ' reps</span>'
       + '<span style="color:' + (r.acc >= 75 ? 'var(--good)' : r.acc >= 60 ? 'var(--partial)' : 'var(--bad)') + ';font-weight:700">' + r.acc + '%' + trend + '</span>'
@@ -8887,31 +8877,31 @@ function renderQuantDashboard() {
       + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--brd)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')" onclick="startQuantWeakTopic(' + topicArg + ')">Repair</button>'
       + '</div>';
     var why = r.priorityReason
-      ? '<p style="font-family:var(--sans);font-size:10.5px;color:' + (r.urgent ? 'var(--bad)' : 'var(--dim)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '⚠ ' : '') + esc(r.priorityReason) + '</p>'
+      ? '<p style="font-family:var(--sans);font-size:13px;color:' + (r.urgent ? 'var(--bad)' : 'var(--dim)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '⚠ ' : '') + esc(r.priorityReason) + '</p>'
       : '';
     return '<div style="padding-bottom:6px;border-top:1px solid var(--brd)">' + grid + why + '</div>';
   }).join('');
-  if (!rows) rows = '<p style="font-family:var(--sans);font-size:12.5px;color:var(--mut);line-height:1.55">No quant analytics yet. Run a mixed drill and this panel will rank weak topics by accuracy, pace, and confidence.</p>';
+  if (!rows) rows = '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);line-height:1.55">No quant analytics yet. Run a mixed drill and this panel will rank weak topics by accuracy, pace, and confidence.</p>';
   var bankTopics = _quantBankTopics();
   var cov = _quantCoverage(a.topics, bankTopics);
   var reading = rec.topic ? _quantReadingFor(rec.topic) : '';
   var readingLine = reading
-    ? '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:0 0 12px;line-height:1.5">📖 <b style="color:var(--tx)">Read:</b> ' + esc(reading) + '</p>'
+    ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0 0 12px;line-height:1.5">📖 <b style="color:var(--tx)">Read:</b> ' + esc(reading) + '</p>'
     : '';
   var covLine = '';
   if (cov.untouched.length) {
     var chips = cov.untouched.slice(0, 8).map(function(t) {
-      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px;color:var(--gold);border-color:var(--brd)" onclick="startQuantWeakTopic(' + esc(JSON.stringify(t)) + ')">' + esc(t) + '</button>';
+      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px;color:var(--gold);border-color:var(--brd)" onclick="startQuantWeakTopic(' + esc(JSON.stringify(t)) + ')">' + esc(t) + '</button>';
     }).join(' ');
     covLine = '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-bottom:7px">Never drilled — get a baseline'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:7px">Never drilled — get a baseline'
       + (cov.untouched.length > 8 ? ' (' + cov.untouched.length + ' total)' : '') + ':</p>'
       + '<div class="row" style="gap:6px;flex-wrap:wrap">' + chips + '</div></div>';
   }
   return '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--gold)">'
     + '<div class="rowsb" style="gap:10px;align-items:flex-start;margin-bottom:12px"><div>'
     + '<p class="sh" style="margin-bottom:5px">Training dashboard</p>'
-    + '<p style="font-family:var(--sans);font-size:12.5px;color:var(--mut);line-height:1.5">' + esc(rec.detail || '') + '</p></div>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);line-height:1.5">' + esc(rec.detail || '') + '</p></div>'
     + '<button class="btn bp btn-sm" onclick="startQuantRecommended()">' + esc(rec.label || 'Start recommended') + '</button></div>'
     + readingLine
     + '<div class="row" style="gap:18px;flex-wrap:wrap;margin-bottom:12px">'
@@ -8933,17 +8923,17 @@ function renderQuantHistory() {
   var log = S.quantLog || [];
   if (!log.length) return '';
   var exportBtns = '<div class="row" style="gap:6px;flex-wrap:wrap">'
-    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="exportQuantLog(\'csv\')" title="Download every logged session as CSV — stays on this machine">Export CSV</button>'
-    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="exportQuantLog(\'json\')" title="Download the raw session log as JSON — stays on this machine">Export JSON</button>'
-    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="toggleQuantHistory()" aria-expanded="' + (S.quantHistoryOpen ? 'true' : 'false') + '">' + (S.quantHistoryOpen ? 'Hide' : 'Show') + '</button>'
-    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px;color:var(--bad);border-color:var(--brd)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
+    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px" onclick="exportQuantLog(\'csv\')" title="Download every logged session as CSV — stays on this machine">Export CSV</button>'
+    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px" onclick="exportQuantLog(\'json\')" title="Download the raw session log as JSON — stays on this machine">Export JSON</button>'
+    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px" onclick="toggleQuantHistory()" aria-expanded="' + (S.quantHistoryOpen ? 'true' : 'false') + '">' + (S.quantHistoryOpen ? 'Hide' : 'Show') + '</button>'
+    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px;color:var(--bad);border-color:var(--brd)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
     + '</div>';
   var body = '';
   if (S.quantHistoryOpen) {
     var rows = _quantHistoryRows(log).slice(-15).reverse().map(function(r) {
       var col = r.accuracy == null ? 'var(--mut)' : r.accuracy >= 75 ? 'var(--good)' : r.accuracy >= 50 ? 'var(--partial)' : 'var(--bad)';
       var scope = [r.topic, r.difficulty].filter(Boolean).join(' · ');
-      return '<div style="display:grid;grid-template-columns:64px minmax(90px,1.2fr) minmax(70px,1fr) 58px 64px 62px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12px">'
+      return '<div style="display:grid;grid-template-columns:64px minmax(90px,1.2fr) minmax(70px,1fr) 58px 64px 62px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:13px">'
         + '<span style="color:var(--mut)">' + (r.ts ? new Date(r.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—') + '</span>'
         + '<span style="color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis" title="' + esc(r.bank || '') + '">' + esc(r.bank || '—') + '</span>'
         + '<span style="color:var(--mut);overflow:hidden;text-overflow:ellipsis" title="' + esc(scope) + '">' + esc(scope || 'mixed') + '</span>'
@@ -8953,12 +8943,12 @@ function renderQuantHistory() {
         + '</div>';
     }).join('');
     body = '<div style="overflow-x:auto;margin-top:10px">' + rows + '</div>'
-      + (log.length > 15 ? '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);margin-top:8px">Showing the last 15 of ' + log.length + ' sessions — export for the full journal.</p>' : '');
+      + (log.length > 15 ? '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:8px">Showing the last 15 of ' + log.length + ' sessions — export for the full journal.</p>' : '');
   }
   return '<div class="card" style="margin-bottom:16px">'
     + '<div class="rowsb" style="gap:10px;flex-wrap:wrap;align-items:center">'
     + '<div><p class="sh" style="margin:0 0 2px">Drill history</p>'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut)">' + log.length + ' session' + (log.length === 1 ? '' : 's') + ' logged locally</p></div>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + log.length + ' session' + (log.length === 1 ? '' : 's') + ' logged locally</p></div>'
     + exportBtns + '</div>' + body + '</div>';
 }
 
@@ -8994,18 +8984,18 @@ function renderQuantResources() {
   var groups = QUANT_LINKS.map(function (g) {
     var links = g.items.map(function (it) {
       return '<a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer" '
-        + 'style="display:inline-block;font-family:var(--sans);font-size:12px;font-weight:600;color:var(--acc);'
+        + 'style="display:inline-block;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--acc);'
         + 'background:var(--card2);border:1px solid var(--brd);border-radius:10px;padding:3px 10px;text-decoration:none;margin:0 6px 6px 0" '
         + 'title="' + esc(it.note) + '">' + esc(it.name) + ' ↗</a>';
     }).join('');
     return '<div style="margin-top:9px">'
-      + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px">' + esc(g.group) + '</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px">' + esc(g.group) + '</p>'
       + '<div class="row" style="flex-wrap:wrap">' + links + '</div></div>';
   }).join('');
   return '<div class="card" style="margin-bottom:16px">'
     + '<div class="rowsb" style="margin-bottom:2px"><p class="sh" style="margin:0">External prep — the live layer</p>'
-    + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut)">opens in a new tab</span></div>'
-    + '<p style="font-family:var(--sans);font-size:11.5px;color:var(--mut);margin:4px 0 2px;line-height:1.55">'
+    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut)">opens in a new tab</span></div>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:4px 0 2px;line-height:1.55">'
     + 'Reps the problem bank can’t train. Pair these with the daily loop above; log Zetamac / Figgie scores in the prep card.</p>'
     + groups + '</div>';
 }
@@ -9019,7 +9009,7 @@ function renderQuantHome() {
     quick = '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--acc)">'
       + '<div class="rowsb" style="gap:14px;align-items:center;flex-wrap:wrap">'
       + '<div style="min-width:0;flex:1"><p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--tx);margin-bottom:3px">Drill now</p>'
-      + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);line-height:1.5">' + esc(qrec.detail || 'One click starts the highest-value set for today.') + '</p></div>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);line-height:1.5">' + esc(qrec.detail || 'One click starts the highest-value set for today.') + '</p></div>'
       + '<button class="btn bp" onclick="startQuantRecommended()">' + esc(qrec.label || 'Start drill') + ' &rarr;</button>'
       + '</div></div>';
   }
@@ -9040,16 +9030,16 @@ function renderQuantHome() {
     + '<p class="sh" style="margin-bottom:8px">Problem bank</p>'
     + '<div class="rowsb" style="gap:10px;align-items:flex-end;margin-bottom:12px">'
     + '<div style="min-width:0;flex:1"><p style="font-family:var(--sans);font-size:13px;color:var(--tx);font-weight:700;margin-bottom:5px">Quant Prep Problem Bank</p>'
-    + '<input class="inp" id="quant-bank-file" value="' + esc(S.quantBankFile || 'problems.json') + '" placeholder="problems.json" autocomplete="off" spellcheck="false" oninput="setQuantBankFile(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();importQuantProblemBank();}" style="font-family:var(--mono,monospace);font-size:12px;height:36px">'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);line-height:1.45;margin-top:5px">File name or path to your bank (.json · .jsonl · .csv). A bare name like <code>problems.json</code> is read from your Quant Prep <code>Problem Bank</code> folder; other folders are refused unless added with the <code>STUDIUM_QUANT_PROBLEM_BANK</code> env var. Remembered for next time.</p></div>'
+    + '<input class="inp" id="quant-bank-file" value="' + esc(S.quantBankFile || 'problems.json') + '" placeholder="problems.json" autocomplete="off" spellcheck="false" oninput="setQuantBankFile(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();importQuantProblemBank();}" style="font-family:var(--mono,monospace);font-size:13px;height:36px">'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);line-height:1.45;margin-top:5px">File name or path to your bank (.json · .jsonl · .csv). A bare name like <code>problems.json</code> is read from your Quant Prep <code>Problem Bank</code> folder; other folders are refused unless added with the <code>STUDIUM_QUANT_PROBLEM_BANK</code> env var. Remembered for next time.</p></div>'
     + '<button class="btn bp btn-sm" onclick="importQuantProblemBank()">Load / refresh</button>'
     + '</div>'
     + '<div style="height:1px;background:var(--brd);margin:0 0 12px"></div>'
     + '<p class="sh" style="margin-bottom:8px">Paste another bank</p>'
     + '<input class="inp" id="quant-bank-name" placeholder="Bank name (e.g. Zetamac · Green Book Ch.2)" style="margin-bottom:8px">'
     + '<textarea class="inp" id="quant-import" placeholder="One per line: &#10;47 * 53 | 2491&#10;P(two heads in 2 flips) | 1/4&#10;&#10;…or Q:/A: lines, CSV, JSONL, or a JSON array of {q,a}/{question,solution}." style="height:130px;font-family:var(--mono,monospace);font-size:13px" oninput="setQuantImport(this.value)">' + esc(S.quantImport || '') + '</textarea>'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);margin:8px 0 10px">Delimiters: <code>|</code>, tab, <code>::</code>, <code>=&gt;</code>. Numbers, decimals, fractions (1/6) and percents (50%) are graded with rounding tolerance; worked solutions are revealed after misses.</p>'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--dim);margin:0 0 10px">💡 Tag items with a <code>topic</code> (JSON/JSONL/CSV metadata) to unlock the dashboard, weak-topic drills, and per-topic analytics — plain <code>Q | A</code> banks drill fine but stay analytically thin.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin:8px 0 10px">Delimiters: <code>|</code>, tab, <code>::</code>, <code>=&gt;</code>. Numbers, decimals, fractions (1/6) and percents (50%) are graded with rounding tolerance; worked solutions are revealed after misses.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin:0 0 10px">💡 Tag items with a <code>topic</code> (JSON/JSONL/CSV metadata) to unlock the dashboard, weak-topic drills, and per-topic analytics — plain <code>Q | A</code> banks drill fine but stay analytically thin.</p>'
     + '<button class="btn bp" onclick="importQuantBank()">Add bank</button>'
     + '</div>';
 
@@ -9066,20 +9056,20 @@ function renderQuantHome() {
           if (!vals.length) return '';
           var opts = '<option value="">' + f.label + ': any</option>'
             + vals.map(function(v) { return '<option value="' + esc(v) + '"' + (flt[f.key] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
-          return '<select class="inp" style="width:auto;height:30px;padding:2px 8px;font-size:12px" onchange="setQuantFilter(' + b.id + ',\'' + f.key + '\',this.value)">' + opts + '</select>';
+          return '<select class="inp" style="width:auto;height:30px;padding:2px 8px;font-size:13px" onchange="setQuantFilter(' + b.id + ',\'' + f.key + '\',this.value)">' + opts + '</select>';
         }).join('');
         var matchN = _filterBankItems(b).length;
         var anyActive = QUANT_FACETS.some(function(f) { return flt[f.key]; });
         filterRow = '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
           + selects
-          + '<span style="font-family:var(--sans);font-size:12px;color:' + (matchN ? 'var(--mut)' : 'var(--bad)') + ';font-weight:600">' + matchN + ' match' + (matchN === 1 ? '' : 'es') + '</span>'
-          + (anyActive ? '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:11px" onclick="clearQuantFilter(' + b.id + ')">Clear</button>' : '')
+          + '<span style="font-family:var(--sans);font-size:13px;color:' + (matchN ? 'var(--mut)' : 'var(--bad)') + ';font-weight:600">' + matchN + ' match' + (matchN === 1 ? '' : 'es') + '</span>'
+          + (anyActive ? '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px" onclick="clearQuantFilter(' + b.id + ')">Clear</button>' : '')
           + '</div>';
       }
       return '<div class="card" style="margin-bottom:10px">'
         + '<div class="rowsb" style="margin-bottom:10px">'
         + '<div><p style="font-family:var(--sans);font-size:15px;font-weight:700;color:var(--tx)">' + esc(b.name) + '</p>'
-        + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">' + b.items.length + ' question' + (b.items.length === 1 ? '' : 's') + '</p></div>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + b.items.length + ' question' + (b.items.length === 1 ? '' : 's') + '</p></div>'
         + '<button class="btn bno btn-sm" onclick="deleteQuantBank(' + b.id + ')" title="Delete bank">Delete</button>'
         + '</div>'
         + filterRow
@@ -9098,7 +9088,7 @@ function renderQuantHome() {
   // Returning-user view: setup prose collapses once a bank is loaded (the drill,
   // today card, and analytics are the daily surfaces; the importer is a rare task).
   var setup = S.quantBanks.length
-    ? '<details style="margin-bottom:16px"><summary style="font-family:var(--sans);font-size:12px;font-weight:600;color:var(--mut);cursor:pointer;padding:4px 2px">Bank setup — load, refresh, or paste a bank</summary>' + importer + '</details>'
+    ? '<details style="margin-bottom:16px"><summary style="font-family:var(--sans);font-size:13px;font-weight:600;color:var(--mut);cursor:pointer;padding:4px 2px">Bank setup — load, refresh, or paste a bank</summary>' + importer + '</details>'
     : intro + importer;
   return renderGREPrep() + quick + nav
     + '<div id="qp-today">' + renderPrepToday() + '</div>'
@@ -9408,29 +9398,29 @@ function renderWorklogAnalytics() {
   }).join('');
   var controls = '<div class="row" style="gap:7px;flex-wrap:wrap"><select class="inp" style="width:auto" onchange="setWorklogAnalyticsPeriod(this.value)">' + periodOpts + '</select>'
     + '<select class="inp" style="width:auto" onchange="setWorklogAnalyticsLane(this.value)">' + laneOpts + '</select></div>';
-  if (!rollup.completed) return '<div class="card" style="margin-bottom:14px"><div class="rowsb"><div><p class="sh" style="margin:0">Work efficiency</p><p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only</p></div>' + controls + '</div>'
-    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:12px">No exported completed sessions in this view.' + (rollup.excluded_pending ? ' ' + rollup.excluded_pending + ' pending row(s) excluded.' : '') + '</p></div>';
+  if (!rollup.completed) return '<div class="card" style="margin-bottom:14px"><div class="rowsb"><div><p class="sh" style="margin:0">Work efficiency</p><p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only</p></div>' + controls + '</div>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:12px">No exported completed sessions in this view.' + (rollup.excluded_pending ? ' ' + rollup.excluded_pending + ' pending row(s) excluded.' : '') + '</p></div>';
   var outputLabels = { problems: 'problems', correct: 'correct', proofs: 'proofs', pages: 'pages', cards_reviewed: 'cards' };
   var outputRates = Object.keys(outputLabels).filter(function(field) { return rollup.output[field] > 0; }).map(function(field) {
-    return '<div style="padding:10px;border:1px solid var(--brd);border-radius:8px"><p style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--acc)">' + rollup.rates[field] + '/h</p><p style="font-family:var(--sans);font-size:11px;color:var(--mut)">' + outputLabels[field] + ' · ' + rollup.output[field] + ' total</p></div>';
-  }).join('') || '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">No counted output in completed sessions.</p>';
+    return '<div style="padding:10px;border:1px solid var(--brd);border-radius:8px"><p style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--acc)">' + rollup.rates[field] + '/h</p><p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + outputLabels[field] + ' · ' + rollup.output[field] + ' total</p></div>';
+  }).join('') || '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">No counted output in completed sessions.</p>';
   var laneRows = Object.keys(rollup.lanes).sort().map(function(lane) {
     var row = rollup.lanes[lane];
-    return '<div class="rowsb" style="padding:7px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:12px"><span style="color:var(--tx);font-weight:600">' + esc(lane) + '</span><span style="color:var(--mut)">' + row.hours.toFixed(2) + ' h · ' + row.minutes + ' min</span></div>';
+    return '<div class="rowsb" style="padding:7px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:13px"><span style="color:var(--tx);font-weight:600">' + esc(lane) + '</span><span style="color:var(--mut)">' + row.hours.toFixed(2) + ' h · ' + row.minutes + ' min</span></div>';
   }).join('');
   var focusRows = Object.keys(rollup.focus_by_hour).sort().map(function(hour) {
     var row = rollup.focus_by_hour[hour]; return hour + ':00 ' + row.mean + '/5 (' + row.count + ')';
   }).join(' · ') || 'not measured';
   return '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--ok)"><div class="rowsb"><div><p class="sh" style="margin:0">Work efficiency</p>'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only · hours are denominators</p></div>' + controls + '</div>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + range.label + ' · exported rows only · hours are denominators</p></div>' + controls + '</div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:12px 0">' + outputRates + '</div>'
     + laneRows
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:12px;font-family:var(--sans);font-size:12px">'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:12px;font-family:var(--sans);font-size:13px">'
     + '<div><b style="color:var(--tx)">Calibration</b><br><span style="color:var(--mut)">' + (rollup.calibration.mean_abs_pct == null ? 'not measured' : rollup.calibration.mean_abs_pct + '% mean absolute gap · n=' + rollup.calibration.count) + '</span></div>'
     + '<div><b style="color:var(--tx)">Interruptions</b><br><span style="color:var(--mut)">' + (rollup.interruptions.per_completed == null ? 'not measured' : rollup.interruptions.per_completed + ' per completed · ' + rollup.interruptions.pauses + ' pauses + ' + rollup.interruptions.abandons + ' abandons') + '</span></div></div>'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:10px"><b style="color:var(--tx)">Focus by local start hour:</b> ' + esc(focusRows) + '</p>'
-    + '<p style="font-family:var(--mono,ui-monospace,monospace);font-size:9.5px;color:var(--dim);margin-top:10px;word-break:break-all">Rows: ' + esc(rollup.contributing_ids.join(', ')) + '</p>'
-    + '<details style="margin-top:8px"><summary style="font-family:var(--sans);font-size:11px;color:var(--mut);cursor:pointer">Formulas and exclusions</summary><p style="font-family:var(--sans);font-size:10.5px;color:var(--dim);line-height:1.55;margin-top:6px">' + esc(Object.keys(rollup.formulas).map(function(key) { return key + ': ' + rollup.formulas[key]; }).join(' · ')) + (rollup.excluded_pending ? ' · pending rows excluded: ' + rollup.excluded_pending : '') + '</p></details></div>';
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:10px"><b style="color:var(--tx)">Focus by local start hour:</b> ' + esc(focusRows) + '</p>'
+    + '<p style="font-family:var(--mono,ui-monospace,monospace);font-size:13px;color:var(--dim);margin-top:10px;word-break:break-all">Rows: ' + esc(rollup.contributing_ids.join(', ')) + '</p>'
+    + '<details style="margin-top:8px"><summary style="font-family:var(--sans);font-size:13px;color:var(--mut);cursor:pointer">Formulas and exclusions</summary><p style="font-family:var(--sans);font-size:13px;color:var(--dim);line-height:1.55;margin-top:6px">' + esc(Object.keys(rollup.formulas).map(function(key) { return key + ': ' + rollup.formulas[key]; }).join(' · ')) + (rollup.excluded_pending ? ' · pending rows excluded: ' + rollup.excluded_pending : '') + '</p></details></div>';
 }
 function renderWorklogOps() {
   var log = S.workLog || [];
@@ -9440,16 +9430,16 @@ function renderWorklogOps() {
     var state = record.export_state === 'exported' ? '<span style="color:var(--ok)">exported</span>'
       : '<span style="color:var(--warn)">' + esc(record.export_state || 'pending') + '</span>';
     var when = new Date(record.ts_end || record.ts_start).toLocaleString();
-    return '<div style="padding:9px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:12px">'
+    return '<div style="padding:9px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:13px">'
       + '<div class="rowsb" style="gap:12px"><span style="color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(record.task) + '</span>' + state + '</div>'
       + '<p style="color:var(--mut);margin-top:3px">' + esc(when) + ' · ' + esc(record.lane + ' / ' + record.project) + ' · ' + record.actual_min + ' min · focus ' + record.focus + '/5</p>'
-      + '<p style="color:var(--dim);font-family:var(--mono,ui-monospace,monospace);font-size:10px;margin-top:2px">' + esc(record.id) + '</p></div>';
+      + '<p style="color:var(--dim);font-family:var(--mono,ui-monospace,monospace);font-size:13px;margin-top:2px">' + esc(record.id) + '</p></div>';
   }).join('');
-  var draft = S.workDraft ? '<p style="font-family:var(--sans);font-size:12px;color:var(--warn);margin-bottom:8px">Active draft: ' + esc(S.workDraft.task || 'unlabeled') + ' · ' + esc(S.workDraft.status || 'unknown') + '</p>' : '';
+  var draft = S.workDraft ? '<p style="font-family:var(--sans);font-size:13px;color:var(--warn);margin-bottom:8px">Active draft: ' + esc(S.workDraft.task || 'unlabeled') + ' · ' + esc(S.workDraft.status || 'unknown') + '</p>' : '';
   return '<div class="card" style="margin-bottom:14px;border-left:3px solid var(--acc)">'
     + '<div class="rowsb" style="margin-bottom:8px"><div><p class="sh" style="margin:0">Worklog export</p>'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-top:4px">One-way → System/metrics/worklog.jsonl</p></div>'
-    + (pending.length ? '<button class="btn bg btn-sm" onclick="retryPendingWork()">Retry ' + pending.length + '</button>' : '<span style="font-family:var(--sans);font-size:11px;color:var(--ok)">All durable</span>') + '</div>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">One-way → System/metrics/worklog.jsonl</p></div>'
+    + (pending.length ? '<button class="btn bg btn-sm" onclick="retryPendingWork()">Retry ' + pending.length + '</button>' : '<span style="font-family:var(--sans);font-size:13px;color:var(--ok)">All durable</span>') + '</div>'
     + draft + rows + '</div>';
 }
 function setProgressView(view) {
@@ -9518,7 +9508,7 @@ function renderExamConfig() {
             return '<option value="' + esc(s.id) + '"' + (sectionId === s.id ? ' selected' : '') + '>' + esc(s.title.length > 60 ? s.title.slice(0,58)+'…' : s.title) + '</option>';
           }).join('');
       sectionPicker = '<div style="margin-top:12px">'
-        + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Narrow to section (optional)</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Narrow to section (optional)</p>'
         + '<select class="inp" onchange="setExamConfig(\'sectionId\',this.value)">' + secOpts + '</select>'
         + '</div>';
     }
@@ -9614,17 +9604,17 @@ function renderMockExam() {
 
   // Status chips under timer
   var chips = '';
-  if (answeredCount) chips += '<span style="font-family:var(--sans);font-size:11px;color:var(--good)">' + answeredCount + ' answered</span>';
-  if (skippedCount)  chips += (chips ? ' · ' : '') + '<span style="font-family:var(--sans);font-size:11px;color:var(--warn)">' + skippedCount + ' skipped</span>';
+  if (answeredCount) chips += '<span style="font-family:var(--sans);font-size:13px;color:var(--good)">' + answeredCount + ' answered</span>';
+  if (skippedCount)  chips += (chips ? ' · ' : '') + '<span style="font-family:var(--sans);font-size:13px;color:var(--warn)">' + skippedCount + ' skipped</span>';
 
   var header = '<div class="rowsb" style="margin-bottom:14px">'
     + '<div>'
     + '<p class="ph" style="margin:0">Timed test</p>'
-    + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-top:4px">' + esc(me.topic) + '</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:4px">' + esc(me.topic) + '</p>'
     + '</div>'
     + '<div style="text-align:right">'
     + '<p style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums">' + mm + ':' + ss + '</p>'
-    + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut)">' + (qi + 1) + ' / ' + n + '</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + (qi + 1) + ' / ' + n + '</p>'
     + (chips ? '<p style="margin-top:2px">' + chips + '</p>' : '')
     + '</div></div>'
     + '<div class="prog" style="margin-bottom:20px"><div class="pf" style="width:' + Math.round(touchedCount / n * 100) + '%;background:var(--gold)"></div></div>';
@@ -9642,7 +9632,7 @@ function renderMockExam() {
   if (isLocked) {
     // Already answered — show read-only view, allow navigating away
     ansCard = '<div class="card">'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-bottom:8px;font-weight:700;text-transform:uppercase;letter-spacing:.06em">Your answer · locked</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:8px;font-weight:700;text-transform:uppercase;letter-spacing:.06em">Your answer · locked</p>'
       + '<div style="padding:12px 16px;background:var(--bg);border-radius:7px;border:1px solid var(--brd);margin-bottom:14px">'
       + '<p class="math-rich" style="font-family:var(--serif);font-size:14px;color:var(--tx);line-height:1.65">' + _mathNormalize(existingAns.answer || '—') + '</p>'
       + '</div>'
@@ -9655,7 +9645,7 @@ function renderMockExam() {
     // Unanswered or skipped — show input
     var allTouched = touchedCount === n;
     ansCard = '<div class="card">'
-      + '<p style="font-family:var(--sans);font-size:11px;color:var(--mut);margin-bottom:8px;font-weight:700">YOUR ANSWER — no feedback until end</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:8px;font-weight:700">YOUR ANSWER — no feedback until end</p>'
       + '<textarea class="inp" id="exam-ans" placeholder="Write your answer here…" style="height:120px;margin-bottom:12px"></textarea>'
       + '<div class="row" style="gap:8px;flex-wrap:wrap">'
       + (qi > 0 ? '<button class="btn bg btn-sm" onclick="navMockExam(' + (qi - 1) + ')">&#x2190; Back</button>' : '')
@@ -9836,20 +9826,20 @@ function renderExamReport() {
             }).join('');
             var scoreLabel = sc2 >= 3 ? 'Correct' : sc2 === 2 ? 'Mostly correct' : sc2 === 1 ? 'Partial' : 'Incorrect';
             row += '<div class="row" style="margin-bottom:10px;gap:6px">' + pips
-              + '<span style="font-family:var(--sans);font-size:11px;color:' + c2 + ';font-weight:600;text-transform:uppercase;letter-spacing:.06em">' + scoreLabel + '</span></div>';
+              + '<span style="font-family:var(--sans);font-size:13px;color:' + c2 + ';font-weight:600;text-transform:uppercase;letter-spacing:.06em">' + scoreLabel + '</span></div>';
             if (item.result.feedback) {
               row += '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);line-height:1.65;margin-bottom:10px">' + _mathNormalize(item.result.feedback) + '</p>';
             }
           } else if (item.ungraded) {
-            row += '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:10px">Not graded: ' + esc(item.error) + '. Your answer is preserved below; this is not a wrong answer.</p>';
+            row += '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">Not graded: ' + esc(item.error) + '. Your answer is preserved below; this is not a wrong answer.</p>';
           } else {
-            row += '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:10px">Skipped — no answer recorded</p>';
+            row += '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">Skipped — no answer recorded</p>';
           }
 
           // Your answer
           if (item.answer) {
             row += '<div style="padding:10px 14px;background:var(--card);border-radius:6px;border:1px solid var(--brd);margin-bottom:8px">'
-              + '<p style="font-family:var(--sans);font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Your answer</p>'
+              + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Your answer</p>'
               + '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);line-height:1.6">' + _mathNormalize(item.answer) + '</p>'
               + '</div>';
           }
@@ -9858,7 +9848,7 @@ function renderExamReport() {
           var modelAns = (item.result && item.result.modelAnswer) || item.q.answer || '';
           if (modelAns) {
             row += '<div style="padding:10px 14px;background:var(--card2);border-radius:6px;border:1px solid var(--brd);margin-bottom:8px">'
-              + '<p style="font-family:var(--sans);font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Model answer</p>'
+              + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px">Model answer</p>'
               + '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--tx);line-height:1.6">' + _mathNormalize(modelAns) + '</p>'
               + '</div>';
           }
@@ -9868,10 +9858,10 @@ function renderExamReport() {
           if (srcText) {
             var excerpt = srcText.slice(0, 600) + (srcText.length > 600 ? '…' : '');
             row += '<details style="margin-top:4px">'
-              + '<summary style="font-family:var(--sans);font-size:11px;color:var(--acc);cursor:pointer;letter-spacing:.03em">Library source'
+              + '<summary style="font-family:var(--sans);font-size:13px;color:var(--acc);cursor:pointer;letter-spacing:.03em">Library source'
               + (item.q.sourceSection ? ' · ' + esc(item.q.sourceSection) : '') + '</summary>'
               + '<div style="margin-top:8px;padding:10px 14px;background:var(--bg);border-radius:6px;border:1px solid var(--brd)">'
-              + '<p class="math-rich" style="font-family:var(--serif);font-size:12px;color:var(--mut);line-height:1.7;white-space:pre-wrap">' + _mathNormalize(excerpt) + '</p>'
+              + '<p class="math-rich" style="font-family:var(--serif);font-size:13px;color:var(--mut);line-height:1.7;white-space:pre-wrap">' + _mathNormalize(excerpt) + '</p>'
               + (item.q.sourceSection ? '<div style="margin-top:8px">' + _srcCiteLink(item.q.sourceSection, item.q.sourceDoc, item.q.sourceSectionId) + '</div>' : '')
               + '</div></details>';
           }
@@ -10032,7 +10022,7 @@ function renderExplainBack() {
     + '<button class="btn bg btn-sm" onclick="S.explainBack=null;render()">Try again</button></div>'
     + '<div class="math-rich" style="font-family:var(--serif);font-size:14px;line-height:1.8;color:var(--tx);white-space:pre-wrap">' + _mathNormalize(eb.result) + '</div>'
     + (eb.gaps && eb.gaps.length ? '<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--brd)">'
-      + '<p style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--warn);margin-bottom:8px">GAPS FOUND — added to review deck:</p>'
+      + '<p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--warn);margin-bottom:8px">GAPS FOUND — added to review deck:</p>'
       + eb.gaps.map(function(g) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);padding:4px 0">• ' + esc(g) + '</p>'; }).join('')
       + '</div>' : '')
     + '</div>';
@@ -10127,7 +10117,7 @@ function setConfidence(level) {
 
 function _confidenceRow() {
   return '<div id="conf-row" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
-    + '<span style="font-family:var(--sans);font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em">Confidence:</span>'
+    + '<span style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em">Confidence:</span>'
     + ['sure','unsure','guess'].map(function(c) {
         var lbl = c === 'sure' ? 'Sure' : c === 'unsure' ? 'Unsure' : 'Guessing';
         var isAct = S.confidence === c;
@@ -10638,11 +10628,11 @@ function renderPomo() {
     if (S.pomo.mode === 'focus' && closeout) {
       var quantOutput = S.workDraft.quant_output || { problems: 0, correct: 0, drill_topic: '', quant_session_ids: [] };
       var quantJoin = quantOutput.quant_session_ids.length
-        ? '<p style="font-family:var(--sans);font-size:10.5px;color:var(--ok);margin-bottom:7px">Auto-joined ' + quantOutput.quant_session_ids.length + ' Quant session' + (quantOutput.quant_session_ids.length === 1 ? '' : 's') + (quantOutput.drill_topic ? ' · ' + esc(quantOutput.drill_topic) : '') + '. Counts remain editable.</p>'
+        ? '<p style="font-family:var(--sans);font-size:13px;color:var(--ok);margin-bottom:7px">Auto-joined ' + quantOutput.quant_session_ids.length + ' Quant session' + (quantOutput.quant_session_ids.length === 1 ? '' : 's') + (quantOutput.drill_topic ? ' · ' + esc(quantOutput.drill_topic) : '') + '. Counts remain editable.</p>'
         : '';
       workBlock = '<div style="border-top:1px solid var(--brd);padding-top:12px;margin-top:8px;text-align:left">'
         + '<p class="sh" style="margin-bottom:5px">' + (S.workDraft.closeout_status === 'abandoned' ? 'Log partial work' : 'Close out focus') + '</p>'
-        + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut);margin-bottom:10px">' + esc(S.workDraft.task) + ' · ' + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + '</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-bottom:10px">' + esc(S.workDraft.task) + ' · ' + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + '</p>'
         + quantJoin
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px">'
         + '<input class="inp" id="work-focus" type="number" min="1" max="5" placeholder="Focus 1–5" aria-label="Focus rating 1 to 5">'
@@ -10655,7 +10645,7 @@ function renderPomo() {
         + '<button class="btn bp" style="width:100%" onclick="workFinishCloseout()">Save &amp; export</button></div>';
     } else if (S.pomo.mode === 'focus' && S.workDraft) {
       workBlock = '<div style="border-top:1px solid var(--brd);padding-top:10px;margin-top:8px;text-align:left">'
-        + '<p style="font-family:var(--sans);font-size:12px;color:var(--mut)">Bound to <b style="color:var(--tx)">' + esc(S.workDraft.task) + '</b><br>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">Bound to <b style="color:var(--tx)">' + esc(S.workDraft.task) + '</b><br>'
         + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + ' · ' + (S.workDraft.pauses || 0) + ' pause' + ((S.workDraft.pauses || 0) === 1 ? '' : 's') + '</p>'
         + '<button class="btn bg btn-sm" style="margin-top:8px;color:var(--warn)" onclick="workOpenCloseout(\'abandoned\')">Abandon &amp; log partial</button></div>';
     } else if (S.pomo.mode === 'focus') {
@@ -10673,14 +10663,14 @@ function renderPomo() {
         + '<option value="">Lane…</option>' + WORK_LANES.map(function(lane) { return '<option value="' + lane + '">' + lane + '</option>'; }).join('') + '</select>'
         + '<input class="inp" id="work-project" maxlength="500" placeholder="Project"></div>'
         + '<input class="inp" id="work-est" type="number" min="1" max="1440" placeholder="Estimate in minutes (optional)" style="margin-bottom:8px">'
-        + '<p style="font-family:var(--sans);font-size:10.5px;color:var(--dim);margin-bottom:8px">' + taskHealth + '</p>'
+        + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-bottom:8px">' + taskHealth + '</p>'
         + '<button class="btn bp" style="width:100%" onclick="workStartBound()">Start bound focus</button></div>';
     }
     var pending = (S.workLog || []).filter(function(record) { return record.export_state !== 'exported'; }).length;
     var exportHealth = pending
-      ? '<div style="font-family:var(--sans);font-size:10.5px;color:var(--warn);margin-top:8px">' + pending + ' export' + (pending === 1 ? '' : 's') + ' pending'
+      ? '<div style="font-family:var(--sans);font-size:13px;color:var(--warn);margin-top:8px">' + pending + ' export' + (pending === 1 ? '' : 's') + ' pending'
         + (S.workExport.lastError ? ' · ' + esc(S.workExport.lastError) : '') + ' <button class="btn bg btn-sm" onclick="retryPendingWork()">Retry</button></div>'
-      : ((S.workLog || []).length ? '<div style="font-family:var(--sans);font-size:10.5px;color:var(--ok);margin-top:8px">All Worklog sessions exported</div>' : '');
+      : ((S.workLog || []).length ? '<div style="font-family:var(--sans);font-size:13px;color:var(--ok);margin-top:8px">All Worklog sessions exported</div>' : '');
     var timerControls = closeout || (S.pomo.mode === 'focus' && !S.workDraft) ? '' : '<div class="pomo-ctrls">'
       + '<button class="btn bp" style="min-width:104px" onclick="pomoToggle()">' + (S.pomo.running ? '❚❚ Pause' : '▶ Start') + '</button>'
       + '<button class="btn bg btn-sm" onclick="pomoReset()" title="Reset" aria-label="Reset">↺</button>'
@@ -10727,11 +10717,11 @@ function buildSidebar() {
   if (S.streak.count >= 2) {
     html += '<div title="' + S.streak.count + '-day streak" style="display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;cursor:default">'
           + '<div class="streak-dot"></div>'
-          + '<span style="font-family:var(--sans);font-size:10px;font-weight:600;color:var(--warm)">' + S.streak.count + 'd</span>'
+          + '<span style="font-family:var(--sans);font-size:13px;font-weight:600;color:var(--warm)">' + S.streak.count + 'd</span>'
           + '</div>';
   }
   html += '<button class="sb-model" aria-label="Active model: ' + esc(am.name) + ' — open Settings" title="Active model: ' + esc(am.name) + '" onclick="setTab(\'settings\')">'
-        + '<span aria-hidden="true" style="background:' + am.col + ';box-shadow:0 0 6px ' + am.col + '"></span></button>';
+        + '<span aria-hidden="true" style="background:' + am.col + ';"></span></button>';
   // Settings gear at the bottom (not a primary tab)
   html += '<button class="nb' + (S.tab === 'settings' ? ' act' : '') + '" aria-label="Settings"' + (S.tab === 'settings' ? ' aria-current="page"' : '') + ' onclick="setTab(\'settings\')" style="margin-bottom:4px">'
         + TAB_ICONS.settings + '<span class="tt">Settings</span></button>';

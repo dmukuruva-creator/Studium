@@ -32,8 +32,29 @@ the app bundle and fingerprints it.
 | `atkinson-hyperlegible/atkinson.css` | Atkinson Hyperlegible v12 | OFL-1.1 | `3d50df929660393f…` | 3,410 B |
 | `katex/fonts/*.woff2` | KaTeX 0.16.10 (20 files) | MIT (fonts: OFL-1.1) | see `SHA256SUMS` | 259,792 B |
 | `atkinson-hyperlegible/fonts/*.woff2` | Atkinson Hyperlegible v12 (8 files) | OFL-1.1 | see `SHA256SUMS` | 70,800 B |
+| `charis/charis.css` | written for Studium (three `@font-face` rules) | OFL-1.1 (fonts) | see `SHA256SUMS` | small |
+| `charis/fonts/Charis-Regular.woff2` | Charis 7.000 | OFL-1.1 | `3c8db45ec0290a8b…` | 312,490 B |
+| `charis/fonts/Charis-Italic.woff2` | Charis 7.000 | OFL-1.1 | `81bcb8a8e54413e2…` | 331,898 B |
+| `charis/fonts/Charis-Bold.woff2` | Charis 7.000 | OFL-1.1 | `8a7151f0308d399f…` | 316,850 B |
 
-**Total vendored: 2,056,704 bytes (2.0 MiB).**
+**Total vendored before Charis: 2,056,704 bytes (2.0 MiB); Charis adds 961,238 bytes of fonts.**
+
+## Charis (added 2026-12-18, cycle 20 / C20-T3, decision D2)
+
+- **Source:** the official SIL release `https://software.sil.org/downloads/r/charis/Charis-7.000.zip`
+  (linked from `https://software.sil.org/charis/download/`; the same release is tagged `v7.000` at
+  `https://github.com/silnrsi/font-charis/releases`). Archive SHA-256
+  `e3237b1303c5d31af8f59b1d1914886c5e873b77c71390e4742fb3bc1c187666`.
+- **Files:** `web/Charis-Regular.woff2`, `web/Charis-Italic.woff2` and `web/Charis-Bold.woff2`
+  copied **unmodified** from that archive, with its `OFL.txt` as `charis/OFL.txt`. Bold Italic
+  (336,250 B) was not vendored: the app sets no bold italic text, and the browser synthesises it.
+- **Why unmodified:** the licence reserves the font names "Charis" and "SIL". Subsetting would
+  make a Modified Version that could not keep those names, so the full release files are kept.
+- **Why it is here:** the text face is Charter (`--serif: Charter, "Bitstream Charter", "Charis SIL",
+  ui-serif, Georgia, serif`). Charter ships with macOS; Charis is SIL's OFL expansion of the same
+  design, so any machine without Charter (or a PDF printed elsewhere) gets the same metrics. Because
+  Charter is first in the stack, a Mac never requests these files. `charis/charis.css` declares them
+  under the family name `Charis SIL` with `font-display: block`; weights 600–700 map to Bold.
 
 Full licence texts are alongside each asset: `katex/LICENSE` (MIT, Khan Academy),
 `pdfjs/LICENSE` (Apache-2.0, Mozilla Foundation), `atkinson-hyperlegible/LICENSE`

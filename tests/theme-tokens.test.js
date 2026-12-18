@@ -15,8 +15,23 @@ function block(selector) {
   for (const m of body.matchAll(/--([\w-]+):([^;]+);/g)) out[m[1]] = m[2].trim();
   return out;
 }
-const paper = block(':root');
-const night = Object.assign({}, paper, block(':root[data-theme="slate"]'));
+// C20-T3: legacy names alias the new tokens (--tx:var(--text)), so resolve var() chains
+// against the theme being tested before measuring contrast.
+function resolve(th) {
+  const out = {};
+  const get = (k, depth) => {
+    const v = th[k];
+    if (v === undefined) throw new Error('undefined token --' + k);
+    const m = /^var\(--([\w-]+)\)$/.exec(v);
+    return m && depth < 8 ? get(m[1], depth + 1) : v;
+  };
+  for (const k of Object.keys(th)) out[k] = get(k, 0);
+  return out;
+}
+const paperRaw = block(':root');
+const nightRaw = Object.assign({}, paperRaw, block(':root[data-theme="slate"]'));
+const paper = resolve(paperRaw);
+const night = resolve(nightRaw);
 
 function rgba(v) {
   if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(c => c + c).join('');
@@ -49,12 +64,39 @@ for (const [name, th] of [['paper', paper], ['night', night]]) {
     const r = ratio(th['on-status'], th[st], th.bg);
     t(`${name}: badge text on --${st} ≥ 4.5`, r >= 4.5, r.toFixed(2));
   }
+  // C20-T3: the design tokens themselves (DESIGN_SPEC §3.4). Every text colour on both page
+  // grounds ≥ 4.5; control borders ≥ 3 (WCAG 1.4.11); button text on both accent fills ≥ 4.5.
+  for (const bg of ['bg', 'surface']) {
+    for (const fg of ['text', 'text-2', 'text-3', 'accent', 'ok', 'bad', 'warn']) {
+      const r = ratio(th[fg], th[bg], th.bg);
+      t(`${name}: --${fg} on --${bg} ≥ 4.5`, r >= 4.5, r.toFixed(2));
+    }
+    const c = ratio(th.control, th[bg], th.bg);
+    t(`${name}: --control on --${bg} ≥ 3`, c >= 3, c.toFixed(2));
+    const f = ratio(th.accent, th[bg], th.bg);
+    t(`${name}: focus ring (--accent) on --${bg} ≥ 3`, f >= 3, f.toFixed(2));
+  }
+  for (const fill of ['accent', 'accent-h']) {
+    const r = ratio(th['on-accent'], th[fill], th.bg);
+    t(`${name}: --on-accent on --${fill} ≥ 4.5`, r >= 4.5, r.toFixed(2));
+  }
   const accOnTint = ratio(th.acc, th['acc-t'], th.card);
   t(`${name}: --acc on its own tint ≥ 4.5`, accOnTint >= 4.5, accOnTint.toFixed(2));
   const brd = ratio(th.brd2, th.card, th.bg);
   t(`${name}: strong border visible on cards (≥ 1.3)`, brd >= 1.3, brd.toFixed(2));
 }
-t('night is its own palette, not the paper values', night.bg !== paper.bg && night['acc-fill'] !== night.acc);
+// C20-T3: the filled button is now the accent itself (one accent), so the old check that the
+// night fill differs from the night accent no longer applies; night must still differ from paper.
+t('night is its own palette, not the paper values', night.bg !== paper.bg && night.accent !== paper.accent && night.text !== paper.text);
+
+// C20-T3: no shadows and no gradients anywhere (presentation standard; DESIGN_SPEC §3.5).
+const shadows = [...SRC.matchAll(/box-shadow\s*:\s*([^;"'}]+)/g)].map(m => m[1].trim()).filter(v => v !== 'none');
+t('no box-shadow other than none', shadows.length === 0, shadows.slice(0, 3).join(' | '));
+const shadowTokens = [...SRC.matchAll(/--shadow[\w-]*\s*:/g)];
+t('no shadow tokens remain', shadowTokens.length === 0, String(shadowTokens.length));
+const grads = SRC.match(/(?:linear|radial|conic|repeating-linear|repeating-radial)-gradient\(|createLinearGradient|createRadialGradient/g) || [];
+t('no gradients (CSS or canvas)', grads.length === 0, grads.join(', '));
+t('--serif and --mono are defined', /--serif:\s*Charter[^;]*"Charis SIL"/.test(SRC) && /--mono:/.test(SRC));
 
 // Render code routes colours through tokens. Allowed raw hex: the model catalogue's provider
 // colours, the concept map's canvas palette (canvas cannot read CSS variables), and the
