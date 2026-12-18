@@ -87,22 +87,19 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:3px}
 ::-webkit-scrollbar-thumb:hover{background:var(--dim)}
-#app{position:relative;z-index:1;height:100%;display:flex}
-/* Sidebar */
-#sidebar{width:58px;flex-shrink:0;background:var(--bg);border-right:1px solid var(--brd);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:2px;z-index:10}
-.sb-logo{font-family:var(--sans);font-size:15px;color:var(--acc);padding:6px 0 16px;letter-spacing:.05em;font-weight:700}
-.nb{position:relative;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);cursor:pointer;border:none;background:transparent;transition:background .15s,color .15s;color:var(--mut)}
-.nb:hover{background:var(--brd);color:var(--tx)}
-.nb.act{background:var(--acc-t);color:var(--acc)}
-.nb svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.nb .tt{position:absolute;left:calc(100% + 10px);background:var(--card);border:1px solid var(--brd);color:var(--tx);font-family:var(--sans);font-size:13px;padding:4px 10px;border-radius:var(--radius-sm);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;z-index:200}
-.nb:hover .tt{opacity:1}
-.sb-spacer{flex:1}
-.sb-div{width:24px;height:1px;background:var(--brd);margin:6px 0}
-/* Main */
-#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
-#topbar{height:48px;flex-shrink:0;background:var(--topbar);border-bottom:1px solid var(--brd);display:flex;align-items:center;padding:0 28px;gap:12px;z-index:5}
-#topbar-title{font-family:var(--sans);font-size:14px;color:var(--tx);flex:1;letter-spacing:.01em;font-weight:700}
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+/* Text navigation (C20-T5): the 58 px icon rail became words in the top bar at every width. */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#topbar{min-height:48px;flex-shrink:0;background:var(--topbar);border-bottom:1px solid var(--brd);display:flex;align-items:center;flex-wrap:wrap;padding:0 32px;gap:4px 16px;z-index:5}
+.brand{font:600 18px/1 var(--serif);color:var(--text);letter-spacing:0;margin-right:8px}
+#nav{display:flex;align-items:stretch;gap:20px;flex:1;min-width:0}
+.nav-btn{display:inline-flex;align-items:baseline;gap:6px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:13px 0 11px;font:400 15px/20px var(--sans);color:var(--text-2);cursor:pointer;white-space:nowrap}
+.nav-btn:hover{color:var(--text)}
+.nav-btn[aria-current="page"]{color:var(--text);font-weight:700;border-bottom-color:var(--accent)}
+.nav-count{font:400 13px/16px var(--sans);color:var(--text-3);font-variant-numeric:var(--figures)}
+.topbar-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#topbar-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media(max-width:600px){.results{display:block;overflow-x:auto}#topbar{padding:0 16px;gap:0 12px}.brand{display:none}#nav{flex:1 1 100%;gap:16px;justify-content:space-between}.topbar-status{flex:1 1 100%;justify-content:flex-start;padding:6px 0 8px}}
 #content{flex:1;overflow-y:auto;padding:32px}
 #view{max-width:820px;margin:0 auto}
 /* Cards */
@@ -128,7 +125,7 @@ input.inp{height:42px}
 .bdg-neutral{color:var(--dim)}
 /* Attention layer — global urgency for pending tasks/TODOs */
 
-.attn-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:3px;border:1px solid var(--brd);background:transparent;font-family:var(--sans);font-size:13px;font-weight:400;color:var(--tx);cursor:pointer;max-width:340px}
+.attn-chip{display:inline-flex;align-items:baseline;gap:6px;padding:4px 6px;border-radius:3px;border:1px solid transparent;background:transparent;font-family:var(--sans);font-size:13px;font-weight:400;color:var(--tx);cursor:pointer;max-width:340px}
 .attn-chip:hover{background:var(--surf)}
 .attn-chip .attn-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attn-dot{display:none}
@@ -142,16 +139,15 @@ input.inp{height:42px}
 .attn-row{display:flex;align-items:center;gap:4px;border-radius:var(--radius-sm);transition:background .12s}
 .attn-row:hover{background:var(--surf)}
 .attn-rmain{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;background:transparent;border:none;padding:8px 4px 8px 10px;cursor:pointer;font-family:var(--sans);font-size:13px;color:var(--tx)}
-.attn-rdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .attn-rlabel{flex:1;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attn-raction{flex-shrink:0;margin-right:7px;padding:3px 10px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--accent);font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;transition:filter .12s}
 .attn-raction:hover{filter:brightness(.96)}
 /* Pomodoro (pomotroid-inspired) */
 #topbar-pomo{position:relative;display:flex;align-items:center}
-.pomo-chip{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border-radius:3px;border:1px solid var(--brd);background:transparent;color:var(--tx);cursor:pointer;font-family:var(--sans)}
+.pomo-chip{display:inline-flex;align-items:baseline;gap:6px;padding:3px 6px;border-radius:3px;border:1px solid transparent;background:transparent;color:var(--tx);cursor:pointer;font-family:var(--sans)}
 .pomo-chip:hover{background:var(--surf)}
-.pomo-mini{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center}
-.pomo-time{font-family:var(--mono,ui-monospace,monospace);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.pomo-time{font-family:var(--serif);font-size:16px;font-weight:700;font-variant-numeric:var(--figures);color:var(--text)}
+.pomo-mode-lbl{font:400 13px var(--sans);color:var(--text-3)}
 .pomo-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
 .pomo-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:330px;max-width:calc(100vw - 24px);max-height:calc(100vh - 76px);overflow-y:auto;background:var(--card);border:1px solid var(--control);border-radius:0;padding:16px;text-align:center}
 .pomo-modes{display:flex;gap:4px;justify-content:center;margin-bottom:14px}
@@ -167,7 +163,7 @@ input.inp{height:42px}
 .pomo-ctrls{display:flex;gap:7px;align-items:center;justify-content:center;margin-bottom:12px}
 .pomo-stats{font-family:var(--sans);font-size:13px;color:var(--mut);border-top:1px solid var(--brd);padding-top:10px;line-height:1.6}
 /* Layout helpers */
-.row{display:flex;align-items:center;gap:12px}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .rowsb{display:flex;align-items:center;justify-content:space-between}
 .ph{font-family:var(--serif);font-size:var(--fs-h1);line-height:var(--lh-h1);color:var(--tx);margin-bottom:24px;font-weight:600;letter-spacing:0}
 .sh{font-family:var(--sans);font-size:13px;line-height:16px;color:var(--text-2);letter-spacing:.06em;margin-bottom:12px;font-weight:700}
@@ -279,14 +275,14 @@ input.inp{height:42px}
 .next-action {margin:24px 0}.next-action h2,.mode-card h3 {font-family:var(--serif);font-size:21px;line-height:28px;font-weight:600;margin:8px 0;color:var(--tx)}.eyebrow {text-transform:uppercase;letter-spacing:.06em;font-size:13px;font-weight:700;color:var(--text-3)}.mode-meta {font:13px/1.6 var(--sans);color:var(--text-2);margin:12px 0}
 .mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:15px}.mode-card .mode-meta {font-size:13px}
 .progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0!important;padding:16px 8px!important}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--tx)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
-@media(max-width:600px){#content{padding:18px 14px}#topbar{padding:0 14px;gap:8px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
+@media(max-width:600px){#content{padding:18px 14px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
 /* C16 rework — one themed chevron for every dropdown, same inset as the text */
 :root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2353524E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ADABA4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 select.inp{-webkit-appearance:none;appearance:none;height:42px;background-image:var(--chev);background-repeat:no-repeat;background-position:right 14px center;background-size:12px 12px;padding-right:40px!important;text-overflow:ellipsis;cursor:pointer}
 select.inp[style*="height:3"]{background-position:right 9px center;background-size:11px 11px;padding-right:28px!important}
 input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer;margin-left:6px}
 .seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--tx);font:400 13px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--brd2)}
-.tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 10px;border-radius:3px;border:1px solid var(--brd);background:transparent;color:var(--tx);font:400 13px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
+.tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 6px;border-radius:3px;border:1px solid transparent;background:transparent;color:var(--tx);font:400 13px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
 /* C17 — question provenance and feedback */
 .q-head{gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap}.q-prov{flex:1;min-width:200px;margin:0;font:400 13px/1.5 var(--sans);color:var(--text-3)}.q-prov .bdg{margin-left:6px}.q-flags{gap:6px;flex-wrap:wrap}
 /* C16 — alignment pass: one control-height scale, consistent headers, stable rows */
@@ -397,6 +393,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .actions .spacer{flex:1}
 .override{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .toggle-btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700;outline:1px solid var(--accent);outline-offset:-2px}
+.rating-btn .rb-due{font-family:var(--serif)}
 .grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:24px 0 16px;max-width:var(--measure)}
 .study-progress{display:flex;align-items:center;gap:12px;margin:0 0 32px}
 .study-progress .prog{flex:1}
@@ -419,10 +416,11 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .results tr.is-open td{border-bottom:0}
 .results tr{break-inside:avoid}
 .results .q-cell{max-width:0;width:100%}
-.results .q-cell .math-rich{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.results .q-cell .math-rich{position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .results tr.is-open .q-cell .math-rich{white-space:normal}
 .results .row-btn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .results .detail td{padding:0 0 24px}
+.results tr.detail.is-collapsed{display:none}
 .md-h{display:block;font:600 var(--fs-h3)/var(--lh-h3) var(--serif);color:var(--text);margin:16px 0 4px}
 .md-h:first-child{margin-top:0}
 .steps{margin:0 0 24px;padding:0;list-style:none;counter-reset:step;max-width:var(--measure)}
@@ -438,18 +436,48 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .rich,.feedback,.attempt-body,.reference-body,.note-body,.proof,.stmt-body,.prompt-q{white-space:pre-line}
 .source-excerpt summary{font:400 13px/16px var(--sans);color:var(--accent);margin-top:8px}
 
+/* C20-T5 — print sheet (DESIGN_SPEC §6): black on white, serif, no chrome, full width, the
+   revealed state, and no breaks inside a statement, proof, choice list or results row. */
+@media print{
+  @page{margin:18mm}
+  :root,:root[data-theme="slate"]{--bg:#fff;--surface:#fff;--text:#000;--text-2:#222;--text-3:#444;--hairline:#bbb;--control:#777;--accent:#000;--ok:#1f5130;--bad:#7f2a1f;--warn:#5c3c00;color-scheme:light}
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important;font-family:var(--serif);font-size:11pt}
+  #app,#main,#content{display:block!important;height:auto!important;overflow:visible!important;padding:0!important}
+  #view{max-width:none!important;margin:0!important}
+  #topbar,#nav,.topbar-status,.brand,button,.btn,.pomo-panel,.attn-panel,.pomo-backdrop,.attn-backdrop,#spinner,#toast,.actions,.q-flags,.override,.grade,.study-progress .prog,textarea,input,select,.drop{display:none!important}
+  *{content-visibility:visible!important;animation:none!important;transition:none!important}
+  details>*{display:block!important}
+  details::details-content{display:block!important;content-visibility:visible!important}
+  .card{border:0!important;padding:0!important;margin:0 0 12pt!important;background:none!important}
+  .ph,h1,h2,h3,.sh,.kind,.md-h,.prompt>.meta{break-after:avoid}
+  .stmt,.proof,.choices,.results tr,.prompt,.attempt,.reference,.note,.katex-display,.figure{break-inside:avoid}
+  p,.rich,.feedback{orphans:3;widows:3}
+  .answer-pair.is-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .results .q-cell .math-rich{white-space:normal}
+  .results tr.detail.is-collapsed{display:table-row!important}
+  .results tr.detail{break-inside:auto}
+  .results .q-cell{max-width:none;width:auto}
+  .results tr.is-collapsed td{border-bottom:1px solid var(--hairline)}
+  .results th:nth-child(4),.results td:nth-child(4){display:table-cell!important}
+  .verdict{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:.85em;color:#444}
+}
+
 </style>
 </head>
 <body>
 <div id="app">
-  <nav id="sidebar" aria-label="Primary"></nav>
   <div id="main">
-    <div id="topbar">
-      <div id="topbar-title"></div>
-      <div id="topbar-attention"></div>
-      <div id="topbar-pomo"></div>
-      <div id="topbar-model"></div>
-    </div>
+    <header id="topbar">
+      <span class="brand">Studium</span>
+      <nav id="nav" aria-label="Primary"></nav>
+      <div id="topbar-title" aria-live="polite"></div>
+      <div class="topbar-status">
+        <div id="topbar-attention"></div>
+        <div id="topbar-pomo"></div>
+        <div id="topbar-model"></div>
+      </div>
+    </header>
     <div id="content"><main id="view" tabindex="-1"></main></div>
   </div>
 </div>
@@ -582,15 +610,9 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 // ════════════════════════════════════════════
 // SVG ICONS
 // ════════════════════════════════════════════
-var SVG_ICONS = {
-  book:    '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
-  check:   '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
-  cards:   '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="15" height="13" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>',
-  network: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
-  chart:   '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
-  file:    '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
-  lock:    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
-};
+// C20-T5: no decorative icons (presentation standard). Empty states carry words only; the
+// lock is a word in Settings. Keys are kept so every caller still resolves.
+var SVG_ICONS = { book: '', check: '', cards: '', network: '', chart: '', file: '', lock: 'Needs key' };
 
 // ════════════════════════════════════════════
 // MODELS
@@ -4701,7 +4723,7 @@ function _stmtSplit(text) {
   var kind = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
   var body = s.slice(m[0].length), qed = false;
   if (kind === 'Proof') {
-    var end = /\s*(?:\$\\(?:blacksquare|square|Box|qed)\$|\\qed|∎|□|\bQED\.?|\bq\.e\.d\.?)\s*$/i;
+    var end = /\s*(?:\$\\(?:blacksquare|square|Box|qed)\$|\\qed|∎|\bQED\.?|\bq\.e\.d\.?)\s*$/i;
     if (end.test(body)) { body = body.replace(end, ''); }
     qed = true;
   }
@@ -4734,13 +4756,14 @@ function _overrideHTML(score, fn) {
 // A translucent tint of any colour, hex or theme token (C15-T1): replaces hex+alpha string
 // concatenation, which cannot work once colours come from var(--…).
 function _tint(col, pct) { return 'color-mix(in srgb,' + col + ' ' + pct + '%,transparent)'; }
+// C20-T5: badges are retired as shapes. A former badge is quiet metadata text; the colour
+// argument is kept for callers but no longer paints a pill (status colour is for verdicts).
 function badge(label, col) {
-  return '<span class="bdg" style="background:' + _tint(col, 11) + ';color:' + col + ';border:1px solid ' + _tint(col, 22) + '">' + esc(label) + '</span>';
+  return '<span class="bdg">' + esc(label) + '</span>';
 }
 
 function empty(icon, title, sub) {
   return '<div class="empty fu">'
-       + '<div style="margin-bottom:12px;opacity:.4;color:var(--mut);display:flex;justify-content:center">' + icon + '</div>'
        + '<p style="font-family:var(--serif);font-size:17px;color:var(--tx);margin-bottom:6px;font-style:italic">' + esc(title) + '</p>'
        + (sub ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">' + esc(sub) + '</p>' : '')
        + '</div>';
@@ -5001,8 +5024,7 @@ function updateMapSize() {
 // ════════════════════════════════════════════
 function docRow(d) {
   return '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 0;border-bottom:1px solid var(--brd)">'
-       + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
-       + '<div style="flex:1;overflow:hidden">'
+       + '<div style="flex:1 1 220px;min-width:0;overflow:hidden">'
        + '<p style="font-family:var(--sans);font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(d.name) + '</p>'
        + '<p style="color:var(--mut);font-family:var(--sans);font-size:13px">' + d.content.length.toLocaleString() + ' characters</p>'
        + '</div>'
@@ -5094,11 +5116,10 @@ function renderUpload() {
   }
 
   return extractWarnHTML + '<div style="margin-bottom:24px;display:flex;align-items:center;gap:8px">'
-    + '<div><p class="ph" style="margin:0">Study Library</p><div style="width:32px;height:2px;background:var(--gold);margin-top:8px;border-radius:1px"></div></div>'
+    + '<div><p class="ph" style="margin:0">Study Library</p></div>'
     + organizeBtn
     + '</div>'
     + '<div class="drop" id="drop-zone" onclick="document.getElementById(\'file-inp\').click()">'
-    + '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="margin:0 auto 12px;display:block;color:var(--mut)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
     + '<p style="color:var(--mut);font-family:var(--sans);font-size:14px">Drop files here or click to browse</p>'
     + '<p style="color:var(--dim);font-family:var(--sans);font-size:13px;margin-top:4px;letter-spacing:.03em">.txt &nbsp;&middot;&nbsp; .md &nbsp;&middot;&nbsp; .tex &nbsp;&middot;&nbsp; .pdf</p>'
     + '</div>'
@@ -5242,7 +5263,7 @@ function renderCards() {
   }
 
   var header = '<div class="rowsb card-heading" style="margin-bottom:20px">'
-    + '<div><p class="ph" style="margin:0">Flashcards</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
+    + '<div><p class="ph" style="margin:0">Flashcards</p></div>'
     + '<div class="row" style="gap:8px"><button class="btn bp" onclick="openNewCard()">New card</button>'
     + (_aiAllowedForScope() && hasKey(getActiveModel().prov) ? '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate with AI') + '</button>' : '')
     + '</div></div>' + (S.newCardOpen ? renderNewCardForm() : '');
@@ -5348,9 +5369,9 @@ function renderMap() {
   var warn = !hasKey(getActiveModel().prov) ? noKeyWarn() : '';
 
   var header = '<div class="rowsb" style="margin-bottom:16px">'
-    + '<div><p class="ph" style="margin:0">Concept Map</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
+    + '<div><p class="ph" style="margin:0">Concept Map</p></div>'
     + '<div class="row" style="gap:8px">'
-    + (S.cmap ? '<button class="btn bg btn-sm" id="lm-phys-btn" onclick="lmTogglePhysics()">&#x23F8; Pause</button>' : '')
+    + (S.cmap ? '<button class="btn bg btn-sm" id="lm-phys-btn" onclick="lmTogglePhysics()">Pause</button>' : '')
     + '<button class="btn bg" onclick="S.cmapSel=null;LM.sel=null;lmStop();LM.canvas=null;genMap()">' + (S.cmap ? 'Regenerate' : 'Generate Map') + '</button>'
     + '</div></div>';
 
@@ -5450,7 +5471,7 @@ function lmTogglePhysics() {
   LM.paused = !LM.paused;
   if (!LM.paused) LM.alpha = Math.max(LM.alpha, 0.15);
   var btn = document.getElementById('lm-phys-btn');
-  if (btn) btn.innerHTML = LM.paused ? '&#x25B6; Resume' : '&#x23F8; Pause';
+  if (btn) btn.textContent = LM.paused ? 'Resume' : 'Pause';
 }
 
 function lmInit() {
@@ -5872,7 +5893,7 @@ function renderToday() {
     var noCards = !S.cards.length && S.docs.length
       ? '<div class="card" style="margin-bottom:14px;text-align:center;padding:28px">'
         + '<p style="font-family:var(--sans);font-size:14px;color:var(--mut);margin-bottom:12px">No flashcards yet — generate them from your documents</p>'
-        + '<button class="btn bp" onclick="setTab(\'cards\')">Go to Flashcards</button>'
+        + '<button class="btn bp" onclick="setLibrarySection(\'cards\')">Go to Flashcards</button>'
         + '</div>'
       : '';
 
@@ -5884,7 +5905,6 @@ function renderToday() {
         + (insights.weakTopics.length ? (dueCount + newCount > 0 ? ' · ' : '') + insights.weakTopics.length + ' weak-topic Q' + (insights.weakTopics.length > 1 ? 's' : '') : '');
       startArea = '<div style="text-align:center;margin-bottom:20px">'
         + '<button class="btn bp" style="padding:14px 40px;font-size:16px" onclick="startTodaySession(\'standard\')">'
-        + '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style="margin-right:7px;vertical-align:middle"><polygon points="5 3 19 12 5 21 5 3"/></svg>'
         + 'Start focus session</button>'
         + (sessionDesc ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:10px">' + esc(sessionDesc) + '</p>' : '')
         + '<div class="row" style="gap:8px;justify-content:center;margin-top:12px">'
@@ -5898,7 +5918,7 @@ function renderToday() {
       startArea = '<div style="text-align:center;padding:32px 0">'
         + '<p style="font-family:var(--sans);font-size:22px;font-weight:700;color:var(--acc);margin-bottom:8px">All caught up</p>'
         + '<p style="font-family:var(--sans);font-size:14px;color:var(--mut);margin-bottom:16px">No cards due · no weak topics</p>'
-        + '<button class="btn bg" onclick="setTab(\'cards\')">Generate more cards</button>'
+        + '<button class="btn bg" onclick="setLibrarySection(\'cards\')">Generate more cards</button>'
         + '</div>';
     }
 
@@ -5971,7 +5991,7 @@ function renderToday() {
     + '<p class="meta" style="margin-bottom:12px">' + _leechLapses(fc) + ' lapses' + (fc.leechAckLapses ? ' since it was last rephrased' : '') + '. It keeps slipping: rephrase it, edit it, or suspend it.</p>'
     + '<div class="row" style="gap:8px;flex-wrap:wrap">'
     + '<button class="btn bg btn-sm" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button>'
-    + '<button class="btn bg btn-sm" onclick="editCardStart(' + fc.id + ');setTab(\'cards\')">Edit</button>'
+    + '<button class="btn bg btn-sm" onclick="openCardEditor(' + fc.id + ')">Edit</button>'
     + '<button class="btn bg btn-sm" onclick="suspendCard(' + fc.id + ')">Suspend</button>'
     + '</div></div>' : '';
 
@@ -6057,7 +6077,7 @@ function renderStats() {
   if (insights.trend) {
     var td = insights.trend.delta;
     var tCol = td > 0 ? 'var(--good)' : td < 0 ? 'var(--bad)' : 'var(--mut)';
-    var tArrow = td > 0 ? '&#x25B2; +' : td < 0 ? '&#x25BC; ' : '= ';
+    var tArrow = td > 0 ? '+' : '';
     trendHTML = '<p style="font-family:var(--sans);font-size:13px;color:' + tCol + ';margin-top:3px">'
       + tArrow + td + '% vs prior</p>';
   }
@@ -6318,7 +6338,7 @@ function renderSettings() {
   var plan = examSchedulePlan();
   var examStatus = plan.days === null ? 'No exam date set' : (Math.max(0, plan.days) + ' day' + (Math.max(0, plan.days) === 1 ? '' : 's') + ' left · target ' + Math.round(plan.retention * 100) + '% · daily new cap ' + plan.cap + (plan.cram ? ' · cram mode' : ''));
 
-  return '<div style="margin-bottom:24px"><p class="ph" style="margin:0">Settings</p><div style="width:24px;height:2px;background:var(--gold);margin-top:7px;border-radius:1px"></div></div>'
+  return '<div style="margin-bottom:24px"><p class="ph" style="margin:0">Settings</p></div>'
 
     + '<section class="card" aria-labelledby="appearance-heading"><h2 id="appearance-heading" class="sh">Appearance</h2>'
     + '<div class="theme-control"><label for="theme-choice">Theme</label><select class="inp" id="theme-choice" aria-describedby="theme-status" onchange="setTheme(this.value)">'
@@ -6450,9 +6470,9 @@ function _renderDiagResults() {
   if (!d || (!d.checks && !d.running)) return '';
   if (d.running && !d.checks) return '<p style="font-family:var(--sans);font-size:13px;color:var(--mut)">Running…</p>';
   var icon = function (state) {
-    if (state === 'ok')   return '<span style="color:var(--good);font-weight:700">✓</span>';
-    if (state === 'warn') return '<span style="color:var(--partial);font-weight:700">!</span>';
-    return '<span style="color:var(--bad);font-weight:700">✗</span>';
+    if (state === 'ok')   return '<span style="color:var(--good);font-weight:700">OK</span>';
+    if (state === 'warn') return '<span style="color:var(--partial);font-weight:700">Check</span>';
+    return '<span style="color:var(--bad);font-weight:700">Failed</span>';
   };
   var rows = (d.checks || []).map(function (c) {
     return '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--brd);font-family:var(--sans);font-size:13px;align-items:baseline">'
@@ -6556,12 +6576,6 @@ async function runDiagnostics() {
 // ════════════════════════════════════════════
 // SIDEBAR + TOPBAR + RENDER
 // ════════════════════════════════════════════
-var TAB_ICONS = {
-  study:    '<svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
-  library:  '<svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
-  progress: '<svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
-  settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
-};
 // 3 primary surfaces + settings gear
 var TABS = [
   { id:'study',    label:'Study'    },
@@ -8117,7 +8131,7 @@ function renderQuantNewTheme() {
     + '<b style="color:var(--acc)">' + esc(t) + '</b> shows up in your problem bank but isn’t in your '
     + '<code>Quant_Themes.tex</code> refresher'
     + (news.length > 1 ? ' <span style="color:var(--mut)">(+' + (news.length - 1) + ' more after this)</span>' : '') + '.</p>'
-    + (reading ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:6px;line-height:1.5">📖 ' + esc(reading) + '</p>' : '')
+    + (reading ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin-top:6px;line-height:1.5"><b style="color:var(--tx)">Read:</b> ' + esc(reading) + '</p>' : '')
     + '<input class="inp" id="quant-theme-note" placeholder="One-line note: the trigger/cue that signals this theme (optional)" style="margin:10px 0 8px;font-size:13px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();noteQuantTheme(' + arg + ');}">'
     + '<div class="row" style="gap:8px">'
     + '<button class="btn bp btn-sm" onclick="noteQuantTheme(' + arg + ')">Note it down →</button>'
@@ -8178,15 +8192,15 @@ function renderPrepToday() {
       + ';background:var(--card2);border:1px solid var(--brd);border-radius:10px;padding:2px 9px">' + esc(txt) + '</span>';
   };
   var extLink = function (nm, url) {
-    return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--acc);font-weight:600;text-decoration:none">' + nm + ' ↗</a>';
+    return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:2px">' + nm + '</a>';
   };
   var daily = '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--brd)">'
     + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Daily protocol</p>'
     + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:2px 0;line-height:1.7">'
-    + '<b style="color:var(--tx)">①</b> Warm-up — ' + extLink('Zetamac', 'https://arithmetic.zetamac.com/') + ' + ' + extLink('Figgie', 'https://www.figgie.com/') + ' → log scores below &nbsp;·&nbsp; '
-    + '<b style="color:var(--tx)">②</b> Timed set — “Drill this week’s focus” above (firm-tag filter instead while a countdown is live) &nbsp;·&nbsp; '
-    + '<b style="color:var(--tx)">③</b> One fresh firm-tagged question — ' + extLink('PuzzledQuant', 'https://puzzledquant.com/') + ' / ' + extLink('Glassdoor', 'https://www.glassdoor.com/Interview/index.htm') + ' &nbsp;·&nbsp; '
-    + '<b style="color:var(--tx)">④</b> Grade &amp; log — misses become review cards.</p></div>';
+    + '<b style="color:var(--tx)">1.</b> Warm-up — ' + extLink('Zetamac', 'https://arithmetic.zetamac.com/') + ' + ' + extLink('Figgie', 'https://www.figgie.com/') + ' → log scores below &nbsp;·&nbsp; '
+    + '<b style="color:var(--tx)">2.</b> Timed set — “Drill this week’s focus” above (firm-tag filter instead while a countdown is live) &nbsp;·&nbsp; '
+    + '<b style="color:var(--tx)">3.</b> One fresh firm-tagged question — ' + extLink('PuzzledQuant', 'https://puzzledquant.com/') + ' / ' + extLink('Glassdoor', 'https://www.glassdoor.com/Interview/index.htm') + ' &nbsp;·&nbsp; '
+    + '<b style="color:var(--tx)">4.</b> Grade &amp; log — misses become review cards.</p></div>';
   var countdownPanel = function () {
     var ni = S.nextInterview;
     if (!ni) {
@@ -8217,7 +8231,7 @@ function renderPrepToday() {
       + '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);margin:0;line-height:1.55">→ ' + esc(cd.focus) + '</p>'
       + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:4px">Where to log: the assessment’s <b style="color:var(--mut)">SCORE_LOG.md</b> in Quant Prep + your speed scores below · full playbook: Mock Interviews/INTERVIEW_COUNTDOWN.md · T-tasks via /task</p>'
       + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">'
-      + '<button class="btn bp btn-sm" style="padding:4px 11px" onclick="askExamFeedback()"' + (S.examFeedbackBusy ? ' disabled' : '') + '>' + (S.examFeedbackBusy ? 'Reading your scores…' : '🎯 Ask AI — exam readiness') + '</button>'
+      + '<button class="btn bp btn-sm" style="padding:4px 11px" onclick="askExamFeedback()"' + (S.examFeedbackBusy ? ' disabled' : '') + '>' + (S.examFeedbackBusy ? 'Reading your scores…' : 'Ask AI: exam readiness') + '</button>'
       + '<span style="font-family:var(--sans);font-size:13px;color:var(--dim)">context: your logged speed scores + drill perf + targets</span>'
       + '</div>'
       + (S.examFeedback ? '<div style="margin-top:8px;padding:9px 11px;background:var(--card2);border:1px solid var(--brd);border-radius:8px;font-family:var(--sans);font-size:13px;color:var(--tx);line-height:1.6;white-space:pre-wrap">' + esc(S.examFeedback) + '</div>' : '')
@@ -8227,7 +8241,7 @@ function renderPrepToday() {
   var resLine = function (res) { return res ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:2px 0 10px;line-height:1.55"><b style="color:var(--tx)">Use this week:</b> ' + esc(res) + '</p>' : ''; };
   var assess = function () {
     var a = _prepAssess(), out = '';
-    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin:3px 0;line-height:1.5">⚠ ' + esc(p) + '</p>'; }).join('');
+    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin:3px 0;line-height:1.5"><b>Warning:</b> ' + esc(p) + '</p>'; }).join('');
     out += a.recs.slice(0, 3).map(function (r) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--tx);margin:3px 0;line-height:1.5">→ ' + esc(r) + '</p>'; }).join('');
     var pf = a.perf, foot = '';
     if (pf.sessions) foot = '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:8px">Tracking: ' + pf.sessions + ' drill' + (pf.sessions === 1 ? '' : 's')
@@ -8251,7 +8265,7 @@ function renderPrepToday() {
       + '<select class="inp" id="speed-kind" style="width:auto;height:30px;padding:2px 8px;font-size:13px">' + opts + '</select>'
       + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:13px">'
       + '<button class="btn bg btn-sm" style="padding:4px 11px" onclick="logSpeedScore(document.getElementById(\'speed-kind\').value, document.getElementById(\'speed-val\').value)">Log</button>'
-      + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Open weekly metrics ↗</button>'
+      + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Open weekly metrics</button>'
       + '<button class="btn bg btn-sm" onclick="openHistoricalTracker()" title="Frozen Weeks 1–5 workbook">Historical xlsx</button>'
       + '</div></div>';
   };
@@ -8264,7 +8278,7 @@ function renderPrepToday() {
         var col = c.acc == null ? 'var(--dim)' : (c.acc >= 75 ? 'var(--good)' : c.acc >= 60 ? 'var(--gold)' : 'var(--bad)');
         return '<span title="' + esc(c.week + (c.note ? ' — ' + c.note : '')) + '" style="color:' + col + ';font-weight:700">' + (c.acc == null ? '–' : c.acc + '%') + '</span>';
       }).join(' <span style="color:var(--dim)">·</span> ');
-      body = '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0">✓ Logged this week — '
+      body = '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0">Logged this week — '
         + '<b style="color:' + (st.done.acc >= 75 ? 'var(--good)' : st.done.acc >= 60 ? 'var(--gold)' : 'var(--bad)') + '">' + (st.done.acc == null ? 'noted' : st.done.acc + '%') + '</b>'
         + (st.done.note ? ' <span style="color:var(--dim)">— ' + esc(st.done.note) + '</span>' : '')
         + '</p><p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin-top:5px">Recent: ' + hist + '</p>';
@@ -8301,7 +8315,7 @@ function renderPrepToday() {
     + '<select class="inp" id="prep-week-select" style="width:auto;max-width:100%;height:30px;padding:2px 8px;font-size:13px" '
     + 'onchange="setPrepWeek(this.value)" aria-label="Choose which roadmap week to focus on">'
     + '<option value="auto"' + (offCurrent ? '' : ' selected') + '>Current week (auto)</option>' + weekOpts + '</select>'
-    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:13px;color:var(--acc);border-color:var(--acc-b)" onclick="setPrepWeek(\'auto\')">↺ Back to current</button>' : '')
+    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:13px;color:var(--acc);border-color:var(--acc-b)" onclick="setPrepWeek(\'auto\')">Back to current week</button>' : '')
     + '</div>';
   return wrap(
     '<div class="rowsb" style="margin-bottom:8px"><p class="sh" style="margin:0">'
@@ -8867,10 +8881,10 @@ function _quantAIPanel(sess) {
   var gre = sess.origin === 'gre' || !!(item && ((item.tracks || []).indexOf('gre') >= 0 || /^ETS-/.test(item.id || '')));
   var contextNote = gre ? '<p class="qz-note">Uses ' + (item && /^ETS-/.test(item.id || '') ? 'this question’s PDF page' : 'this problem’s text') + ' and the matching <a href="/gre/resource?name=reference" target="_blank" rel="noopener">GRE refresher</a> excerpt. Sent to Anthropic Sonnet 5 only when requested.</p>' : '';
   if (!ai) {
-    return contextNote + '<button class="btn bg btn-sm" style="margin-top:14px" onclick="quantAIExplain()" title="Independently checks the answer, teaches the intuition, and points to a resource">&#10022; Verify &amp; explain (AI)</button>';
+    return contextNote + '<button class="btn bg btn-sm" style="margin-top:14px" onclick="quantAIExplain()" title="Independently checks the answer, teaches the intuition, and points to a resource">AI verify and coach</button>';
   }
   var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--acc);border-radius:7px">';
-  var head = '<span style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">&#10022; AI verify &amp; coach</span>';
+  var head = '<span style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">AI verify and coach</span>';
   if (ai.error) {
     return wrap + head + '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin-top:8px">' + esc(ai.error) + '</p>'
       + '<button class="btn bg btn-sm" style="margin-top:10px" onclick="quantAIExplain()">Retry</button></div>';
@@ -8878,7 +8892,7 @@ function _quantAIPanel(sess) {
   var placeholder = ai.loading && !ai.text ? (gre ? 'Loading the question and GRE references, then explaining the concept…' : 'Verifying independently and working out the intuition…') : '';
   var out = '<div id="quant-ai-out" class="math-rich" aria-live="polite" style="font-family:var(--serif);font-size:14px;line-height:1.7;color:var(--tx);white-space:pre-wrap;margin-top:8px;min-height:22px">'
     + (ai.text ? _quantMdLite(ai.text) : '<span style="color:var(--mut);font-style:italic">' + esc(placeholder) + '</span>') + '</div>';
-  var foot = ai.loading ? '' : '<button class="btn bg btn-sm" style="margin-top:10px" onclick="quantAIExplain()" title="Run again">&#8635; Re-run</button>';
+  var foot = ai.loading ? '' : '<button class="btn bg btn-sm" style="margin-top:10px" onclick="quantAIExplain()" title="Run again">Run again</button>';
   return wrap + head + contextNote + out + foot + '</div>';
 }
 
@@ -8943,7 +8957,7 @@ function renderQuantDashboard() {
     var trend = '';
     if (r.trend != null && Math.abs(r.trend) >= 8) {
       var up = r.trend > 0;
-      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:13px;margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? '▲' : '▼') + Math.abs(r.trend) + '</span>';
+      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:13px;margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? 'up ' : 'down ') + Math.abs(r.trend) + '</span>';
     }
     var grid = '<div style="display:grid;grid-template-columns:minmax(120px,1.4fr) 70px 74px 92px 74px 88px;gap:8px;align-items:center;padding:8px 0 0;font-family:var(--sans);font-size:13px">'
       + '<span style="color:var(--tx);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(r.topic) + '</span>'
@@ -8954,7 +8968,7 @@ function renderQuantDashboard() {
       + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--brd)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')" onclick="startQuantWeakTopic(' + topicArg + ')">Repair</button>'
       + '</div>';
     var why = r.priorityReason
-      ? '<p style="font-family:var(--sans);font-size:13px;color:' + (r.urgent ? 'var(--bad)' : 'var(--dim)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '⚠ ' : '') + esc(r.priorityReason) + '</p>'
+      ? '<p style="font-family:var(--sans);font-size:13px;color:' + (r.urgent ? 'var(--bad)' : 'var(--dim)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '<b>Warning:</b> ' : '') + esc(r.priorityReason) + '</p>'
       : '';
     return '<div style="padding-bottom:6px;border-top:1px solid var(--brd)">' + grid + why + '</div>';
   }).join('');
@@ -8963,7 +8977,7 @@ function renderQuantDashboard() {
   var cov = _quantCoverage(a.topics, bankTopics);
   var reading = rec.topic ? _quantReadingFor(rec.topic) : '';
   var readingLine = reading
-    ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0 0 12px;line-height:1.5">📖 <b style="color:var(--tx)">Read:</b> ' + esc(reading) + '</p>'
+    ? '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);margin:0 0 12px;line-height:1.5"><b style="color:var(--tx)">Read:</b> ' + esc(reading) + '</p>'
     : '';
   var covLine = '';
   if (cov.untouched.length) {
@@ -9063,7 +9077,7 @@ function renderQuantResources() {
       return '<a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer" '
         + 'style="display:inline-block;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--acc);'
         + 'background:var(--card2);border:1px solid var(--brd);border-radius:10px;padding:3px 10px;text-decoration:none;margin:0 6px 6px 0" '
-        + 'title="' + esc(it.note) + '">' + esc(it.name) + ' ↗</a>';
+        + 'title="' + esc(it.note) + '">' + esc(it.name) + '</a>';
     }).join('');
     return '<div style="margin-top:9px">'
       + '<p style="font-family:var(--sans);font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px">' + esc(g.group) + '</p>'
@@ -9116,7 +9130,7 @@ function renderQuantHome() {
     + '<input class="inp" id="quant-bank-name" placeholder="Bank name (e.g. Zetamac · Green Book Ch.2)" style="margin-bottom:8px">'
     + '<textarea class="inp" id="quant-import" placeholder="One per line: &#10;47 * 53 | 2491&#10;P(two heads in 2 flips) | 1/4&#10;&#10;…or Q:/A: lines, CSV, JSONL, or a JSON array of {q,a}/{question,solution}." style="height:130px;font-family:var(--mono,monospace);font-size:13px" oninput="setQuantImport(this.value)">' + esc(S.quantImport || '') + '</textarea>'
     + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin:8px 0 10px">Delimiters: <code>|</code>, tab, <code>::</code>, <code>=&gt;</code>. Numbers, decimals, fractions (1/6) and percents (50%) are graded with rounding tolerance; worked solutions are revealed after misses.</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin:0 0 10px">💡 Tag items with a <code>topic</code> (JSON/JSONL/CSV metadata) to unlock the dashboard, weak-topic drills, and per-topic analytics — plain <code>Q | A</code> banks drill fine but stay analytically thin.</p>'
+    + '<p style="font-family:var(--sans);font-size:13px;color:var(--dim);margin:0 0 10px"><b>Note:</b> Tag items with a <code>topic</code> (JSON/JSONL/CSV metadata) to unlock the dashboard, weak-topic drills, and per-topic analytics — plain <code>Q | A</code> banks drill fine but stay analytically thin.</p>'
     + '<button class="btn bp" onclick="importQuantBank()">Add bank</button>'
     + '</div>';
 
@@ -9868,7 +9882,7 @@ function renderExamReport() {
       + '<td class="num">' + (sc === null ? '—' : sc + ' of 3') + '</td>'
       + '<td class="num"><button class="row-btn" aria-expanded="' + expanded + '" onclick="toggleExamItem(' + i + ')">' + (expanded ? 'Hide' : 'Show') + '</button></td>'
       + '</tr>';
-    if (!expanded) return row;
+    // Collapsed detail rows stay in the document (hidden on screen) so print shows every answer.
     var d = '';
     if (item.result) {
       d += verdictHTML(sc, 3);
@@ -9889,7 +9903,7 @@ function renderExamReport() {
         + (item.q.sourceSection ? '<p class="meta" style="margin-top:8px">Open: ' + _srcCiteLink(item.q.sourceSection, item.q.sourceDoc, item.q.sourceSectionId) + '</p>' : '')
         + '</details>';
     }
-    return row + '<tr class="detail"><td></td><td colspan="4">' + d + '</td></tr>';
+    return row + '<tr class="detail' + (expanded ? '' : ' is-collapsed') + '"><td></td><td colspan="4">' + d + '</td></tr>';
   }).join('');
   var itemList = allItems.length ? '<section aria-label="Question review"><h2 class="sh" style="margin-top:32px">Question review</h2>'
     + '<table class="results"><thead><tr><th class="num">#</th><th>Question</th><th>Verdict</th><th class="num">Points</th><th class="num"><span class="sr-only">Details</span></th></tr></thead><tbody>' + rows + '</tbody></table></section>' : '';
@@ -10197,7 +10211,7 @@ function _attnActionLabel(key) {
   if (key === 'cards') return 'Review';
   if (key === 'drill') return 'Drill';
   if (key === 'exam') return 'Ask AI';
-  if (key.indexOf('speed-') === 0) return 'Zetamac ↗';
+  if (key.indexOf('speed-') === 0) return 'Open Zetamac';
   return '';
 }
 function attnOpenUrl(url) { try { window.open(url, '_blank', 'noopener'); } catch (e) {} }
@@ -10637,8 +10651,8 @@ function renderPomo() {
   // frac = fraction of time REMAINING → ring is full at start and depletes (pomotroid style)
   var rem = _pomoRemaining(), total = _pomoDuration(S.pomo.mode), frac = total ? rem / total : 0, col = _pomoColor(S.pomo.mode);
   var mini = '<button class="pomo-chip" onclick="pomoTogglePanel()" aria-haspopup="dialog" aria-expanded="' + (S.pomoOpen ? 'true' : 'false') + '" title="Pomodoro — ' + POMO_MODES[S.pomo.mode] + (S.pomo.running ? ' (running)' : '') + '" aria-label="Pomodoro ' + POMO_MODES[S.pomo.mode] + ' ' + _pomoFormat(rem) + '">'
-    + '<span class="pomo-mini">' + _pomoRing(20, 3, S.pomo.mode, frac) + '</span>'
-    + '<span class="pomo-time" style="color:' + col + '">' + _pomoFormat(rem) + '</span></button>';
+    + '<span class="pomo-mode-lbl">' + POMO_MODES[S.pomo.mode] + '</span>'
+    + '<span class="pomo-time">' + _pomoFormat(rem) + '</span></button>';
   var panel = '';
   if (S.pomoOpen) {
     var st = _pomoStats(S.pomoLog, Date.now()), every = S.pomoCfg.longEvery || 4, pos = (S.pomo.round - 1) % every, dots = '';
@@ -10692,10 +10706,10 @@ function renderPomo() {
         + (S.workExport.lastError ? ' · ' + esc(S.workExport.lastError) : '') + ' <button class="btn bg btn-sm" onclick="retryPendingWork()">Retry</button></div>'
       : ((S.workLog || []).length ? '<div style="font-family:var(--sans);font-size:13px;color:var(--ok);margin-top:8px">All Worklog sessions exported</div>' : '');
     var timerControls = closeout || (S.pomo.mode === 'focus' && !S.workDraft) ? '' : '<div class="pomo-ctrls">'
-      + '<button class="btn bp" style="min-width:104px" onclick="pomoToggle()">' + (S.pomo.running ? '❚❚ Pause' : '▶ Start') + '</button>'
-      + '<button class="btn bg btn-sm" onclick="pomoReset()" title="Reset" aria-label="Reset">↺</button>'
-      + '<button class="btn bg btn-sm" onclick="pomoSkip()" title="Skip to next" aria-label="Skip">⇥</button>'
-      + '<button class="btn bg btn-sm" onclick="pomoToggleSound()" title="Toggle sound" aria-label="Toggle sound">' + (S.pomoCfg.sound ? '🔔' : '🔕') + '</button></div>';
+      + '<button class="btn bp" style="min-width:104px" onclick="pomoToggle()">' + (S.pomo.running ? 'Pause' : 'Start') + '</button>'
+      + '<button class="btn bg btn-sm" onclick="pomoReset()" title="Reset the timer">Reset</button>'
+      + '<button class="btn bg btn-sm" onclick="pomoSkip()" title="Skip to the next interval">Skip</button>'
+      + '<button class="btn bg btn-sm" onclick="pomoToggleSound()" title="Toggle sound" aria-pressed="' + (S.pomoCfg.sound ? 'true' : 'false') + '">' + (S.pomoCfg.sound ? 'Sound on' : 'Sound off') + '</button></div>';
     panel = '<div class="pomo-backdrop" onclick="pomoClosePanel()"></div>'
       + '<div class="pomo-panel" role="dialog" aria-label="Pomodoro timer">'
       + '<div class="pomo-modes">' + modeBtns + '</div>'
@@ -10714,38 +10728,20 @@ function renderPomo() {
   if (preserved['work-task-select'] && preserved['work-task-select'] !== 'adhoc') workSelectTask();
 }
 
-function buildSidebar() {
-  var sb = document.getElementById('sidebar');
-  var _attnByTab = {};
-  _attentionItems(Date.now()).forEach(function (i) {
-    var e = _attnByTab[i.tab] || { n: 0, urg: 'info' };
-    e.n++;
-    if (i.urgency === 'now') e.urg = 'now';
-    else if (i.urgency === 'soon' && e.urg !== 'now') e.urg = 'soon';
-    _attnByTab[i.tab] = e;
-  });
-  var am = MODELS.find(function(m) { return m.id === S.cfg.activeModel; }) || MODELS[0];
-  var html = '<div class="sb-logo">S</div>';
-  TABS.forEach(function(t) {
-    var at = _attnByTab[t.id];
-    var aria = t.label + (at ? ' (' + at.n + ' pending)' : '');
-    html += '<button class="nb' + (S.tab === t.id ? ' act' : '') + '" aria-label="' + esc(aria) + '"' + (S.tab === t.id ? ' aria-current="page"' : '') + ' onclick="setTab(\'' + t.id + '\')">'
-          + (TAB_ICONS[t.id] || '') + '<span class="tt">' + t.label + (at ? ' — ' + at.n + ' pending' : '') + '</span>'
-          + (at ? '<span class="nb-badge nb-badge-' + at.urg + '">' + at.n + '</span>' : '') + '</button>';
-  });
-  html += '<div class="sb-spacer"></div><div class="sb-div"></div>';
-  if (S.streak.count >= 2) {
-    html += '<div title="' + S.streak.count + '-day streak" style="display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;cursor:default">'
-          + '<div class="streak-dot"></div>'
-          + '<span style="font-family:var(--sans);font-size:13px;font-weight:600;color:var(--warm)">' + S.streak.count + 'd</span>'
-          + '</div>';
-  }
-  html += '<button class="sb-model" aria-label="Active model: ' + esc(am.name) + ' — open Settings" title="Active model: ' + esc(am.name) + '" onclick="setTab(\'settings\')">'
-        + '<span aria-hidden="true" style="background:' + am.col + ';"></span></button>';
-  // Settings gear at the bottom (not a primary tab)
-  html += '<button class="nb' + (S.tab === 'settings' ? ' act' : '') + '" aria-label="Settings"' + (S.tab === 'settings' ? ' aria-current="page"' : '') + ' onclick="setTab(\'settings\')" style="margin-bottom:4px">'
-        + TAB_ICONS.settings + '<span class="tt">Settings</span></button>';
-  sb.innerHTML = html;
+// C20-T5: text navigation in the top bar (Study · Library · Progress · Settings) replaces the
+// 58 px icon rail. Same handlers (setTab), aria-current on the current place; pending items are
+// a plain count after the word, not a badge. The streak dot and glowing model dot are gone.
+function buildNav() {
+  var nav = document.getElementById('nav');
+  if (!nav) return;
+  var byTab = {};
+  _attentionItems(Date.now()).forEach(function (i) { byTab[i.tab] = (byTab[i.tab] || 0) + 1; });
+  nav.innerHTML = TABS.concat([{ id: 'settings', label: 'Settings' }]).map(function(t) {
+    var n = byTab[t.id], cur = S.tab === t.id;
+    return '<button class="nav-btn" onclick="setTab(\'' + t.id + '\')"' + (cur ? ' aria-current="page"' : '')
+      + ' aria-label="' + esc(t.label + (n ? ' (' + n + ' pending)' : '')) + '">' + t.label
+      + (n ? '<span class="nav-count" aria-hidden="true">' + n + '</span>' : '') + '</button>';
+  }).join('');
 }
 
 function rebuildTopbar() {
@@ -10758,17 +10754,16 @@ function rebuildTopbar() {
     var items = _attentionItems(Date.now()), sum = _attentionSummary(items);
     if (!items.length) { S.attnOpen = false; attnEl.innerHTML = ''; }
     else {
-      var more = items.length > 1 ? ' <span style="opacity:.65;font-weight:600">+' + (items.length - 1) + '</span>' : '';
+      var more = items.length > 1 ? ' <span class="nav-count">and ' + (items.length - 1) + ' more</span>' : '';
       var full = items.map(function (i) { return i.label; }).join('  ·  ');
       var panel = '';
       if (S.attnOpen) {
         var rows = items.map(function (i) {
-          var c = i.urgency === 'now' ? 'var(--bad)' : i.urgency === 'soon' ? 'var(--gold)' : 'var(--acc)';
+          var c = i.urgency === 'now' ? 'var(--bad)' : i.urgency === 'soon' ? 'var(--warn)' : 'var(--acc)';
           var actLbl = _attnActionLabel(i.key);
           return '<div class="attn-row">'
             + '<button class="attn-rmain" role="menuitem" onclick="attnNavTo(\'' + i.tab + '\')">'
-            + '<span class="attn-rdot" style="background:' + c + '"></span>'
-            + '<span class="attn-rlabel">' + esc(i.label) + '</span></button>'
+            + '<span class="attn-rlabel"' + (i.urgency === 'info' ? '' : ' style="color:' + c + '"') + '>' + esc(i.label) + '</span></button>'
             + (actLbl ? '<button class="attn-raction" onclick="attnAct(\'' + i.key + '\')">' + actLbl + '</button>' : '')
             + '</div>';
         }).join('');
@@ -10778,13 +10773,12 @@ function rebuildTopbar() {
           + rows + '</div>';
       }
       attnEl.innerHTML = '<button class="attn-chip attn-' + sum.urgency + '" onclick="toggleAttention()" aria-haspopup="menu" aria-expanded="' + (S.attnOpen ? 'true' : 'false') + '" title="' + esc(full) + '" aria-label="' + esc(items.length + ' pending: ' + full) + '">'
-        + '<span class="attn-dot"></span><span class="attn-txt">' + esc(sum.top.short) + '</span>' + more + '</button>' + panel;
+        + '<span class="attn-txt">' + esc(sum.top.short) + '</span>' + more + '</button>' + panel;
     }
   }
   renderPomo();
   document.getElementById('topbar-model').innerHTML =
-    '<button type="button" class="tb-model" title="Active model · open Settings" onclick="setTab(\'settings\')">'
-    + '<span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:' + am.col + '"></span>'
+    '<button type="button" class="tb-model" title="Active model · open Settings" aria-label="Active model: ' + esc(am.name) + ' — open Settings" onclick="setTab(\'settings\')">'
     + esc(am.short) + '</button>';
 }
 
@@ -10792,7 +10786,7 @@ function render() {
   _activityViewChanged();
   _mathTimers.forEach(clearTimeout); _mathTimers = [];
   updateMapSize();
-  buildSidebar();
+  buildNav();
   rebuildTopbar();
   var views = { study:renderStudy, library:renderLibrary, progress:renderProgress, settings:renderSettings };
   document.getElementById('view').innerHTML = _storageNoticeHtml() + (views[S.tab] || renderStudy)();
@@ -12247,6 +12241,21 @@ function deleteCard(id) {
 }
 
 function editCardStart(id) { S.editingCardId = id; render(); }
+// Open the Library card editor on one card from anywhere (Review's leech panel). Until C20-T5
+// the leech Edit button passed the non-existent tab id "cards" to setTab, so it did nothing useful.
+// The filter and index are set so renderCards shows exactly this card in edit mode; if the
+// user declines to leave an in-progress study view, the Library state is restored.
+function openCardEditor(id) {
+  var filt = ['all', 'leeches', 'suspended', 'paused'].find(function(f) { return _filteredCards(f).some(function(c) { return c.id === id; }); });
+  var prev = { fcFilt: S.fcFilt, fcIdx: S.fcIdx, fcFlipped: S.fcFlipped, editingCardId: S.editingCardId, librarySection: S.librarySection, readingDoc: S.readingDoc };
+  if (filt) {
+    S.fcFilt = filt;
+    S.fcIdx = Math.max(0, _filteredCards(filt).findIndex(function(c) { return c.id === id; }));
+  }
+  S.fcFlipped = false; S.editingCardId = id; S.librarySection = 'cards'; S.readingDoc = '';
+  setTab('library');
+  if (S.tab !== 'library') Object.assign(S, prev);
+}
 function cancelCardEdit()  { S.editingCardId = null; render(); }
 
 function saveCardEdit(id) {

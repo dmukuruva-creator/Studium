@@ -448,10 +448,12 @@ test('C18-T3 Settings states the contract honestly', () => {
   const src = grab('_tokenEconomySettings');
   assert.match(src, /estimate/); assert.doesNotMatch(src, /nothing is sent/i);
 });
+// C20-T5: the icon sidebar (and its model dot) became text navigation; the active-model
+// indicator now lives only in the top bar, still a labelled, focusable button.
 test('C18-T4 the active-model indicator is a labelled, focusable button', () => {
-  const src = grab('buildSidebar');
+  const src = grab('rebuildTopbar');
   assert.doesNotMatch(src, /<div title="Active: /);
-  assert.match(src, /<button class="sb-model" aria-label="Active model: ' \+ esc\(am\.name\) \+ ' — open Settings"/);
+  assert.match(src, /<button type="button" class="tb-model" title="Active model · open Settings" aria-label="Active model: ' \+ esc\(am\.name\) \+ ' — open Settings"/);
 });
 
 function gqStubs(onGenerate, section) {
