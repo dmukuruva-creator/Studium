@@ -20,7 +20,7 @@ from studium_server import validate_worklog_record
 START_MARKER = "<!-- STUDIUM-WORKLOG:START -->"
 END_MARKER = "<!-- STUDIUM-WORKLOG:END -->"
 OUTPUT_FIELDS = ("problems", "correct", "proofs", "pages", "cards_reviewed")
-LANES = ("human", "recruiting", "research", "math", "gate", "build", "errand")
+LANES = ("human", "recruiting", "research", "math", "gate", "build", "errand", "wellbeing")
 MAX_WORKLOG_BYTES = 50 * 1024 * 1024
 ACTIVITYWATCH_BASE = "http://127.0.0.1:5600"
 

@@ -12,7 +12,7 @@ const { grab } = require('./_grab');
 
 const context = {
   console, Date, Math, isFinite,
-  WORK_LANES: ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand'],
+  WORK_LANES: ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand', 'wellbeing'],
   S: { workLog: [], workAnalyticsPeriod: 'week', workAnalyticsLane: 'all' },
   esc: value => String(value == null ? '' : value), render: () => {},
 };

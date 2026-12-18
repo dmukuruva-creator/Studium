@@ -10203,7 +10203,7 @@ function attnAct(key) {
 // ── System-wide Pomodoro timer (pomotroid-inspired) + focus analytics ────────
 var _pomoTimer = null;
 var POMO_MODES = { focus: 'Focus', short: 'Short break', long: 'Long break' };
-var WORK_LANES = ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand'];
+var WORK_LANES = ['human', 'recruiting', 'research', 'math', 'gate', 'build', 'errand', 'wellbeing'];
 function _normalizeWorkOutput(output) {
   output = output && typeof output === 'object' ? output : {};
   function count(field) { return Math.max(0, Math.floor(Number(output[field]) || 0)); }

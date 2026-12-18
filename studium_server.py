@@ -167,7 +167,7 @@ def resolve_quant_themes_path(env_value=None, canonical=None, legacy=None, exist
 
 QUANT_THEMES_PATH = resolve_quant_themes_path(os.environ.get("STUDIUM_QUANT_THEMES"))
 
-WORK_LANES = {"human", "recruiting", "research", "math", "gate", "build", "errand"}
+WORK_LANES = {"human", "recruiting", "research", "math", "gate", "build", "errand", "wellbeing"}
 TASKS_ROOT = Path(
     os.environ.get("STUDIUM_TASKS_ROOT", os.path.expanduser("~/Academics/System/tasks"))
 ).expanduser().resolve()
