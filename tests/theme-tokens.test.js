@@ -15,7 +15,7 @@ function block(selector) {
   for (const m of body.matchAll(/--([\w-]+):([^;]+);/g)) out[m[1]] = m[2].trim();
   return out;
 }
-// C20-T3: legacy names alias the new tokens (--tx:var(--text)), so resolve var() chains
+// C20-T3: legacy names alias the new tokens , so resolve var() chains
 // against the theme being tested before measuring contrast.
 function resolve(th) {
   const out = {};
@@ -51,7 +51,7 @@ function ratio(fgV, bgV, base) {
 
 for (const [name, th] of [['paper', paper], ['night', night]]) {
   for (const bg of ['bg', 'surf', 'card', 'card2']) {
-    for (const fg of ['tx', 'mut', 'dim', 'acc', 'bad', 'good', 'teal', 'partial', 'info', 'violet', 'warm', 'warn', 'gold']) {
+    for (const fg of ['text', 'text-2', 'text-3', 'acc', 'bad', 'good', 'teal', 'partial', 'info', 'violet', 'warm', 'warn', 'gold']) {
       const r = ratio(th[fg], th[bg], th.bg);
       t(`${name}: --${fg} on --${bg} ≥ 4.5`, r >= 4.5, r.toFixed(2));
     }

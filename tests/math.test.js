@@ -91,7 +91,7 @@ const coach = _quantMdLite('**Statement II** ($L=0$): $f(x)=x$, so $L=1\\neq 0$.
 t('coach bold stays outside math', coach.indexOf('<strong>Statement II</strong> ($L=0$)') >= 0 && coach.indexOf('$L=1\\neq 0$') >= 0);
 t('coach math spans carry no markup', (coach.match(/\$[^$]*\$/g) || []).length === 4 && (coach.match(/\$[^$]*\$/g) || []).every(m => m.indexOf('<') < 0));
 t('coach headings and italics render', coach.indexOf('<strong>Study next</strong>') >= 0 && coach.indexOf('<em>is</em>') >= 0);
-t('coach title and chapter emphasis kept', /color:var\(--acc\)">Calculus</.test(coach) && /Chapter&nbsp;3/.test(coach));
+t('coach title and chapter emphasis kept', /class="ink-accent">Calculus</.test(coach) && /Chapter&nbsp;3/.test(coach));
 
 console.log('\nmath.test.js: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

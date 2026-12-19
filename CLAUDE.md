@@ -78,6 +78,7 @@ node tests/retirement-attribution.test.js # source identity and durable rejectio
 node tests/weekly-flow.test.js        # week scopes, no-AI practice, bounded preparation/recovery
 node tests/weekly-authoring.test.js   # week source, retained drafts, durable card saves
 node tests/chrome-print.test.js  # no emoji/pictographs, text navigation, print sheet, Leech Edit route
+node tests/c21-presentation.test.js # guide headings, scope picker, Settings
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
