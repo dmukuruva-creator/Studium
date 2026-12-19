@@ -9,7 +9,7 @@ const {grab} = require('./_grab');
     _greAnalytics: () => ({topics:[{topic:'Limits & Derivatives',acc:25}]}),
     _quantCoachSys: () => 'QUANT COACH', document:{getElementById:()=>null}, window:{pdfjsLib:{}},
     fetch: async () => ({ok:!failContext,status:404,json:async()=>({topic:'Limits & Derivatives',reference:'LD-01: limit laws',sources:'LEBL: Basic Analysis',source:'07 Refresher/tex/GRE_Refresher_Reference.tex'})}),
-    _greBookDoc: async form => {if(failPage) throw new Error('offline');return {form};},
+    _greBookUse: async (form, work) => {if(failPage) throw new Error('offline');return work({form});},
     _pdfPageToBase64: async (doc,page)=>{capturedPage={form:doc.form,page};return 'cGFnZQ==';},
     streamGenerate: async (sys,user,max)=>{calls.push({sys,user,max});return 'Explanation';},
     esc:s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')};

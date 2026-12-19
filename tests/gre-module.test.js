@@ -99,7 +99,9 @@ const run = js => vm.runInContext(js, ctx);
 
   // Countdown and guidance.
   store.sd_greexamdate = undefined; ctx.S.greExamDate = undefined;
-  eq(run('_greExamDate()'), '2026-10-31', 'default exam date');
+  eq(run('_greExamDate()'), '', 'no invented default exam date');
+  eq(run('_greDaysLeft()'), null, 'no countdown until a date is set');
+  run("setGREExamDate('2026-10-31')");
   eq(run("_greDaysLeft('2026-10-29T15:00:00')"), 2, 'two days before');
   eq(run("_greDaysLeft('2026-10-31T23:00:00')"), 0, 'exam day');
   ok(/Taper/.test(run('_greGuidance(1)')) && /No new practice/.test(run('_greGuidance(0)')), 'day-aware guidance');

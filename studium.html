@@ -76,6 +76,7 @@ if (_themeMedia) {
 .theme-control{max-width:340px}.theme-control label{display:block;font-weight:700;margin-bottom:8px}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.75;font-variant-numeric:var(--figures);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.skip-link{position:absolute;left:8px;top:8px;z-index:100;transform:translateY(-200%);background:var(--surface);color:var(--text);padding:8px 12px}.skip-link:focus{transform:none}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--control);border-radius:3px}
 ::-webkit-scrollbar-thumb:hover{background:var(--text-3)}
 #app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
@@ -198,7 +199,7 @@ input.inp{height:42px}
 .mc:hover:not(.locked){border-color:var(--control)}
 .mc.locked{cursor:default}.mc-lock,.mc-state{position:absolute;top:12px;right:12px;font:400 13px/16px var(--sans);color:var(--text-2)}
 /* Toggle */
-.tog{width:44px;height:24px;border-radius:3px;flex-shrink:0;cursor:pointer;position:relative;transition:background .2s}
+.tog{border:0;padding:0;width:44px;height:24px;border-radius:3px;flex-shrink:0;cursor:pointer;position:relative;transition:background .2s}
 .tog-knob{position:absolute;top:3px;width:18px;height:18px;border-radius:2px;background:var(--bg);transition:left .12s}
 /* Chart bars */
 .cbar{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3);font:400 var(--fs-small)/var(--lh-small) var(--serif);font-variant-numeric:var(--figures)}
@@ -533,7 +534,7 @@ textarea.inp.ta-s{height:60px;margin-bottom:var(--space-4)}
 .fc-q{font:400 var(--fs-lead)/var(--lh-lead) var(--serif);color:var(--text);text-align:center;margin:var(--space-3) 0 0;max-width:480px}
 .fc-hint{margin-top:var(--space-4)}
 .fc-src{margin-bottom:var(--space-2)}
-.src-link{cursor:pointer;text-decoration:underline dotted}
+.src-link,.src-doc,button.src-cite{cursor:pointer;text-decoration:underline dotted;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:inherit}
 .fc-a{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);text-align:center;max-width:480px}
 .fc-note{margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--hairline);font:italic 400 var(--fs-small)/var(--lh-small) var(--serif);color:var(--text-2);text-align:center;max-width:440px}
 .inline-meta{margin:0;align-self:center}
@@ -579,6 +580,7 @@ textarea.inp.ta-s{height:60px;margin-bottom:var(--space-4)}
 </head>
 <body>
 <div id="app">
+  <a class="skip-link" href="#view">Skip to content</a>
   <div id="main">
     <header id="topbar">
       <span class="brand">Studium</span>
@@ -603,13 +605,7 @@ textarea.inp.ta-s{height:60px;margin-bottom:var(--space-4)}
 </div>
 <div id="toast"></div>
 
-<script type="module">
-  // PDF.js 6.x ships ES modules only (C21-T1). The module runs after the classic scripts,
-  // so window.pdfjsLib appears late; every caller already guards on it.
-  import * as pdfjsLib from './vendor/pdfjs/pdf.mjs';
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.mjs';
-  window.pdfjsLib = pdfjsLib;
-</script>
+
 <script defer src="vendor/katex/katex.min.js"></script>
 <script defer src="vendor/katex/auto-render.min.js"></script>
 <script>
@@ -5256,10 +5252,11 @@ function renderUpload() {
       + '</div>';
   }
 
-  return extractWarnHTML + '<div class="surface-head"><h1 class="ph">Study Library</h1>'
+  return extractWarnHTML + '<div class="surface-head"><h1 class="ph">Courses and documents</h1>'
     + organizeBtn
     + '</div>'
-    + '<div class="drop" id="drop-zone" onclick="document.getElementById(\'file-inp\').click()">'
+    + renderCoursesPanel()
+    + '<div class="drop" id="drop-zone" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}" onclick="document.getElementById(\'file-inp\').click()">'
     + '<p class="help">Drop files here or click to browse</p>'
     + metaHTML(['.txt', '.md', '.tex', '.pdf'])
     + '</div>'
@@ -5270,7 +5267,7 @@ function renderUpload() {
     + '<textarea class="inp stack paste-area" id="paste-text" placeholder="Paste notes, exercises, or study material&hellip;"></textarea>'
     + '<button class="btn bp" onclick="addPaste()">Add to Library</button>'
     + '</div>'
-    + renderWeekIntake() + renderCoursesPanel()
+    + renderWeekIntake()
     + (S.docs.length
         ? '<div class="card"><p class="sh">Documents &middot; ' + S.docs.length + '</p>' + docListHTML + '</div>'
         : empty(SVG_ICONS.file, 'No documents yet', 'Upload files or paste text to begin'));
@@ -5451,16 +5448,16 @@ function renderCards() {
     card = '<div class="fc-wrap">'
       + '<div class="fc-stage" onclick="flipCard(event)">'
       + '<div class="fc-inner' + (S.fcFlipped ? ' flip' : '') + '">'
-      + '<div class="fc-front">'
+      + '<div class="fc-front"' + (S.fcFlipped ? ' inert aria-hidden="true"' : '') + '>'
       + (fc.topic ? badge(fc.topic, 'var(--text-2)') : '')
       + (isLeechCard(fc) ? badge('Leech', 'var(--warn)') : '')
       + (isCardSuspended(fc) ? badge('Suspended', 'var(--text-3)') : '')
       + '<p class="math-rich fc-q">' + _mathNormalize(fc.front) + '</p>'
       + '<p class="meta fc-hint">Click to reveal</p>'
       + '</div>'
-      + '<div class="fc-back">'
+      + '<div class="fc-back"' + (!S.fcFlipped ? ' inert aria-hidden="true"' : '') + '>'
       + (fc.sourceSection ? '<div class="fc-src">' + _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) + '</div>' : '')
-      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<p class="meta fc-src">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span class="src-link" onclick="event.stopPropagation();openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '') + '</p>' : '')
+      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<p class="meta fc-src">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-link" onclick="event.stopPropagation();openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</button>' : '') + '</p>' : '')
       + '<p class="math-rich fc-a">' + _mathNormalize(fc.back) + '</p>'
       + (fc.note ? '<p class="math-rich fc-note">' + _mathNormalize(fc.note) + '</p>' : '')
       + '</div>'
@@ -5475,7 +5472,7 @@ function renderCards() {
     + '<button class="rating-btn rb-good"' + dis + ' title="Good (3)" onclick="rateLibraryCard(3)"><span class="rb-label">Good</span></button>'
     + '<button class="rating-btn rb-easy"' + dis + ' title="Easy (4)" onclick="rateLibraryCard(4)"><span class="rb-label">Easy</span></button></div>'
     + '<button class="btn bg fc-nav-btn fc-next" aria-label="Next card" title="Next (→)" onclick="fcGo(1)">&rarr;</button>'
-    + '<div class="fc-extra"><button class="btn bg btn-sm" title="Edit this card" onclick="editCardStart(' + fc.id + ')">Edit</button>'
+    + '<div class="fc-extra"><button class="btn bg btn-sm" id="library-reveal" onclick="flipCard();document.getElementById(\'library-reveal\').focus()">' + (S.fcFlipped ? 'Show question' : 'Reveal answer') + '</button><button class="btn bg btn-sm" title="Edit this card" onclick="editCardStart(' + fc.id + ')">Edit</button>'
     + (_cardPaused(fc) ? '<span class="mode-meta inline-meta">Quant is paused · read only</span>' : isCardSuspended(fc) ? '<button class="btn bg btn-sm" onclick="unsuspendCard(' + fc.id + ')">Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button><button class="btn bg btn-sm" onclick="suspendCard(' + fc.id + ')">Suspend</button>' : ''))
     + '</div></div>' : '')
     + (!S.editingCardId ? '<p class="meta fc-count">' + (S.fcIdx+1) + ' / ' + filtered.length + '</p>' : '')
@@ -6142,7 +6139,7 @@ function renderToday() {
     + '</div>';
 
   var srcMeta = fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc)
-    ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<span class="src-doc" style="cursor:pointer;text-decoration:underline dotted" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</span>' : '')
+    ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-doc" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</button>' : '')
     : '';
   var cardMeta = [fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId).replace('class="src-cite"', 'class="src-cite" style="margin:0"') : '', srcMeta];
 
@@ -6415,7 +6412,7 @@ function renderSettings() {
         var isAct = m.id === S.cfg.activeModel;
         var usage = (S.cfg.usage[m.id] || 0);
         return '<div class="mc' + (isAct?' is-active':'') + (!avail?' locked':'') + '"'
-             + (avail ? ' onclick="selectModel(\'' + m.id + '\')"' : '') + '>'
+             + (avail ? ' role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}" onclick="selectModel(\'' + m.id + '\')"' : '') + '>'
              + (isAct ? '<span class="mc-state">Selected</span>' : '')
              + (!avail && !isDead ? '<span class="mc-lock" title="Needs an API key for this provider">' + SVG_ICONS.lock + '</span>' : '')
              + '<p class="mc-name">' + esc(m.name) + '</p>'
@@ -6486,6 +6483,7 @@ function renderSettings() {
         ? 'Paused: quant cards (' + S.cards.filter(_isQuantCard).length + ') stay out of review, due counts, the daily new-card limit and suggestions. Their schedules, banks and drill history are kept unchanged.'
         : 'Active: cards added from quant drills are reviewed with the rest of your deck.') + '</p></section>'
 
+    + '<h2 class="sh">AI models and provider access</h2>'
     + _tokenEconomySettings()
 
     + '<div class="card">'
@@ -6502,8 +6500,8 @@ function renderSettings() {
     + '<p class="opt-title">Auto-fallback on rate limit</p>'
     + '<p class="help">If your chosen model fails (rate limit, outage), try the next keyed model at the same or a lower cost tier. A compatible-endpoint model falls back only within that endpoint. That endpoint may be remotely hosted; network access and charges depend on its host.</p>'
     + '</div>'
-    + '<div class="tog' + (tog ? ' is-on' : '') + '" role="switch" aria-checked="' + !!tog + '" aria-label="Auto-fallback on rate limit" onclick="toggleFallback()">'
-    + '<div class="tog-knob"></div></div></div>'
+    + '<button type="button" class="tog' + (tog ? ' is-on' : '') + '" role="switch" aria-checked="' + !!tog + '" aria-label="Auto-fallback on rate limit" id="fallback-switch" onclick="toggleFallback();document.getElementById(\'fallback-switch\').focus()">'
+    + '<span class="tog-knob"></span></button></div>'
     + (tog && fbOrder ? '<p class="meta rule-above">Order: ' + esc(am.short) + ' → ' + esc(fbOrder) + '</p>' : '')
     + '</div>'
 
@@ -6562,6 +6560,7 @@ function renderSettings() {
 
     + usageHTML
 
+    + '<h2 class="sh">Study and document preferences</h2>'
     + '<div class="card">'
     + '<p class="sh">Exam mode</p>'
     + '<div class="row tight field-end">'
@@ -6581,6 +6580,7 @@ function renderSettings() {
     + '</label>'
     + '</div>'
 
+    + '<h2 class="sh">Local data and maintenance</h2>'
     + '<div class="card">'
     + '<p class="sh">Backup &amp; restore</p>'
     + '<p class="help">Export all documents, cards, and history as a JSON file. Import to restore on this or another machine.</p>'
@@ -6710,7 +6710,7 @@ async function runDiagnostics() {
 // ════════════════════════════════════════════
 // 3 primary surfaces + settings gear
 var TABS = [
-  { id:'study',    label:'Study'    },
+  { id:'study',    label:'Today'    },
   { id:'library',  label:'Library'  },
   { id:'progress', label:'Progress' },
 ];
@@ -6791,8 +6791,7 @@ function recommendSession() {
     return { id: 'library', reason: 'AI is off for this scope: its course is manual only (or it has no course). Review your own cards, or allow AI for the course in Library › Courses — only if its policy permits it.', cta: 'Open Library' };
   if (_sectionsForScope().length && !hasKey(getActiveModel().prov))
     return { id: 'library', reason: 'Generated practice from these notes needs an AI provider key (Settings), and only where your course permits AI. Without one, write your own cards in Library › Flashcards › New card and review them here.', cta: 'Open Library' };
-  var quantTail = S.quantPaused ? '' : (cards.length ? ', or choose Quant practice below' : ' Quant practice also works with a pasted question bank.');
-  return { id: 'library', reason: cards.length ? 'No cards are due in this scope. Add or select notes for another kind of practice' + quantTail + '.' : 'Add your notes or self-authored cards to begin.' + quantTail, cta: 'Open Library' };
+  return { id: 'library', reason: cards.length ? 'No cards are due in this scope. Add or select notes for another kind of practice.' : 'Add your notes or self-authored cards to begin.', cta: 'Open Library' };
 }
 
 function renderStudyHome() {
@@ -6802,19 +6801,23 @@ function renderStudyHome() {
   var size = S.studySize || 'standard';
   var sizes = [['quick','Quick · up to 8 cards'],['standard','Standard · up to 16 cards'],['deep','Deep · up to 30 cards']];
   var sizePicker = '<label class="study-label">Review size<select class="inp" onchange="S.studySize=this.value">' + sizes.map(function(x) { return '<option value="' + x[0] + '"' + (size === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>';
-  var shown = defs.filter(function(d) { return !(S.quantPaused && d[0] === 'quant'); });
-  var modes = shown.map(function(d) {
+  var shown = defs.filter(function(d) { return d[0] !== 'quant' && d[0] !== 'gre'; });
+  function modeCard(d) {
     var available = studyModeAvailable(d[0]);
     return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><p class="mode-meta">' + d[3] + '</p><button class="btn bg"' + (available ? ' onclick="' + _intentOnclick(d[0]) + '"' : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : studyModeUnavailableReason(d[0])) + '</button></article>';
-  }).join('');
-  return '<div class="study-heading"><h1 class="ph">Study</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
+  }
+  var modes = shown.map(modeCard).join('');
+  var archived = defs.filter(function(d) { return d[0] === 'quant' || d[0] === 'gre'; }).map(modeCard).join('');
+  return '<div class="study-heading"><h1 class="ph">Today</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
     + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
     + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : rec.id === 'reload' ? 'Reload Studium first' : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
     + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + rec.cta + '</button></section>'
-    + (typeof _greHomeBanner === 'function' ? _greHomeBanner() : '')
     + '<details class="mode-chooser"><summary>Choose a different mode · ' + shown.length + ' options</summary><div class="mode-grid">' + modes + '</div></details>'
+    + '<details class="mode-chooser"><summary>Archived practice</summary>'
+    + (typeof _greHomeBanner === 'function' ? _greHomeBanner() : '')
+    + '<div class="mode-grid">' + archived + '</div>'
     + (S.quantPaused ? '<div class="paused-line"><p>Quant is paused · its cards are out of review.</p><button class="btn bg btn-sm" onclick="goStudyIntent(\'quant\')">Open Quant practice</button><button class="btn bg btn-sm" onclick="setQuantPaused(false)">Resume</button></div>' : '')
-    + '<p class="mode-meta" style="margin-top:18px">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>';
+    + '</details><p class="mode-meta" style="margin-top:18px">Local usage logging: ' + (S.activityPaused ? 'paused' : 'on') + ' · manage in Progress → Data &amp; privacy.</p>';
 }
 
 // C21-T2: a stat tile is a .figure: serif tabular number over a sans label. A word value
@@ -7258,7 +7261,7 @@ function selectGRELetter(letter) {
 // shows only the question's own page: in GR9768 and GR0568 every question fits on its
 // page and the facing page is scratch paper (red-team, 2026-10-30), so there is no
 // paging control and the answer key is never reachable from the panel.
-var _greBook = { docs: {}, loading: {}, pages: {}, token: 0, resizeBound: false };
+var _greBook = { docs: {}, loading: {}, pages: {}, token: 0, resizeBound: false, leases: {}, wanted: null };
 // C21-T5: 6 pages held ~69 MB (BASELINE.md, cost 2); the panel shows one page at a time.
 var GRE_BOOK_CACHE_MAX = 2;
 function _greBookTarget(item) {
@@ -7282,6 +7285,7 @@ function _greBookHidden() {
 function greBookToggle() {
   var inp = document.getElementById('quant-input'), keep = inp ? inp.value : '';
   S.greBookHidden = !_greBookHidden();
+  if (S.greBookHidden) _greBookRetire();
   lsSet('sd_grebookhidden', S.greBookHidden);
   render();
   var after = document.getElementById('quant-input');
@@ -7310,6 +7314,36 @@ async function _greBookDoc(form) {
   }
   return _greBook.loading[form];
 }
+// Keep active page renders and coach requests alive across navigation. Retire a
+// superseded document only after its final consumer releases it.
+function _greBookCollect() {
+  Object.keys(_greBook.docs).forEach(function(form) {
+    if (form === _greBook.wanted || _greBook.leases[form]) return;
+    var doc = _greBook.docs[form];
+    delete _greBook.docs[form];
+    delete _greBook.loading[form];
+    if (doc.destroy) Promise.resolve(doc.destroy()).catch(function(error) { console.warn('GRE PDF cleanup failed', error); });
+  });
+}
+function _greBookRetire() {
+  _greBook.wanted = null;
+  _greBook.pages = {};
+  ++_greBook.token;
+  _greBookCollect();
+}
+async function _greBookUse(form, work, retain) {
+  if (retain !== false) {
+    if (_greBook.wanted !== form) _greBook.pages = {};
+    _greBook.wanted = form;
+  }
+  _greBook.leases[form] = (_greBook.leases[form] || 0) + 1;
+  _greBookCollect();
+  try { return await work(await _greBookDoc(form)); }
+  finally {
+    if (--_greBook.leases[form] === 0) delete _greBook.leases[form];
+    _greBookCollect();
+  }
+}
 async function drawGREBook() {
   var c = document.getElementById('gre-book-canvas');
   if (!c) return;
@@ -7326,16 +7360,15 @@ async function drawGREBook() {
   var dpr = window.devicePixelRatio || 1;
   var key = form + ':' + page + ':' + cssW + ':' + dpr;
   var tok = ++_greBook.token;
-  var cached = _greBook.pages[key];
+  var cached = _greBook.wanted === form ? _greBook.pages[key] : null;
   if (cached) {
     c.width = cached.width; c.height = cached.height; c.style.width = cssW + 'px';
     c.getContext('2d').drawImage(cached, 0, 0);
     if (status) status.textContent = '';
     return;
   }
-  if (!window.pdfjsLib) { if (status) status.textContent = 'PDF.js is still loading — try again in a moment.'; return; }
   try {
-    var doc = await _greBookDoc(form);
+    await _greBookUse(form, async function(doc) {
     if (tok !== _greBook.token) return;
     var pg = await doc.getPage(page);
     var base = pg.getViewport({ scale: 1 });
@@ -7343,6 +7376,7 @@ async function drawGREBook() {
     var off = document.createElement('canvas');
     off.width = Math.floor(vp.width); off.height = Math.floor(vp.height);
     await pg.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
+    if (tok !== _greBook.token) return;
     _greBook.pages[key] = off;
     // ~10 MB per page on a Retina screen: keep only pages at the current width, at most 2.
     var keys = Object.keys(_greBook.pages).filter(function(k) {
@@ -7355,6 +7389,7 @@ async function drawGREBook() {
     now.width = off.width; now.height = off.height; now.style.width = cssW + 'px';
     now.getContext('2d').drawImage(off, 0, 0);
     var st = document.getElementById('gre-book-status'); if (st) st.textContent = '';
+    });
   } catch (e) {
     if (tok !== _greBook.token) return; // a newer page owns the panel now
     var st2 = document.getElementById('gre-book-status');
@@ -7378,7 +7413,7 @@ function renderGREPrep() {
 // origin 'gre'). ETS items by default; authored items only behind an explicit,
 // recorded opt-in (plan §4). Reserved diagnostic forms are never loaded or served.
 var GRE_AUTHORED_FILE = 'Academics/Academic Work/Graduate School Meditation/GRE Math Subject/06 Problem Bank/gre_bank_authored.jsonl';
-var GRE_DEFAULT_EXAM = '2026-10-31';
+var GRE_DEFAULT_EXAM = '';
 var GRE_AREA_ORDER = ['Calculus', 'Algebra', 'Additional'];
 var GRE_TOPIC_ORDER = ['Limits & Derivatives', 'Integration', 'Series', 'Multivariable & Vector Calculus', 'Differential Equations',
   'Elementary Algebra & Precalculus', 'Linear Algebra', 'Abstract Algebra', 'Number Theory',
@@ -7423,10 +7458,11 @@ function _greTopics(items) {
     .concat(Object.keys(seen).filter(function(tp) { return GRE_TOPIC_ORDER.indexOf(tp) < 0; }).sort());
 }
 function _greExamDate() {
-  if (!S.greExamDate) S.greExamDate = lsGet('sd_greexamdate') || GRE_DEFAULT_EXAM;
+  if (S.greExamDate === undefined) S.greExamDate = lsGet('sd_greexamdate') || GRE_DEFAULT_EXAM;
   return S.greExamDate;
 }
 function setGREExamDate(v) {
+  if (v === '') { S.greExamDate = ''; lsSet('sd_greexamdate', ''); render(); return; }
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || ''));
   if (!m) return;
   var d = new Date(+m[1], +m[2] - 1, +m[3]);
@@ -8838,8 +8874,7 @@ function exportQuantLog(fmt) {
 }
 
 function exitQuant() {
-  if (_quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
-  S.quant = null;
+  _quantTeardown();
   render();
 }
 
@@ -8944,8 +8979,7 @@ async function _greAIContext(item) {
   if (!context.reference || context.topic !== item.topic) throw new Error('GRE topic context is missing or mismatched. Nothing was sent.');
   var image = '';
   if (target) {
-    if (!window.pdfjsLib) throw new Error('The PDF reader is not ready. Retry after the practice book loads.');
-    try { image = await _pdfPageToBase64(await _greBookDoc(target.form), target.page); }
+    try { image = await _greBookUse(target.form, function(doc) { return _pdfPageToBase64(doc, target.page); }, false); }
     catch (e) { throw new Error('The actual GRE question page could not load. Relaunch Studium and retry; no pointer-only explanation was requested.'); }
     if (!image || image.length > 4000000) throw new Error('The GRE page image is missing or too large. Nothing was sent.');
   }
@@ -9508,7 +9542,7 @@ function renderLibrary() {
     return '<button class="btn ' + (act ? 'bp' : 'bg') + ' btn-sm" onclick="setLibrarySection(\'' + id + '\')">' + label + '</button>';
   }
   var tabs = '<div class="row seg-tabs" style="gap:8px;margin-bottom:22px;flex-wrap:wrap">'
-    + sectionTab('docs', 'Documents')
+    + sectionTab('docs', 'Courses')
     + sectionTab('cards', 'Flashcards' + (function(n) { return n ? ' ' + n : ''; })(S.cards.filter(function(c) { return !_cardPaused(c); }).length))
     + sectionTab('map', 'Concept Map')
     + '</div>';
@@ -10791,7 +10825,7 @@ function renderPomo() {
   var rem = _pomoRemaining(), total = _pomoDuration(S.pomo.mode), frac = total ? rem / total : 0, col = _pomoColor(S.pomo.mode);
   var mini = '<button class="pomo-chip" onclick="pomoTogglePanel()" aria-haspopup="dialog" aria-expanded="' + (S.pomoOpen ? 'true' : 'false') + '" title="Pomodoro — ' + POMO_MODES[S.pomo.mode] + (S.pomo.running ? ' (running)' : '') + '" aria-label="Pomodoro ' + POMO_MODES[S.pomo.mode] + ' ' + _pomoFormat(rem) + '">'
     + '<span class="pomo-mode-lbl">' + POMO_MODES[S.pomo.mode] + '</span>'
-    + '<span class="pomo-time">' + _pomoFormat(rem) + '</span></button>';
+    + '<span class="pomo-time">' + (S.pomo.running ? '' : 'Start · ') + _pomoFormat(rem) + '</span></button>';
   var panel = '';
   if (S.pomoOpen) {
     var st = _pomoStats(S.pomoLog, Date.now()), every = S.pomoCfg.longEvery || 4, pos = (S.pomo.round - 1) % every, dots = '';
@@ -10934,6 +10968,7 @@ function render() {
   var viewEl = document.getElementById('view');
   if (viewEl) viewEl.classList.toggle('view-wide', !!viewEl.querySelector('.qz-split'));
   if (document.getElementById('gre-book-canvas')) drawGREBook();
+  else if (_greBook.wanted !== null) _greBookRetire();
   _mathTimers.push(setTimeout(renderMathInView, 200));
   if (!window.renderMathInElement) {
     _mathTimers.push(setTimeout(renderMathInView, 800));
@@ -10992,13 +11027,13 @@ function render() {
 // GRE settings, including the plan-§4 opt-in record, travel with backups (P9).
 function _greBackupPrefs() {
   var get = typeof lsGet === 'function' ? lsGet : function() { return null; };
-  return { authored: get('sd_greauthored') || null, examDate: get('sd_greexamdate') || null,
+  return { authored: get('sd_greauthored') || null, examDate: typeof get('sd_greexamdate') === 'string' ? get('sd_greexamdate') : null,
     bookHidden: !!get('sd_grebookhidden'), quantPaused: !!get('sd_quantpaused') };
 }
 function _applyGREPrefs(p) {
   if (!p || typeof p !== 'object' || typeof lsSet !== 'function') return;
   if (p.authored && typeof p.authored === 'object' && typeof p.authored.on === 'boolean') { lsSet('sd_greauthored', p.authored); S.greAuthored = p.authored; }
-  if (typeof p.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.examDate)) { lsSet('sd_greexamdate', p.examDate); S.greExamDate = p.examDate; }
+  if (typeof p.examDate === 'string' && (p.examDate === '' || /^\d{4}-\d{2}-\d{2}$/.test(p.examDate))) { lsSet('sd_greexamdate', p.examDate); S.greExamDate = p.examDate; }
   if (typeof p.bookHidden === 'boolean') { lsSet('sd_grebookhidden', p.bookHidden); S.greBookHidden = p.bookHidden; }
   if (typeof p.quantPaused === 'boolean') { lsSet('sd_quantpaused', p.quantPaused); S.quantPaused = p.quantPaused; }
 }
@@ -11023,6 +11058,7 @@ function _quantLogOnPageHide() {
   if (typeof _quantTimer !== 'undefined' && _quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
 }
 function _quantTeardown() {
+  _greBookRetire();
   if (_quantTimer) { clearInterval(_quantTimer); _quantTimer = null; }
   S.quant = null;
 }
@@ -11065,6 +11101,12 @@ function goStudyIntent(intent) {
   render();
 }
 function setLibrarySection(sec) {
+  if (S.tab === 'study') {
+    if (!confirmStudyNavigation()) return;
+    if (S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
+    S.studyIntent = null;
+    _quantTeardown();
+  }
   S.librarySection = sec; S.readingDoc = '';
   S.tab = 'library';
   var c = document.getElementById('content');
@@ -11206,9 +11248,9 @@ function _reconstructPageText(items, viewport) {
 async function extractFile(f) {
   if (f.name.endsWith('.pdf')) {
     // Thrown, not returned: a returned placeholder was saved as the document's text (C21 audit F4).
-    if (!window.pdfjsLib) throw new Error('The PDF reader has not loaded. Reload Studium and import the file again.');
     var ab = await f.arrayBuffer();
     var pdf = await _pdfOpen(ab);
+    try {
     var badPageNums = [];
     var pages = await Promise.all(Array.from({ length: pdf.numPages }, function(_, i) {
       return pdf.getPage(i + 1).then(function(pg) {
@@ -11229,6 +11271,7 @@ async function extractFile(f) {
       }
     }
     return text;
+    } finally { if (pdf.destroy) await pdf.destroy(); }
   }
   return f.text();
 }
@@ -11241,8 +11284,24 @@ function _pdfDocOptions(bytes, base) {
   var root = base || (typeof location !== 'undefined' ? location.href : 'http://127.0.0.1/');
   return { data: bytes, wasmUrl: new URL('vendor/pdfjs/wasm/', root).href, enableXfa: false };
 }
-function _pdfOpen(ab) {
-  return window.pdfjsLib.getDocument(_pdfDocOptions(new Uint8Array(ab))).promise;
+var _pdfModulePromise;
+function _pdfReady() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (!_pdfModulePromise) {
+    _pdfModulePromise = import('./vendor/pdfjs/pdf.mjs').then(function(lib) {
+      lib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.mjs';
+      window.pdfjsLib = lib;
+      return lib;
+    }).catch(function(error) {
+      _pdfModulePromise = null;
+      throw error;
+    });
+  }
+  return _pdfModulePromise;
+}
+async function _pdfOpen(ab) {
+  var lib = await _pdfReady();
+  return lib.getDocument(_pdfDocOptions(new Uint8Array(ab))).promise;
 }
 async function _pdfPageToBase64(pdfDoc, pageNum) {
   var pg = await pdfDoc.getPage(pageNum);
@@ -11258,9 +11317,9 @@ async function _pdfPageToBase64(pdfDoc, pageNum) {
 // Run vision OCR on a list of bad page numbers from a PDF file
 // Returns a map {pageNum: ocrText} for the pages it could read
 async function _visionOcrPages(file, badPageNums) {
-  if (!window.pdfjsLib) return {};
   var ab = await file.arrayBuffer();
   var pdf = await _pdfOpen(ab);
+  try {
   var model = getPreferredModel('generation');
   // Vision OCR requires a frontier model (Anthropic or OpenAI with vision)
   var visionProv = ['anthropic', 'openai'].indexOf(model.prov) >= 0 ? model.prov : null;
@@ -11314,6 +11373,7 @@ async function _visionOcrPages(file, badPageNums) {
   var results = {};
   pageResults.forEach(function(r) { if (r) results[r.pageNum] = r.text; });
   return results;
+  } finally { if (pdf.destroy) await pdf.destroy(); }
 }
 
 // Strip the bad-extract sentinel from stored content (returns clean text + pages info)
@@ -11428,6 +11488,7 @@ async function handleFiles(files) {
             // Rebuild page list: clean + OCR replacements
             var ab2 = await f.arrayBuffer();
             var pdf2 = await _pdfOpen(ab2);
+            try {
             var allPages = await Promise.all(Array.from({ length: pdf2.numPages }, function(_, i) {
               return pdf2.getPage(i + 1).then(function(pg) {
                 return pg.getTextContent({ includeMarkedContent: false }).then(function(tc) {
@@ -11440,6 +11501,7 @@ async function handleFiles(files) {
             });
             text = allPages.join('\n\n').trim();
             warnings.push(f.name + ': vision OCR applied to ' + Object.keys(ocrResults).length + ' page(s).');
+            } finally { if (pdf2.destroy) await pdf2.destroy(); }
           } else {
             text = be.clean;
             warnings.push(f.name + ': pages ' + be.badPages.join(', ') + ' of ' + be.total + ' could not be read by vision OCR either — paste the text manually for best results.');
@@ -12504,8 +12566,9 @@ function _srcCiteLink(sectionTitle, sourceDoc, sourceSectionId) {
   if (!sectionTitle) return '';
   var sec = _sectionForSource(sectionTitle, sourceDoc, sourceSectionId, true);
   var onclick = sec ? 'jumpToSection(\'' + jsEsc(sec.id) + '\')' : '';
-  return '<span class="src-cite"' + (onclick ? ' onclick="' + onclick + '" style="cursor:pointer;text-decoration:underline dotted"' : '') + ' title="' + esc(sectionTitle) + '">'
-    + esc(sectionTitle.length > 40 ? sectionTitle.slice(0, 38) + '…' : sectionTitle) + '</span>';
+  var tag = onclick ? 'button' : 'span';
+  return '<' + tag + ' class="src-cite"' + (onclick ? ' type="button" onclick="' + onclick + '"' : '') + ' title="' + esc(sectionTitle) + '">'
+    + esc(sectionTitle.length > 40 ? sectionTitle.slice(0, 38) + '…' : sectionTitle) + '</' + tag + '>';
 }
 
 function jumpToSection(sectionId) {

@@ -120,6 +120,12 @@ const qnt = (i, ts) => ({ id: 'qd_17619' + String(i).padStart(8, '0') + '_' + i,
   eq([ctx.lsGet('sd_greauthored').on, ctx.lsGet('sd_greexamdate'), ctx.lsGet('sd_grebookhidden')], [true, '2026-11-21', true], 'opt-in record, exam date and panel setting restored');
   run('_applyGREPrefs')({ examDate: 'not-a-date', authored: 'yes' });
   eq(ctx.lsGet('sd_greexamdate'), '2026-11-21', 'malformed backup settings are ignored');
+  ctx.lsSet('sd_greexamdate', '');
+  const clearedPrefs = run('_greBackupPrefs()');
+  eq(clearedPrefs.examDate, '', 'backup preserves explicitly cleared date');
+  ctx.lsSet('sd_greexamdate', '2026-11-21'); ctx.S.greExamDate = '2026-11-21';
+  run('_applyGREPrefs')(clearedPrefs);
+  eq([ctx.lsGet('sd_greexamdate'), ctx.S.greExamDate], ['', ''], 'explicit cleared date overwrites existing profile and memory');
 
   // P5: the authored bank refuses to import without the GRE opt-in.
   ctx.S.quantBanks = []; ctx.lastToast = '';

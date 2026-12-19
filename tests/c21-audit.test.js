@@ -63,14 +63,14 @@ async function test(name, fn) {
   });
 
   // F4
-  const f = { window: {}, _pdfOpen: () => { throw new Error('unreachable'); } };
+  const f = { window: {}, _pdfOpen: () => { throw new Error('PDF reader unavailable'); } };
   vm.createContext(f);
   vm.runInContext(grab('extractFile'), f);
   await test('F4 a PDF import without PDF.js throws instead of returning placeholder text', async () => {
     let threw = null;
-    try { await f.extractFile({ name: 'lecture.pdf' }); } catch (e) { threw = e; }
+    try { await f.extractFile({ name: 'lecture.pdf', arrayBuffer: async () => new ArrayBuffer(0) }); } catch (e) { threw = e; }
     assert.ok(threw, 'extractFile returned a value that would be saved as the document');
-    assert.match(threw.message, /PDF reader has not loaded/);
+    assert.match(threw.message, /PDF reader unavailable/);
   });
 
   console.log('\nc21-audit.test.js: ' + n + ' passed, ' + failed + ' failed\n');

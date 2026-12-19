@@ -11,14 +11,14 @@ const {grab} = require('./_grab');
   const canvas = {dataset: {form: 'GR0568', page: '36'}, parentElement: {clientWidth: 600}, style: {}, getContext: () => ({drawImage() { paints++; }})};
   const doc = {getPage: async () => ({getViewport: () => ({width: 600, height: 800}), render: () => ({promise: Promise.resolve()})})};
   const ctx = {
-    _greBook: {docs: {}, loading: {}, pages: {}, token: 0, resizeBound: false}, GRE_BOOK_CACHE_MAX: 6,
+    _greBook: {docs: {}, loading: {}, pages: {}, token: 0, resizeBound: false, leases: {}, wanted: null}, GRE_BOOK_CACHE_MAX: 6,
     document: {getElementById: id => id === 'gre-book-canvas' ? canvas : status, createElement: () => ({getContext: () => ({})})},
     window: {devicePixelRatio: 1, addEventListener() {}, pdfjsLib: {getDocument: () => ({promise: Promise.resolve(doc)})}},
     fetch: async () => {fetches++; if(fail) throw new TypeError('Failed to fetch'); return {ok: true, arrayBuffer: async () => new ArrayBuffer(8)};},
     setTimeout, clearTimeout, Uint8Array, URL,
   };
   vm.createContext(ctx);
-  vm.runInContext(grab('_pdfDocOptions') + grab('_pdfOpen') + grab('_greBookDoc') + grab('drawGREBook'), ctx);
+  vm.runInContext(grab('_pdfDocOptions') + grab('_pdfReady') + grab('_pdfOpen') + grab('_greBookDoc') + grab('_greBookCollect') + grab('_greBookUse') + grab('drawGREBook'), ctx);
   await ctx.drawGREBook();
   assert.match(status.textContent, /Relaunch Studium/);
   assert.match(status.textContent, /Full book needs the same helper/);

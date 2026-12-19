@@ -126,6 +126,7 @@ const html = fs.readFileSync(HTML, 'utf8');
   const localRefs = [...html.matchAll(/(?:src|href)\s*=\s*["'](vendor\/[^"']+)["']/g)].map(m => m[1]);
   // PDF.js 6 is an ES module (C21-T1): its import specifier is a load like any src.
   for (const m of html.matchAll(/import\s[^;]*?from\s*['"]\.\/(vendor\/[^'"]+)['"]/g)) localRefs.push(m[1]);
+  for (const m of html.matchAll(/import\(['"]\.\/(vendor\/[^'"]+)['"]\)/g)) localRefs.push(m[1]);
   ok('PDF.js is imported from the vendored module', localRefs.includes('vendor/pdfjs/pdf.mjs'), localRefs.join(', '));
   ok('studium.html references the vendored assets', localRefs.length >= 5, localRefs.join(', '));
   for (const ref of localRefs) {
@@ -194,7 +195,7 @@ const html = fs.readFileSync(HTML, 'utf8');
 
   // ── 4. The vendored libraries actually work, not merely exist ──────────────
   const katex = require(path.join(VENDOR, 'katex', 'katex.min.js'));
-  ok('vendored KaTeX reports the recorded version', katex.version === '0.16.10', katex.version);
+  ok('vendored KaTeX reports the recorded version', katex.version === '0.16.47', katex.version);
   const rendered = katex.renderToString('\\frac{a}{b} + \\sqrt{x}');
   ok('vendored KaTeX really renders math',
     rendered.includes('katex') && rendered.includes('mfrac') && rendered.includes('msqrt'),
@@ -233,7 +234,7 @@ const html = fs.readFileSync(HTML, 'utf8');
 
   // ── 5. Licence and provenance are recorded (C06-T3 fails if one is missing) ─
   const vendorDoc = fs.readFileSync(path.join(VENDOR, 'VENDOR.md'), 'utf8');
-  for (const token of ['MIT', 'Apache-2.0', 'OFL-1.1', '0.16.10', '6.5.438']) {
+  for (const token of ['MIT', 'Apache-2.0', 'OFL-1.1', '0.16.47', '6.5.438']) {
     ok('VENDOR.md records ' + token, vendorDoc.includes(token));
   }
   for (const lic of ['katex/LICENSE', 'pdfjs/LICENSE', 'atkinson-hyperlegible/LICENSE']) {

@@ -75,7 +75,7 @@ test('active: quant cards are ordinary review cards again', () => {
   const c = fixture(false);
   assert.deepEqual(ids(c._cardsForScope()), [1, 2, 3, 4]);
   assert.equal(c.recommendSession().id, 'review');
-  assert.match(fixture(false).recommendSession.toString(), /Quant practice/);
+  assert.doesNotMatch(fixture(false).recommendSession.toString(), /Quant practice/);
 });
 test('pause → resume leaves FSRS fields and suspensions exactly as they were', () => {
   const c = fixture(false), before = JSON.stringify(c.S.cards);
@@ -103,7 +103,8 @@ test('default is paused: boot treats an absent setting as paused, only an explic
 });
 test('while paused, Study home hides the Quant tile but keeps one path to it', () => {
   const src = grab('renderStudyHome');
-  assert.match(src, /S\.quantPaused && d\[0\] === 'quant'/);
+  assert.match(src, /d\[0\] !== 'quant' && d\[0\] !== 'gre'/);
+  assert.match(src, /Archived practice/);
   assert.match(src, /goStudyIntent\(\\'quant\\'\)/);
   assert.match(src, /setQuantPaused\(false\)/);
 });

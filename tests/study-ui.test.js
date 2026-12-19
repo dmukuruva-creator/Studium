@@ -42,6 +42,8 @@ sections=[{id:'a'}];
 weak=[{topic:'Proof assumptions',accuracy:20}];
 assert(ctx.recommendSession().reason.includes('Recorded attempts'));
 let home=ctx.renderStudyHome();
+assert.equal((home.match(/<details\b/g) || []).length, (home.match(/<\/details>/g) || []).length, 'native disclosure markup balances');
+assert(home.includes('<summary>Archived practice</summary>'));
 assert(home.includes('Explain from memory') && home.includes('AI required'));
 assert(!home.includes('never studied this material.') || home.includes('do not mean'));
 ctx.S.progressView='overview';let overview=ctx.renderProgress();
