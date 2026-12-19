@@ -295,37 +295,37 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-stats{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
 .qz-stats-row{display:flex;gap:18px;flex-wrap:wrap}
 .qz-stat{text-align:center;min-width:54px}
-.qz-stat-val{font:700 18px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--text)}
-.qz-stat-val.big{font-size:28px}
-.qz-label{font:700 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--text-2)}
+.qz-stat-val{font:400 var(--fs-body)/1 var(--serif);font-variant-numeric:var(--figures);color:var(--text)}
+.qz-stat-val.big{font-size:var(--fs-h2)}
+.qz-label{font:700 var(--fs-label)/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--text-2)}
 .qz-stat .qz-label{margin-top:5px}
 .qz-prompt{border-left:1px solid var(--brd)}
-.qz-q{font:400 20px/1.6 var(--serif);color:var(--text)}
-.qz-q-plain{font:700 17px/1.4 var(--sans);color:var(--text)}
-.qz-sub{font:14px/1.6 var(--sans);color:var(--text-2);margin-top:6px}
+.qz-q{font:400 var(--fs-lead)/var(--lh-lead) var(--serif);color:var(--text)}
+.qz-q-plain{font:700 var(--fs-body)/var(--lh-body) var(--sans);color:var(--text)}
+.qz-sub{font:var(--fs-small)/var(--lh-small) var(--sans);color:var(--text-2);margin-top:6px}
 .qz-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-.qz-chip{font:400 13px/1.6 var(--sans);color:var(--text-3);background:none;border:0;border-radius:0;padding:0}
+.qz-chip{font:400 var(--fs-label)/1.6 var(--sans);color:var(--text-3);background:none;border:0;border-radius:0;padding:0}
 .qz-chip+.qz-chip::before{content:'\00B7';margin-right:6px;color:var(--text-3)}
 .qz-chip.is-id{color:var(--text-3)}.qz-chip.is-topic{color:var(--text-2)}.qz-chip.is-easy,.qz-chip.is-medium,.qz-chip.is-hard{color:var(--text-3)}
-.qz-panel{padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-sm);margin-bottom:10px}
-.qz-val{font:400 16px/1.5 var(--serif);color:var(--text);margin-top:4px}
+.qz-panel{padding:var(--space-3) var(--space-4);background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-0);margin-bottom:var(--space-3)}
+.qz-val{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);margin-top:4px}
 .qz-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .qz-letters{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .qz-letters .btn{min-width:46px;justify-content:center}
-.qz-input{height:46px;font-size:16px}
-.qz-status{font:700 13px/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em}
+.qz-input{height:46px;font-size:var(--fs-body)}
+.qz-status{font:700 var(--fs-label)/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em}
 .qz-status.ok{color:var(--good)}.qz-status.bad{color:var(--bad)}
-.qz-note{font:13px/1.6 var(--sans);color:var(--text-3);margin-top:10px}
-.qz-row{font:13px/1.5 var(--sans)}
-.qz-hint{margin-top:12px;padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-sm);font:13px/1.6 var(--sans);color:var(--text)}
+.qz-note{font:var(--fs-label)/1.6 var(--sans);color:var(--text-3);margin-top:10px}
+.qz-row{font:var(--fs-label)/1.5 var(--sans)}
+.qz-hint{margin-top:12px;padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);font:var(--fs-label)/1.6 var(--sans);color:var(--text)}
 .qz-result.ok{border-left:3px solid var(--good)}.qz-result.bad{border-left:3px solid var(--bad)}
 .qz-timeup{text-align:center;padding:28px 18px}
-.qz-timeup .qz-stat-val{color:var(--warn);font-size:24px;letter-spacing:.05em}
+.qz-timeup .qz-stat-val{color:var(--warn);font-size:var(--fs-h2);letter-spacing:.05em}
 .qz-split{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:18px;align-items:start}
 .qz-book{position:sticky;top:0;padding:12px 14px;margin-bottom:0}
 .qz-book-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .qz-book-bar .row{gap:6px}.qz-book-bar a.btn{text-decoration:none}
-.qz-book canvas{width:100%;height:auto;display:block;border:1px solid var(--brd);border-radius:var(--radius-sm)}
+.qz-book canvas{width:100%;height:auto;display:block;border:1px solid var(--hairline);border-radius:var(--radius-0)}
 @media(max-width:1000px){.qz-split{grid-template-columns:1fr}.qz-book{position:static}}
 .progress-filters{align-items:stretch}.progress-filters>*{margin:0!important}
 .progress-filters>.study-label{background:var(--card);border:1px solid var(--brd);border-radius:0;padding:var(--space-3) var(--space-4);align-content:start;gap:var(--space-2);font:700 13px var(--sans);letter-spacing:.06em;color:var(--text-2)}
@@ -7534,7 +7534,7 @@ function _greHomeBanner() {
 }
 function _greBack() {
   return '<div class="rowsb" style="margin-bottom:20px"><div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:13px">&#x2190; Study modes</button>'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:var(--fs-label)">&#x2190; Study modes</button>'
     + '<p class="ph m-0">GRE Mathematics</p></div></div>';
 }
 function renderGRE() {
@@ -7600,11 +7600,11 @@ function renderGREProgress() {
   var pct = function(c, s) { return s ? Math.round(c / s * 100) + '%' : '—'; };
   var areaRow = GRE_AREA_ORDER.map(function(ar) {
     var x = areas[ar] || { seen: 0, correct: 0 };
-    return '<div style="text-align:center;flex:1"><p style="font-family:var(--sans);font-size:20px;font-weight:700">' + pct(x.correct, x.seen) + '</p>'
+    return '<div style="text-align:center;flex:1"><p style="font-family:var(--sans);font-size:var(--fs-h3);font-weight:700">' + pct(x.correct, x.seen) + '</p>'
       + '<p class="mode-meta">' + ar + ' · ' + x.seen + ' items</p></div>';
   }).join('');
   var weak = a.topics.filter(function(r) { return r.topic !== '(untagged)' && r.seen; }).slice(0, 5).map(function(r) {
-    return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:13px"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
+    return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:var(--fs-label)"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
       + '<button class="btn bg btn-sm" onclick="startGREDrill(\'repair\',{topic:' + esc(JSON.stringify(r.topic)) + '})">Repair</button></div>';
   }).join('');
   return head + '<div class="card"><p class="mode-meta">' + log.length + ' set' + (log.length === 1 ? '' : 's') + ' · ' + items + ' items answered · '
@@ -8245,12 +8245,12 @@ function renderQuantNewTheme() {
   var t = news[0], arg = esc(JSON.stringify(t)), reading = _quantReadingFor(t);
   return '<div class="card mb-16 accent-edge">'
     + '<p class="sh mb-6">New theme in your bank</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text);line-height:1.55">'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text);line-height:1.55">'
     + '<b class="ink-accent">' + esc(t) + '</b> shows up in your problem bank but isn’t in your '
     + '<code>Quant_Themes.tex</code> refresher'
     + (news.length > 1 ? ' <span class="ink-secondary">(+' + (news.length - 1) + ' more after this)</span>' : '') + '.</p>'
-    + (reading ? '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin-top:6px;line-height:1.5"><b class="ink-primary">Read:</b> ' + esc(reading) + '</p>' : '')
-    + '<input class="inp" id="quant-theme-note" placeholder="One-line note: the trigger/cue that signals this theme (optional)" style="margin:10px 0 8px;font-size:13px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();noteQuantTheme(' + arg + ');}">'
+    + (reading ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin-top:6px;line-height:1.5"><b class="ink-primary">Read:</b> ' + esc(reading) + '</p>' : '')
+    + '<input class="inp" id="quant-theme-note" placeholder="One-line note: the trigger/cue that signals this theme (optional)" style="margin:10px 0 8px;font-size:var(--fs-label)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();noteQuantTheme(' + arg + ');}">'
     + '<div class="row gap-8">'
     + '<button class="btn bp btn-sm" onclick="noteQuantTheme(' + arg + ')">Note it down →</button>'
     + '<button class="btn bg btn-sm" onclick="dismissQuantTheme(' + arg + ')">Skip</button>'
@@ -8306,15 +8306,15 @@ function _prepAssess() {
 function renderPrepToday() {
   var t = _prepToday();
   var chip = function (txt, col) {
-    return '<span style="font-family:var(--sans);font-size:13px;font-weight:600;color:' + (col || 'var(--acc)')
-      + ';background:var(--card2);border:1px solid var(--brd);border-radius:10px;padding:2px 9px">' + esc(txt) + '</span>';
+    return '<span style="font-family:var(--sans);font-size:var(--fs-label);font-weight:600;color:' + (col || 'var(--acc)')
+      + ';background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);padding:2px 9px">' + esc(txt) + '</span>';
   };
   var extLink = function (nm, url) {
     return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:2px">' + nm + '</a>';
   };
   var daily = '<div class="divided-section">'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Daily protocol</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:2px 0;line-height:1.7">'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Daily protocol</p>'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:2px 0;line-height:1.7">'
     + '<b class="ink-primary">1.</b> Warm-up — ' + extLink('Zetamac', 'https://arithmetic.zetamac.com/') + ' + ' + extLink('Figgie', 'https://www.figgie.com/') + ' → log scores below &nbsp;·&nbsp; '
     + '<b class="ink-primary">2.</b> Timed set — “Drill this week’s focus” above (firm-tag filter instead while a countdown is live) &nbsp;·&nbsp; '
     + '<b class="ink-primary">3.</b> One fresh firm-tagged question — ' + extLink('PuzzledQuant', 'https://puzzledquant.com/') + ' / ' + extLink('Glassdoor', 'https://www.glassdoor.com/Interview/index.htm') + ' &nbsp;·&nbsp; '
@@ -8326,7 +8326,7 @@ function renderPrepToday() {
         + '<p class="small-label mb-7"><b class="ink-primary">Next interview</b> <span class="ink-muted">— none set. Set it and this card suggests the right T-minus playbook (INTERVIEW_COUNTDOWN.md).</span></p>'
         + '<div class="row gap-6 align-center wrap">'
         + '<input class="inp compact-control" id="ni-date" type="date" aria-label="Interview date">'
-        + '<input class="inp" id="ni-firm" placeholder="firm" style="width:110px;height:30px;padding:2px 8px;font-size:13px" aria-label="Firm">'
+        + '<input class="inp" id="ni-firm" placeholder="firm" style="width:110px;height:30px;padding:2px 8px;font-size:var(--fs-label)" aria-label="Firm">'
         + '<select class="inp compact-control" id="ni-stage" aria-label="Round type">'
         + '<option value="oa">Mental-math / sequences OA</option>'
         + '<option value="oab">Quant OA battery (Optiver-style)</option>'
@@ -8342,31 +8342,31 @@ function renderPrepToday() {
     var tTxt = cd.stale ? 'passed' : cd.days === 0 ? 'TODAY' : 'T-' + cd.days;
     return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid ' + (hot ? 'var(--gold)' : 'var(--brd)') + '">'
       + '<div class="rowsb" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:5px">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:0"><b class="ink-primary">Next interview</b> &nbsp;'
+      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:0"><b class="ink-primary">Next interview</b> &nbsp;'
       + (ni.firm ? esc(ni.firm) + ' · ' : '') + esc(cd.label)
       + ' &nbsp;<span style="font-weight:800;color:' + col + '">' + tTxt + '</span></p>'
-      + '<button class="btn bno btn-sm" style="padding:2px 9px;font-size:13px" onclick="clearNextInterview()">Clear</button></div>'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--text);margin:0;line-height:1.55">→ ' + esc(cd.focus) + '</p>'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-3);margin-top:4px">Where to log: the assessment’s <b class="ink-secondary">SCORE_LOG.md</b> in Quant Prep + your speed scores below · full playbook: Mock Interviews/INTERVIEW_COUNTDOWN.md · T-tasks via /task</p>'
+      + '<button class="btn bno btn-sm" style="padding:2px 9px;font-size:var(--fs-label)" onclick="clearNextInterview()">Clear</button></div>'
+      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text);margin:0;line-height:1.55">→ ' + esc(cd.focus) + '</p>'
+      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-3);margin-top:4px">Where to log: the assessment’s <b class="ink-secondary">SCORE_LOG.md</b> in Quant Prep + your speed scores below · full playbook: Mock Interviews/INTERVIEW_COUNTDOWN.md · T-tasks via /task</p>'
       + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">'
       + '<button class="btn bp btn-sm compact-padding" onclick="askExamFeedback()"' + (S.examFeedbackBusy ? ' disabled' : '') + '>' + (S.examFeedbackBusy ? 'Reading your scores…' : 'Ask AI: exam readiness') + '</button>'
       + '<span class="small-muted">context: your logged speed scores + drill perf + targets</span>'
       + '</div>'
-      + (S.examFeedback ? '<div style="margin-top:8px;padding:9px 11px;background:var(--card2);border:1px solid var(--brd);border-radius:8px;font-family:var(--sans);font-size:13px;color:var(--text);line-height:1.6;white-space:pre-wrap">' + esc(S.examFeedback) + '</div>' : '')
+      + (S.examFeedback ? '<div style="margin-top:8px;padding:9px 11px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);font-family:var(--sans);font-size:var(--fs-label);color:var(--text);line-height:1.6;white-space:pre-wrap">' + esc(S.examFeedback) + '</div>' : '')
       + '</div>';
   };
   var wrap = function (inner) { return '<div class="card mb-16 accent-edge">' + inner + '</div>'; };
-  var resLine = function (res) { return res ? '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:2px 0 10px;line-height:1.55"><b class="ink-primary">Use this week:</b> ' + esc(res) + '</p>' : ''; };
+  var resLine = function (res) { return res ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:2px 0 10px;line-height:1.55"><b class="ink-primary">Use this week:</b> ' + esc(res) + '</p>' : ''; };
   var assess = function () {
     var a = _prepAssess(), out = '';
-    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin:3px 0;line-height:1.5"><b>Warning:</b> ' + esc(p) + '</p>'; }).join('');
-    out += a.recs.slice(0, 3).map(function (r) { return '<p style="font-family:var(--sans);font-size:13px;color:var(--text);margin:3px 0;line-height:1.5">→ ' + esc(r) + '</p>'; }).join('');
+    out += a.pivots.slice(0, 3).map(function (p) { return '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--bad);margin:3px 0;line-height:1.5"><b>Warning:</b> ' + esc(p) + '</p>'; }).join('');
+    out += a.recs.slice(0, 3).map(function (r) { return '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text);margin:3px 0;line-height:1.5">→ ' + esc(r) + '</p>'; }).join('');
     var pf = a.perf, foot = '';
     if (pf.sessions) foot = '<p class="small-muted mt-8">Tracking: ' + pf.sessions + ' drill' + (pf.sessions === 1 ? '' : 's')
       + (pf.overallAcc !== null ? ' · ' + pf.overallAcc + '% overall' : '') + (pf.daysSince !== null ? ' · last ' + pf.daysSince + 'd ago' : '') + '</p>';
     if (!out && !foot) return '';
     return '<div class="divided-section">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Assistant</p>' + out + foot + '</div>';
+      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Assistant</p>' + out + foot + '</div>';
   };
   var speedPanel = function () {
     var sp = _speedPerf(), wk = (t.week && t.week.n) || 1;
@@ -8381,7 +8381,7 @@ function renderPrepToday() {
       + '<p class="small-label mb-7"><b class="ink-primary">Speed &amp; live game</b> &nbsp; ' + bits + '</p>'
       + '<div class="row gap-6 align-center wrap">'
       + '<select class="inp compact-control" id="speed-kind">' + opts + '</select>'
-      + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:13px">'
+      + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:var(--fs-label)">'
       + '<button class="btn bg btn-sm compact-padding" onclick="logSpeedScore(document.getElementById(\'speed-kind\').value, document.getElementById(\'speed-val\').value)">Log</button>'
       + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Open weekly metrics</button>'
       + '<button class="btn bg btn-sm" onclick="openHistoricalTracker()" title="Frozen Weeks 1–5 workbook">Historical xlsx</button>'
@@ -8396,17 +8396,17 @@ function renderPrepToday() {
         var col = c.acc == null ? 'var(--text-3)' : (c.acc >= 75 ? 'var(--good)' : c.acc >= 60 ? 'var(--gold)' : 'var(--bad)');
         return '<span title="' + esc(c.week + (c.note ? ' — ' + c.note : '')) + '" style="color:' + col + ';font-weight:700">' + (c.acc == null ? '–' : c.acc + '%') + '</span>';
       }).join(' <span class="ink-muted">·</span> ');
-      body = '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:0">Logged this week — '
+      body = '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:0">Logged this week — '
         + '<b style="color:' + (st.done.acc >= 75 ? 'var(--good)' : st.done.acc >= 60 ? 'var(--gold)' : 'var(--bad)') + '">' + (st.done.acc == null ? 'noted' : st.done.acc + '%') + '</b>'
         + (st.done.note ? ' <span class="ink-muted">— ' + esc(st.done.note) + '</span>' : '')
-        + '</p><p style="font-family:var(--sans);font-size:13px;color:var(--text-3);margin-top:5px">Recent: ' + hist + '</p>';
+        + '</p><p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-3);margin-top:5px">Recent: ' + hist + '</p>';
     } else {
       var live = st.live.answered
         ? 'This week so far: <b class="ink-primary">' + (st.live.acc == null ? '—' : st.live.acc + '%') + '</b> over ' + st.live.answered + ' drilled.'
         : '<span class="ink-muted">Run a cold drill this week, then log the read.</span>';
-      body = '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:0 0 7px">' + live + '</p>'
+      body = '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:0 0 7px">' + live + '</p>'
         + '<div class="row gap-6 align-center wrap">'
-        + '<input class="inp" id="checkpoint-note" placeholder="One-line cold read: what held up / what slipped" style="flex:1;min-width:150px;height:30px;padding:2px 8px;font-size:13px" onkeydown="if(event.key===\'Enter\'){event.preventDefault();logCheckpoint();}">'
+        + '<input class="inp" id="checkpoint-note" placeholder="One-line cold read: what held up / what slipped" style="flex:1;min-width:150px;height:30px;padding:2px 8px;font-size:var(--fs-label)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();logCheckpoint();}">'
         + '<button class="btn bp btn-sm compact-padding" onclick="logCheckpoint()">Log checkpoint</button>'
         + '</div>';
     }
@@ -8414,9 +8414,9 @@ function renderPrepToday() {
       + '<p class="small-label mb-7">' + head + '</p>' + body + '</div>';
   };
   if (t.state === 'pre')
-    return wrap('<p class="sh mb-6">Prep plan</p><p style="font-family:var(--sans);font-size:13px;color:var(--text)">Program starts <b>15 Jun 2026</b> — Week 1: ' + esc(PREP_SCHEDULE[0].label) + '. Warm up with mental-math + Figgie until then.</p>' + resLine(PREP_SCHEDULE[0].res) + countdownPanel() + speedPanel() + checkpointPanel() + assess() + daily);
+    return wrap('<p class="sh mb-6">Prep plan</p><p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text)">Program starts <b>15 Jun 2026</b> — Week 1: ' + esc(PREP_SCHEDULE[0].label) + '. Warm up with mental-math + Figgie until then.</p>' + resLine(PREP_SCHEDULE[0].res) + countdownPanel() + speedPanel() + checkpointPanel() + assess() + daily);
   if (t.state === 'post')
-    return wrap('<p class="sh mb-6">Prep plan — maintenance</p><p style="font-family:var(--sans);font-size:13px;color:var(--text)">12-week plan complete. Keep mixed <b>Hard</b> drills + daily speed + fresh questions warm for superdays.</p>'
+    return wrap('<p class="sh mb-6">Prep plan — maintenance</p><p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text)">12-week plan complete. Keep mixed <b>Hard</b> drills + daily speed + fresh questions warm for superdays.</p>'
       + '<div class="row" style="gap:8px;margin:10px 0"><button class="btn bp btn-sm" onclick="startPrepDrill()">Drill mixed Hard →</button></div>' + countdownPanel() + speedPanel() + checkpointPanel() + assess() + daily);
   var curN = (t.week && t.week.n) || 0;
   var w = _prepViewWeek();                 // focus follows the week selector (revisit past weeks)
@@ -8430,18 +8430,18 @@ function renderPrepToday() {
       + (x.n === curN ? ' (current)' : '') + ' — ' + esc(x.label) + '</option>';
   }).join('');
   var weekPicker = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">'
-    + '<select class="inp" id="prep-week-select" style="width:auto;max-width:100%;height:30px;padding:2px 8px;font-size:13px" '
+    + '<select class="inp" id="prep-week-select" style="width:auto;max-width:100%;height:30px;padding:2px 8px;font-size:var(--fs-label)" '
     + 'onchange="setPrepWeek(this.value)" aria-label="Choose which roadmap week to focus on">'
     + '<option value="auto"' + (offCurrent ? '' : ' selected') + '>Current week (auto)</option>' + weekOpts + '</select>'
-    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:13px;color:var(--acc);border-color:var(--acc-b)" onclick="setPrepWeek(\'auto\')">Back to current week</button>' : '')
+    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:var(--fs-label);color:var(--acc);border-color:var(--acc-b)" onclick="setPrepWeek(\'auto\')">Back to current week</button>' : '')
     + '</div>';
   return wrap(
     '<div class="rowsb mb-8"><p class="sh m-0">'
     + (offCurrent ? 'Revisiting — Week ' + w.n + ' of 12' : 'Today’s prep — Week ' + w.n + ' of 12') + '</p>'
     + '<span class="small-label">' + esc(_prepRange(w)) + '</span></div>'
     + weekPicker
-    + (offCurrent ? '<p style="font-family:var(--sans);font-size:13px;color:var(--gold);margin:-4px 0 8px">Catch-up mode — you’re actually in Week ' + curN + '. Drilling this earlier focus to fill gaps.</p>' : '')
-    + '<p style="font-family:var(--sans);font-size:15px;font-weight:700;color:var(--text);margin-bottom:9px">' + esc(w.label) + '</p>'
+    + (offCurrent ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--gold);margin:-4px 0 8px">Catch-up mode — you’re actually in Week ' + curN + '. Drilling this earlier focus to fill gaps.</p>' : '')
+    + '<p style="font-family:var(--sans);font-size:var(--fs-small);font-weight:700;color:var(--text);margin-bottom:9px">' + esc(w.label) + '</p>'
     + (chips ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:9px">' + chips + '</div>' : '')
     + resLine(w.res)
     + '<button class="btn bp btn-sm" onclick="startPrepDrill()">Drill ' + (offCurrent ? 'Week ' + w.n + '’s' : 'this week’s') + ' focus →</button>'
@@ -9001,14 +9001,14 @@ function _quantAIPanel(sess) {
   if (!ai) {
     return contextNote + '<button class="btn bg btn-sm mt-14" onclick="quantAIExplain()" title="Independently checks the answer, teaches the intuition, and points to a resource">AI verify and coach</button>';
   }
-  var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--acc);border-radius:7px">';
-  var head = '<span style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">AI verify and coach</span>';
+  var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--acc);border-radius:var(--radius-0)">';
+  var head = '<span style="font-family:var(--sans);font-size:var(--fs-label);font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">AI verify and coach</span>';
   if (ai.error) {
-    return wrap + head + '<p style="font-family:var(--sans);font-size:13px;color:var(--bad);margin-top:8px">' + esc(ai.error) + '</p>'
+    return wrap + head + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--bad);margin-top:8px">' + esc(ai.error) + '</p>'
       + '<button class="btn bg btn-sm mt-10" onclick="quantAIExplain()">Retry</button></div>';
   }
   var placeholder = ai.loading && !ai.text ? (gre ? 'Loading the question and GRE references, then explaining the concept…' : 'Verifying independently and working out the intuition…') : '';
-  var out = '<div id="quant-ai-out" class="math-rich" aria-live="polite" style="font-family:var(--serif);font-size:14px;line-height:1.7;color:var(--text);white-space:pre-wrap;margin-top:8px;min-height:22px">'
+  var out = '<div id="quant-ai-out" class="math-rich" aria-live="polite" style="font-family:var(--serif);font-size:var(--fs-small);line-height:1.7;color:var(--text);white-space:pre-wrap;margin-top:8px;min-height:22px">'
     + (ai.text ? _quantMdLite(ai.text) : '<span style="color:var(--text-2);font-style:italic">' + esc(placeholder) + '</span>') + '</div>';
   var foot = ai.loading ? '' : '<button class="btn bg btn-sm mt-10" onclick="quantAIExplain()" title="Run again">Run again</button>';
   return wrap + head + contextNote + out + foot + '</div>';
@@ -9050,7 +9050,7 @@ function _quantReference(item) {
 
 function _quantBack() {
   return '<div class="rowsb" style="margin-bottom:20px"><div style="display:flex;align-items:center;gap:10px">'
-    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:13px">&#x2190; Study modes</button>'
+    + '<button class="btn bg btn-sm" onclick="goStudyIntent(null)" style="padding:5px 10px;font-size:var(--fs-label)">&#x2190; Study modes</button>'
     + '<p class="ph m-0">Quant practice</p></div></div>';
 }
 
@@ -9064,8 +9064,8 @@ function renderQuant() {
 function renderQuantDashboard() {
   var a = _quantAnalytics(), rec = _quantRecommendation();
   var stat = function(val, lbl, col) {
-    return '<div style="text-align:center;min-width:78px"><p style="font-family:var(--sans);font-size:22px;font-weight:700;color:' + (col || 'var(--text)') + ';line-height:1">' + val + '</p>'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin-top:4px">' + lbl + '</p></div>';
+    return '<div style="text-align:center;min-width:78px"><p style="font-family:var(--sans);font-size:var(--fs-h3);font-weight:700;color:' + (col || 'var(--text)') + ';line-height:1">' + val + '</p>'
+      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin-top:4px">' + lbl + '</p></div>';
   };
   var rows = a.topics.slice(0, 6).map(function(r) {
     var col = r.skill >= 80 ? 'var(--good)' : r.skill >= 62 ? 'var(--partial)' : 'var(--bad)';
@@ -9075,9 +9075,9 @@ function renderQuantDashboard() {
     var trend = '';
     if (r.trend != null && Math.abs(r.trend) >= 8) {
       var up = r.trend > 0;
-      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:13px;margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? 'up ' : 'down ') + Math.abs(r.trend) + '</span>';
+      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:var(--fs-label);margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? 'up ' : 'down ') + Math.abs(r.trend) + '</span>';
     }
-    var grid = '<div style="display:grid;grid-template-columns:minmax(120px,1.4fr) 70px 74px 92px 74px 88px;gap:8px;align-items:center;padding:8px 0 0;font-family:var(--sans);font-size:13px">'
+    var grid = '<div style="display:grid;grid-template-columns:minmax(120px,1.4fr) 70px 74px 92px 74px 88px;gap:8px;align-items:center;padding:8px 0 0;font-family:var(--sans);font-size:var(--fs-label)">'
       + '<span style="color:var(--text);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(r.topic) + '</span>'
       + '<span class="ink-secondary">' + r.seen + ' reps</span>'
       + '<span style="color:' + (r.acc >= 75 ? 'var(--good)' : r.acc >= 60 ? 'var(--partial)' : 'var(--bad)') + ';font-weight:700">' + r.acc + '%' + trend + '</span>'
@@ -9086,21 +9086,21 @@ function renderQuantDashboard() {
       + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--brd)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')" onclick="startQuantWeakTopic(' + topicArg + ')">Repair</button>'
       + '</div>';
     var why = r.priorityReason
-      ? '<p style="font-family:var(--sans);font-size:13px;color:' + (r.urgent ? 'var(--bad)' : 'var(--text-3)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '<b>Warning:</b> ' : '') + esc(r.priorityReason) + '</p>'
+      ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:' + (r.urgent ? 'var(--bad)' : 'var(--text-3)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '<b>Warning:</b> ' : '') + esc(r.priorityReason) + '</p>'
       : '';
     return '<div style="padding-bottom:6px;border-top:1px solid var(--brd)">' + grid + why + '</div>';
   }).join('');
-  if (!rows) rows = '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);line-height:1.55">No quant analytics yet. Run a mixed drill and this panel will rank weak topics by accuracy, pace, and confidence.</p>';
+  if (!rows) rows = '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);line-height:1.55">No quant analytics yet. Run a mixed drill and this panel will rank weak topics by accuracy, pace, and confidence.</p>';
   var bankTopics = _quantBankTopics();
   var cov = _quantCoverage(a.topics, bankTopics);
   var reading = rec.topic ? _quantReadingFor(rec.topic) : '';
   var readingLine = reading
-    ? '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:0 0 12px;line-height:1.5"><b class="ink-primary">Read:</b> ' + esc(reading) + '</p>'
+    ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:0 0 12px;line-height:1.5"><b class="ink-primary">Read:</b> ' + esc(reading) + '</p>'
     : '';
   var covLine = '';
   if (cov.untouched.length) {
     var chips = cov.untouched.slice(0, 8).map(function(t) {
-      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px;color:var(--gold);border-color:var(--brd)" onclick="startQuantWeakTopic(' + esc(JSON.stringify(t)) + ')">' + esc(t) + '</button>';
+      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--gold);border-color:var(--brd)" onclick="startQuantWeakTopic(' + esc(JSON.stringify(t)) + ')">' + esc(t) + '</button>';
     }).join(' ');
     covLine = '<div class="divided-section">'
       + '<p class="small-label mb-7">Never drilled — get a baseline'
@@ -9110,7 +9110,7 @@ function renderQuantDashboard() {
   return '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--gold)">'
     + '<div class="rowsb" style="gap:10px;align-items:flex-start;margin-bottom:12px"><div>'
     + '<p class="sh" style="margin-bottom:5px">Training dashboard</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);line-height:1.5">' + esc(rec.detail || '') + '</p></div>'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);line-height:1.5">' + esc(rec.detail || '') + '</p></div>'
     + '<button class="btn bp btn-sm" onclick="startQuantRecommended()">' + esc(rec.label || 'Start recommended') + '</button></div>'
     + readingLine
     + '<div class="row" style="gap:18px;flex-wrap:wrap;margin-bottom:12px">'
@@ -9135,14 +9135,14 @@ function renderQuantHistory() {
     + '<button class="btn bg btn-sm compact-label-button" onclick="exportQuantLog(\'csv\')" title="Download every logged session as CSV — stays on this machine">Export CSV</button>'
     + '<button class="btn bg btn-sm compact-label-button" onclick="exportQuantLog(\'json\')" title="Download the raw session log as JSON — stays on this machine">Export JSON</button>'
     + '<button class="btn bg btn-sm compact-label-button" onclick="toggleQuantHistory()" aria-expanded="' + (S.quantHistoryOpen ? 'true' : 'false') + '">' + (S.quantHistoryOpen ? 'Hide' : 'Show') + '</button>'
-    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:13px;color:var(--bad);border-color:var(--brd)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
+    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--bad);border-color:var(--brd)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
     + '</div>';
   var body = '';
   if (S.quantHistoryOpen) {
     var rows = _quantHistoryRows(log).slice(-15).reverse().map(function(r) {
       var col = r.accuracy == null ? 'var(--text-2)' : r.accuracy >= 75 ? 'var(--good)' : r.accuracy >= 50 ? 'var(--partial)' : 'var(--bad)';
       var scope = [r.topic, r.difficulty].filter(Boolean).join(' · ');
-      return '<div style="display:grid;grid-template-columns:64px minmax(90px,1.2fr) minmax(70px,1fr) 58px 64px 62px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:13px">'
+      return '<div style="display:grid;grid-template-columns:64px minmax(90px,1.2fr) minmax(70px,1fr) 58px 64px 62px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:var(--fs-label)">'
         + '<span class="ink-secondary">' + (r.ts ? new Date(r.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—') + '</span>'
         + '<span style="color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis" title="' + esc(r.bank || '') + '">' + esc(r.bank || '—') + '</span>'
         + '<span style="color:var(--text-2);overflow:hidden;text-overflow:ellipsis" title="' + esc(scope) + '">' + esc(scope || 'mixed') + '</span>'
@@ -9193,18 +9193,18 @@ function renderQuantResources() {
   var groups = QUANT_LINKS.map(function (g) {
     var links = g.items.map(function (it) {
       return '<a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer" '
-        + 'style="display:inline-block;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--acc);'
-        + 'background:var(--card2);border:1px solid var(--brd);border-radius:10px;padding:3px 10px;text-decoration:none;margin:0 6px 6px 0" '
+        + 'style="display:inline-block;font-family:var(--sans);font-size:var(--fs-label);font-weight:600;color:var(--acc);'
+        + 'background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);padding:3px 10px;text-decoration:none;margin:0 6px 6px 0" '
         + 'title="' + esc(it.note) + '">' + esc(it.name) + '</a>';
     }).join('');
     return '<div style="margin-top:9px">'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px">' + esc(g.group) + '</p>'
+      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px">' + esc(g.group) + '</p>'
       + '<div class="row" style="flex-wrap:wrap">' + links + '</div></div>';
   }).join('');
   return '<div class="card mb-16">'
     + '<div class="rowsb" style="margin-bottom:2px"><p class="sh m-0">External prep — the live layer</p>'
     + '<span class="small-label">opens in a new tab</span></div>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:4px 0 2px;line-height:1.55">'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:4px 0 2px;line-height:1.55">'
     + 'Reps the problem bank can’t train. Pair these with the daily loop above; log Zetamac / Figgie scores in the prep card.</p>'
     + groups + '</div>';
 }
@@ -9217,8 +9217,8 @@ function renderQuantHome() {
     var qrec = _quantRecommendation();
     quick = '<div class="card mb-16 accent-edge">'
       + '<div class="rowsb" style="gap:14px;align-items:center;flex-wrap:wrap">'
-      + '<div style="min-width:0;flex:1"><p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--text);margin-bottom:3px">Drill now</p>'
-      + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);line-height:1.5">' + esc(qrec.detail || 'One click starts the highest-value set for today.') + '</p></div>'
+      + '<div style="min-width:0;flex:1"><p style="font-family:var(--sans);font-size:var(--fs-label);font-weight:700;color:var(--text);margin-bottom:3px">Drill now</p>'
+      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);line-height:1.5">' + esc(qrec.detail || 'One click starts the highest-value set for today.') + '</p></div>'
       + '<button class="btn bp" onclick="startQuantRecommended()">' + esc(qrec.label || 'Start drill') + ' &rarr;</button>'
       + '</div></div>';
   }
@@ -9230,7 +9230,7 @@ function renderQuantHome() {
   var nav = '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:14px">'
     + navLink('qp-today', 'Today') + navLink('qp-dash', 'Dashboard') + navLink('qp-history', 'History')
     + navLink('qp-ext', 'External') + navLink('qp-banks', 'Banks') + '</div>';
-  var intro = '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin:-6px 0 18px;line-height:1.6">'
+  var intro = '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:-6px 0 18px;line-height:1.6">'
     + 'Load your Quant Prep Problem Bank or paste a question bank, then grind it rapid-fire with instant scoring — built for mental-math and probability reps. '
     + 'Correct answers fly by; misses pause to show the answer and resurface more often. Items you miss can seed your spaced-review deck.</p>';
 
@@ -9238,17 +9238,17 @@ function renderQuantHome() {
   var importer = '<div class="card mb-16">'
     + '<p class="sh mb-8">Problem bank</p>'
     + '<div class="rowsb" style="gap:10px;align-items:flex-end;margin-bottom:12px">'
-    + '<div style="min-width:0;flex:1"><p style="font-family:var(--sans);font-size:13px;color:var(--text);font-weight:700;margin-bottom:5px">Quant Prep Problem Bank</p>'
-    + '<input class="inp" id="quant-bank-file" value="' + esc(S.quantBankFile || 'problems.json') + '" placeholder="problems.json" autocomplete="off" spellcheck="false" oninput="setQuantBankFile(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();importQuantProblemBank();}" style="font-family:var(--mono,monospace);font-size:13px;height:36px">'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-3);line-height:1.45;margin-top:5px">File name or path to your bank (.json · .jsonl · .csv). A bare name like <code>problems.json</code> is read from your Quant Prep <code>Problem Bank</code> folder; other folders are refused unless added with the <code>STUDIUM_QUANT_PROBLEM_BANK</code> env var. Remembered for next time.</p></div>'
+    + '<div style="min-width:0;flex:1"><p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text);font-weight:700;margin-bottom:5px">Quant Prep Problem Bank</p>'
+    + '<input class="inp" id="quant-bank-file" value="' + esc(S.quantBankFile || 'problems.json') + '" placeholder="problems.json" autocomplete="off" spellcheck="false" oninput="setQuantBankFile(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();importQuantProblemBank();}" style="font-family:var(--mono,monospace);font-size:var(--fs-label);height:36px">'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-3);line-height:1.45;margin-top:5px">File name or path to your bank (.json · .jsonl · .csv). A bare name like <code>problems.json</code> is read from your Quant Prep <code>Problem Bank</code> folder; other folders are refused unless added with the <code>STUDIUM_QUANT_PROBLEM_BANK</code> env var. Remembered for next time.</p></div>'
     + '<button class="btn bp btn-sm" onclick="importQuantProblemBank()">Load / refresh</button>'
     + '</div>'
     + '<div style="height:1px;background:var(--brd);margin:0 0 12px"></div>'
     + '<p class="sh mb-8">Paste another bank</p>'
     + '<input class="inp mb-8" id="quant-bank-name" placeholder="Bank name (e.g. Zetamac · Green Book Ch.2)">'
-    + '<textarea class="inp" id="quant-import" placeholder="One per line: &#10;47 * 53 | 2491&#10;P(two heads in 2 flips) | 1/4&#10;&#10;…or Q:/A: lines, CSV, JSONL, or a JSON array of {q,a}/{question,solution}." style="height:130px;font-family:var(--mono,monospace);font-size:13px" oninput="setQuantImport(this.value)">' + esc(S.quantImport || '') + '</textarea>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-3);margin:8px 0 10px">Delimiters: <code>|</code>, tab, <code>::</code>, <code>=&gt;</code>. Numbers, decimals, fractions (1/6) and percents (50%) are graded with rounding tolerance; worked solutions are revealed after misses.</p>'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-3);margin:0 0 10px"><b>Note:</b> Tag items with a <code>topic</code> (JSON/JSONL/CSV metadata) to unlock the dashboard, weak-topic drills, and per-topic analytics — plain <code>Q | A</code> banks drill fine but stay analytically thin.</p>'
+    + '<textarea class="inp" id="quant-import" placeholder="One per line: &#10;47 * 53 | 2491&#10;P(two heads in 2 flips) | 1/4&#10;&#10;…or Q:/A: lines, CSV, JSONL, or a JSON array of {q,a}/{question,solution}." style="height:130px;font-family:var(--mono,monospace);font-size:var(--fs-label)" oninput="setQuantImport(this.value)">' + esc(S.quantImport || '') + '</textarea>'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-3);margin:8px 0 10px">Delimiters: <code>|</code>, tab, <code>::</code>, <code>=&gt;</code>. Numbers, decimals, fractions (1/6) and percents (50%) are graded with rounding tolerance; worked solutions are revealed after misses.</p>'
+    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-3);margin:0 0 10px"><b>Note:</b> Tag items with a <code>topic</code> (JSON/JSONL/CSV metadata) to unlock the dashboard, weak-topic drills, and per-topic analytics — plain <code>Q | A</code> banks drill fine but stay analytically thin.</p>'
     + '<button class="btn bp" onclick="importQuantBank()">Add bank</button>'
     + '</div>';
 
@@ -9271,13 +9271,13 @@ function renderQuantHome() {
         var anyActive = QUANT_FACETS.some(function(f) { return flt[f.key]; });
         filterRow = '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
           + selects
-          + '<span style="font-family:var(--sans);font-size:13px;color:' + (matchN ? 'var(--text-2)' : 'var(--bad)') + ';font-weight:600">' + matchN + ' match' + (matchN === 1 ? '' : 'es') + '</span>'
+          + '<span style="font-family:var(--sans);font-size:var(--fs-label);color:' + (matchN ? 'var(--text-2)' : 'var(--bad)') + ';font-weight:600">' + matchN + ' match' + (matchN === 1 ? '' : 'es') + '</span>'
           + (anyActive ? '<button class="btn bg btn-sm compact-label-button" onclick="clearQuantFilter(' + b.id + ')">Clear</button>' : '')
           + '</div>';
       }
       return '<div class="card mb-10">'
         + '<div class="rowsb mb-10">'
-        + '<div><p style="font-family:var(--sans);font-size:15px;font-weight:700;color:var(--text)">' + esc(b.name) + '</p>'
+        + '<div><p style="font-family:var(--sans);font-size:var(--fs-small);font-weight:700;color:var(--text)">' + esc(b.name) + '</p>'
         + '<p class="small-label">' + b.items.length + ' question' + (b.items.length === 1 ? '' : 's') + '</p></div>'
         + '<button class="btn bno btn-sm" onclick="deleteQuantBank(' + b.id + ')" title="Delete bank">Delete</button>'
         + '</div>'
@@ -9297,7 +9297,7 @@ function renderQuantHome() {
   // Returning-user view: setup prose collapses once a bank is loaded (the drill,
   // today card, and analytics are the daily surfaces; the importer is a rare task).
   var setup = S.quantBanks.length
-    ? '<details class="mb-16"><summary style="font-family:var(--sans);font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;padding:4px 2px">Bank setup — load, refresh, or paste a bank</summary>' + importer + '</details>'
+    ? '<details class="mb-16"><summary style="font-family:var(--sans);font-size:var(--fs-label);font-weight:600;color:var(--text-2);cursor:pointer;padding:4px 2px">Bank setup — load, refresh, or paste a bank</summary>' + importer + '</details>'
     : intro + importer;
   return renderGREPrep() + quick + nav
     + '<div id="qp-today">' + renderPrepToday() + '</div>'
@@ -9433,7 +9433,7 @@ function renderQuantSummary() {
     var trows = topicKeys.map(function(tp) {
       var r = byTopic[tp], pct = r.seen ? Math.round(r.correct / r.seen * 100) : 0;
       var col = pct >= 75 ? 'var(--good)' : pct >= 50 ? 'var(--partial)' : 'var(--bad)';
-      var bar = '<span style="display:block;height:7px;background:var(--brd);border-radius:var(--radius-sm);overflow:hidden">'
+      var bar = '<span style="display:block;height:7px;background:var(--brd);border-radius:var(--radius-0);overflow:hidden">'
         + '<span style="display:block;height:100%;width:' + pct + '%;background:' + col + '"></span></span>';
       var drillCall = sess.origin === 'gre' ? "startGREDrill('repair',{topic:" + esc(JSON.stringify(tp)) + "})" : 'startQuantWeakTopic(' + esc(JSON.stringify(tp)) + ')';
       var act = (tp !== '(untagged)')
