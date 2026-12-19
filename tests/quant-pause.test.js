@@ -21,7 +21,7 @@ function fixture(paused) {
   const c = {
     S: { cards: cards(), quantPaused: paused, fcFilt: 'all', meta: {}, quant: null },
     toasts, store, upserts: [],
-    _cardInScope: () => true,
+    _cardInScope: () => true, _scopeInfo: () => ({ type: 'all' }),
     _isNewCard: (x) => !x.fsrs || !x.fsrs.reps,
     fsrsIsDue: (f) => f.due === 'past',
     fsrsIsMastered: () => false, isLeechCard: () => false,

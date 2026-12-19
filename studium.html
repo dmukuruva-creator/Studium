@@ -1655,6 +1655,18 @@ async function loadState() {
 
 function saveDocs()  { return _saveWithFallback('docs',  'sd_docs',  S.docs,  _idbSaveDocs);  }
 function saveCards() { return _saveWithFallback('cards', 'sd_cards', S.cards, _idbSaveCards); }
+// C21-T5: a rating changes one card. Replacing the whole store cost 200 ms at 2,000 cards
+// (BASELINE.md, cost 1); this writes the one row through the same per-store queue. Any state
+// where a single row is not enough falls back to the full save: a protected store (saveCards
+// refuses and says why), localStorage fallback mode (IndexedDB may be stale, and the fallback
+// copy holds the whole array), or a failed row write.
+function saveCardRow(card) {
+  if (!card || !_db || _idbUnavailable.cards || _idbFallbackActive('cards')) return saveCards();
+  var row = _storageSnapshot(card);
+  return _queueIdbWrite('cards', function() { return _dbPutAll('cards', [row]); })
+    .then(function() { return { ok: true, backend: 'indexedDB' }; })
+    .catch(function() { return saveCards(); });
+}
 function saveCmap()  { return _saveWithFallback('cmap',  'sd_cmap',  S.cmap,  _idbSaveCmap);  }
 function saveHist()  { return _saveWithFallback('hist',  'sd_hist',  S.hist,  _idbSaveHist);  }
 function saveCfg()         { lsSet('sd_cfg',          getSafeCfg());     }
@@ -2006,7 +2018,8 @@ function _weekMaterial(scope) {
     var questions = entry ? entry.items.filter(function(it) { return !it.retired && !_qRetired(it.qid,it.q.question); }).map(function(it) {
       return Object.assign({}, it.q, {sourceDoc:sec.doc, sourceSectionId:sec.id, sourceSection:sec.title});
     }) : [];
-    (S.cards || []).filter(function(c) { return !_cardPaused(c) && !isCardSuspended(c) && _cardInScope(c,sec.id); }).forEach(function(c) {
+    var secInfo = _scopeInfo(sec.id);
+    (S.cards || []).filter(function(c) { return !_cardPaused(c) && !isCardSuspended(c) && _cardInScope(c,sec.id,secInfo); }).forEach(function(c) {
       questions.push({ cardId:c.id, question:c.front, answer:c.back, sourceDoc:sec.doc, sourceSectionId:sec.id, sourceSection:sec.title, origin:c.origin || 'card' });
     });
     return { section:sec, questions:questions };
@@ -2370,8 +2383,10 @@ function _stampSourceIdentity(item, field) {
   return updated;
 }
 
-function _cardInScope(card, scope) {
-  var info = _scopeInfo(scope);
+// info: the resolved _scopeInfo(scope), passed by callers that test many cards (C21-T5:
+// resolving it per card was 53% of the app's self time on Study home at 2,000 cards).
+function _cardInScope(card, scope, info) {
+  info = info || _scopeInfo(scope);
   if (info.type === 'all') return true;
   var source = _sectionForSource(card && card.sourceSection, card && card.sourceDoc, card && card.sourceSectionId, false);
   var sourceDoc = (card && card.sourceDoc) || (source && source.doc) || '';
@@ -2400,13 +2415,15 @@ function setQuantPaused(paused) {
 }
 
 function _cardsForScope(scope, includeSuspended) {
+  var info = _scopeInfo(scope);
   return S.cards.filter(function(card) {
-    return _cardInScope(card, scope) && !_cardPaused(card) && (includeSuspended || !isCardSuspended(card));
+    return _cardInScope(card, scope, info) && !_cardPaused(card) && (includeSuspended || !isCardSuspended(card));
   });
 }
 
 function _filteredCards(filter, scope) {
-  var inScope = S.cards.filter(function(card) { return _cardInScope(card, scope); });
+  var info = _scopeInfo(scope);
+  var inScope = S.cards.filter(function(card) { return _cardInScope(card, scope, info); });
   if (filter === 'paused') return inScope.filter(_cardPaused);
   var scoped = inScope.filter(function(card) { return !_cardPaused(card); });
   if (filter === 'suspended') return scoped.filter(isCardSuspended);
@@ -4227,8 +4244,10 @@ async function rateCard(cardId, ratingNum) {
     var fsrsCard = card.fsrs || lib.createEmptyCard();
     var ratingMap = [null, lib.Rating.Again, lib.Rating.Hard, lib.Rating.Good, lib.Rating.Easy];
     var out = f.next(fsrsCard, new Date(), ratingMap[ratingNum]);
+    var ratedCard = null;
     S.cards = S.cards.map(function(c) {
       var updated = c.id === cardId ? Object.assign({}, c, { fsrs: out.card }, _isNewCard(c) ? { introducedAt: new Date().toISOString() } : {}) : c;
+      if (c.id === cardId) ratedCard = updated;
       return updated;
     });
     var review = {
@@ -4237,7 +4256,7 @@ async function rateCard(cardId, ratingNum) {
       ts: new Date().toISOString(), state: out.card.state,
     };
     await Promise.all([
-      saveCards(),
+      saveCardRow(ratedCard),
       // A rating the card store refuses must not enter the journal either.
       (typeof _idbUnavailable !== 'undefined' && _idbUnavailable.cards ? Promise.resolve() : _dbAddReview(review)).catch(function(error) {
         console.warn('[studium] review event was not saved:', error && error.message);
@@ -5369,7 +5388,8 @@ function renderCards() {
   var picker = sectionPicker();
 
   var filtered = _filteredCards(S.fcFilt);
-  var scopedAll = S.cards.filter(function(card) { return _cardInScope(card); });
+  var scopeAllInfo = _scopeInfo();
+  var scopedAll = S.cards.filter(function(card) { return _cardInScope(card, undefined, scopeAllInfo); });
   var eligible = _cardsForScope();
   var mastered = eligible.filter(fsrsIsMastered).length;
   var leeches = eligible.filter(isLeechCard).length;
@@ -7236,7 +7256,8 @@ function selectGRELetter(letter) {
 // page and the facing page is scratch paper (red-team, 2026-10-30), so there is no
 // paging control and the answer key is never reachable from the panel.
 var _greBook = { docs: {}, loading: {}, pages: {}, token: 0, resizeBound: false };
-var GRE_BOOK_CACHE_MAX = 6;
+// C21-T5: 6 pages held ~69 MB (BASELINE.md, cost 2); the panel shows one page at a time.
+var GRE_BOOK_CACHE_MAX = 2;
 function _greBookTarget(item) {
   var m = /^ETS-(GR9768|GR0568)-[0-9]+$/.exec((item && item.id) || '');
   var pg = / p\.(\d+)/.exec((item && item.reference) || '');
@@ -7320,7 +7341,7 @@ async function drawGREBook() {
     off.width = Math.floor(vp.width); off.height = Math.floor(vp.height);
     await pg.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
     _greBook.pages[key] = off;
-    // ~10 MB per page on a Retina screen: keep only pages at the current width, at most 6.
+    // ~10 MB per page on a Retina screen: keep only pages at the current width, at most 2.
     var keys = Object.keys(_greBook.pages).filter(function(k) {
       if (k.split(':').slice(2).join(':') !== cssW + ':' + dpr) { delete _greBook.pages[k]; return false; }
       return true;

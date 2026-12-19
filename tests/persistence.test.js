@@ -143,12 +143,39 @@ function ok(name, condition, detail) {
   context._isNewCard = (c) => !c.fsrs || !c.fsrs.reps;
   context._dbAddReview = async () => { throw new Error('review store unavailable'); };
   context.saveCards = async () => { cardSaved = true; return { ok: true }; };
+  context.saveCardRow = async (card) => { cardSaved = !!card && card.id === 'c1' && card.fsrs.reps === 2; return { ok: true }; };
   context.recordStreak = () => {};
   context.render = () => { rendered = true; };
   vm.runInContext(block('async function rateCard(', 'async function rephraseLeechCard('), context);
   await context.rateCard('c1', 3);
   ok('review-store failure does not block the primary card save', cardSaved);
   ok('review-store failure does not interrupt the rating flow', rendered && context.S.cards[0].fsrs.reps === 2);
+
+  // C21-T5: a rating writes one row, not the whole store.
+  console.log('\nSingle-card save');
+  vm.runInContext(block('function saveCardRow(', '\n}\n') + '\n}', context);
+  let fullSaves = 0;
+  context.saveCards = async () => { fullSaves++; return { ok: true, backend: 'full' }; };
+  context._idbWriteQueues = {};
+  context._idbUnavailable = {};
+  storage.clear();
+  context._db = fakeDb({ a: { id: 'a', v: 1 }, b: { id: 'b', v: 1 } });
+  const row = await context.saveCardRow({ id: 'a', v: 2 });
+  ok('a rated card is written as one row', row.ok && row.backend === 'indexedDB' && fullSaves === 0, JSON.stringify(row));
+  ok('the other cards are untouched (no clear)', context._db.live.get('a').v === 2 && context._db.live.get('b').v === 1,
+    JSON.stringify([...context._db.live.entries()]));
+  context._db = fakeDb({ a: { id: 'a', v: 1 } }, { failTransaction: 1 });
+  await context.saveCardRow({ id: 'a', v: 3 });
+  ok('a failed row write falls back to the full save', fullSaves === 1);
+  context._db = fakeDb({ a: { id: 'a', v: 1 } });
+  storage.set('sd_idb_fallback_cards', 'true');
+  await context.saveCardRow({ id: 'a', v: 4 });
+  ok('localStorage fallback mode always does the full save', fullSaves === 2 && context._db.live.get('a').v === 1);
+  storage.clear();
+  context._idbUnavailable = { cards: 'read' };
+  await context.saveCardRow({ id: 'a', v: 5 });
+  ok('a protected store goes through the full save (which refuses)', fullSaves === 3 && context._db.live.get('a').v === 1);
+  context._idbUnavailable = {};
 
   console.log('\npersistence.test.js: ' + passed + ' passed, ' + failed + ' failed\n');
   process.exit(failed ? 1 : 0);

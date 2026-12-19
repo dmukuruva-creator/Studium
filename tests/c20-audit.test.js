@@ -59,6 +59,7 @@ test('F3 openCardEditor: the edited card is the displayed card when the section 
     editingCardId: null, librarySection: 'docs', readingDoc: '', quantPaused: false,
     cards: [{ id: 1, sec: 'sec-lagrange', leech: true }, { id: 2, sec: 'sec-lagrange', leech: true }, { id: 7, sec: 'sec-other', leech: true }] };
   const ctx = { S, setTab: (id) => { S.tab = id; },
+    _scopeInfo: (scope) => ({ type: 'stub', scope: scope }),
     _cardInScope: (card, scope) => { const s = scope === undefined ? S.sectionScope : scope; return s === 'all' || card.sec === s; },
     _cardPaused: () => false, isCardSuspended: () => false, isLeechCard: (c) => !!c.leech };
   vm.createContext(ctx);
