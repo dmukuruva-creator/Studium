@@ -37,7 +37,7 @@ const {grab} = require('./_grab');
   // Duplicate clicks and late streaming results must not overwrite another question.
   ctx.S.quant=make(false);let release;ctx.streamGenerate=()=>new Promise(resolve=>release=resolve);
   const pending=ctx.quantAIExplain();await ctx.quantAIExplain();ctx.S.quant.idx=1;const before=renders;release('stale');await pending;assert.equal(renders,before);
-  const html=ctx._quantMdLite('An unmatched "quote\n\nAnother line\n\nLater "word');assert(!html.includes('<strong style="color:var(--acc)">'));
+  const html=ctx._quantMdLite('An unmatched "quote\n\nAnother line\n\nLater "word');assert(!html.includes('<strong style="color:var(--accent)">'));
   console.log('GRE coach: actual page identity, local context, routing, failures, gates, stale requests and markup passed');
 
   let body, sent=0, fallbacks=0, failure=false;

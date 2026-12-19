@@ -50,5 +50,24 @@ test('T6 inline styles stay below the approved ceiling', () => {
   assert.doesNotMatch(SRC, /--(?:tx|mut|dim)\b/);
 });
 
+// T6 — legacy token names are gone from CSS and JS.
+test('T6 tokens: no legacy names (--tx, --mut, --dim, --surf, --brd, --acc, --good, --gold …) remain', () => {
+  const legacy = ['tx', 'mut', 'dim', 'surf', 'card', 'card2', 'brd', 'brd2', 'acc', 'acc-strong', 'acc-fill', 'acc-fill-h', 'on-acc', 'acc-t', 'acc-b', 'ring',
+    'good', 'partial', 'warn-t', 'on-status', 'gold', 'teal', 'info', 'violet', 'warm', 'topbar', 'veil', 'radius-sm', 'radius', 'radius-lg'];
+  const hits = legacy.filter((t) => new RegExp('--' + t.replace(/-/g, '\\-') + '(?![\\w-])').test(SRC));
+  assert.deepStrictEqual(hits, []);
+});
+test('T6 tokens: the --space-* scale is used, and every defined custom property is referenced', () => {
+  assert.ok((SRC.match(/var\(--space-\d\)/g) || []).length >= 40, 'space scale barely used');
+  const defined = [...new Set([...SRC.matchAll(/(?:^|[{;\s])--([\w-]+)\s*:/g)].map((m) => m[1]))];
+  const dead = defined.filter((t) => !new RegExp('var\\(--' + t.replace(/-/g, '\\-') + '[,)]').test(SRC) && !new RegExp("'--" + t + "'").test(SRC));
+  assert.deepStrictEqual(dead, []);
+});
+test('T6 inline styles: fewer than 300 lines carry style="', () => {
+  const lines = SRC.split('\n').filter((l) => l.includes('style="')).length;
+  assert.ok(lines < 300, lines + ' lines');
+});
+
+
 console.log('c21-presentation.test.js: ' + n + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -58,7 +58,7 @@ test('stat tiles: numbers share one style; a word value is set smaller and muted
   assert.match(c._miniStat('Not measured', 'x', 'var(--text)'), /class="figure-n is-word">Not measured</);
   assert.match(html, /\.figure-n\.is-word\{font-size:var\(--fs-small\);[^}]*color:var\(--text-2\)\}/);
   assert.match(c._miniStat('—', 'x', 'var(--text)'), /class="figure-n">—</, 'a dash is a value, not a word');
-  assert.doesNotMatch(html, /_miniStat\(Math\.round\(a\.activeMs \/ 60000\) \+ ' min','Active app time','var\(--acc\)'\)/);
+  assert.doesNotMatch(html, /_miniStat\(Math\.round\(a\.activeMs \/ 60000\) \+ ' min','Active app time','var\(--accent\)'\)/);
 });
 test('destructive Remove on documents is outlined, not a filled warning button', () => {
   assert.match(html, /class="btn bg btn-sm btn-danger" onclick="removeDoc\(/);

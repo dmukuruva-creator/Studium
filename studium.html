@@ -57,20 +57,12 @@ if (_themeMedia) {
   /* Type scale, ratio 1.2, line-heights on a 4 px grid. Nothing renders below 13 px. */
   --fs-display:44px;--lh-display:48px;--fs-h1:31px;--lh-h1:36px;--fs-h2:26px;--lh-h2:32px;
   --fs-h3:21px;--lh-h3:28px;--fs-lead:21px;--lh-lead:32px;--fs-body:18px;--lh-body:28px;
-  --fs-small:15px;--lh-small:24px;--fs-label:13px;--lh-label:16px;
+  --fs-small:15px;--lh-small:24px;--fs-label:13px;
   /* Measure and spacing. */
   --measure:min(66ch,42rem);--measure-wide:60rem;
-  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:64px;--space-9:96px;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;
   /* Shape: square panels, 3 px controls, no shadows. */
-  --radius-0:0;--radius-1:3px;--radius-sm:0;--radius:3px;--radius-lg:0;
-  /* Legacy names, kept so every existing use resolves to the new palette. */
-  --surf:var(--surface);--card:var(--bg);--card2:var(--surface);
-  --brd:var(--hairline);--brd2:var(--control);
-  --acc:var(--accent);--acc-strong:var(--accent);--acc-fill:var(--accent);--acc-fill-h:var(--accent-h);--on-acc:var(--on-accent);
-  --acc-t:var(--surface);--acc-b:var(--control);--ring:var(--accent);
-  --good:var(--ok);--partial:var(--warn);--warn-t:var(--surface);--on-status:var(--bg);
-  --gold:var(--text-2);--teal:var(--text-2);--info:var(--text-2);--violet:var(--text-2);--warm:var(--text-2);
-  --topbar:var(--bg);--veil:var(--bg);
+  --radius-0:0;--radius-1:3px;
 }
 /* Night (id "slate", kept so saved preferences survive): off-black ground, off-white ink,
    elevation by lightness, the same ink-blue lightened. */
@@ -84,12 +76,12 @@ if (_themeMedia) {
 .theme-control{max-width:340px}.theme-control label{display:block;font-weight:700;margin-bottom:8px}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.75;font-variant-numeric:var(--figures);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:3px}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--control);border-radius:3px}
 ::-webkit-scrollbar-thumb:hover{background:var(--text-3)}
 #app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
 /* Text navigation (C20-T5): the 58 px icon rail became words in the top bar at every width. */
 #main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
-#topbar{min-height:48px;flex-shrink:0;background:var(--topbar);border-bottom:1px solid var(--brd);display:flex;align-items:center;flex-wrap:wrap;padding:0 32px;gap:4px 16px;z-index:5}
+#topbar{min-height:48px;flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--hairline);display:flex;align-items:center;flex-wrap:wrap;padding:0 32px;gap:4px 16px;z-index:5}
 .brand{font:600 18px/1 var(--serif);color:var(--text);letter-spacing:0;margin-right:8px}
 #nav{display:flex;align-items:stretch;gap:20px;flex:1;min-width:0}
 .nav-btn{display:inline-flex;align-items:baseline;gap:6px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:13px 0 11px;font:400 15px/20px var(--sans);color:var(--text-2);cursor:pointer;white-space:nowrap}
@@ -102,20 +94,20 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
 #content{flex:1;overflow-y:auto;padding:32px}
 #view{max-width:820px;margin:0 auto}
 /* Cards */
-.card{background:var(--card);border:1px solid var(--brd);border-radius:0;padding:24px;margin-bottom:16px}
-.card-hi{border-color:var(--acc)!important}
+.card{background:var(--bg);border:1px solid var(--hairline);border-radius:0;padding:24px;margin-bottom:16px}
+.card-hi{border-color:var(--accent)!important}
 /* Inputs */
 .inp{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--control);border-radius:3px;color:var(--text);font-family:var(--sans);font-size:15px;outline:none;transition:border-color .12s;resize:none;font-weight:400}
-.inp:focus{border-color:var(--acc);outline:2px solid var(--accent);outline-offset:2px}
+.inp:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px}
 textarea.inp{font-family:var(--serif);font-size:18px;line-height:28px}
 input.inp{height:42px}
 /* Buttons */
 .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid transparent;border-radius:3px;cursor:pointer;font-family:var(--sans);font-size:15px;font-weight:400;transition:background-color .12s,border-color .12s;white-space:nowrap;line-height:1.1}
 .btn:disabled{opacity:.32;cursor:not-allowed;filter:none}
-.bp{background:var(--acc-fill);color:var(--on-acc);font-weight:700}
-.bp:hover:not(:disabled){background:var(--acc-fill-h)}
+.bp{background:var(--accent);color:var(--on-accent);font-weight:700}
+.bp:hover:not(:disabled){background:var(--accent-h)}
 .bg{background:transparent;color:var(--text);border:1px solid var(--control)}
-.bg:hover:not(:disabled){background:var(--surf);border-color:var(--text-2)}
+.bg:hover:not(:disabled){background:var(--surface);border-color:var(--text-2)}
 .bno{background:transparent;color:var(--bad);border:1px solid var(--bad)}
 .btn-sm{padding:5px 12px;font-size:13px}
 /* Badge */
@@ -124,17 +116,17 @@ input.inp{height:42px}
 /* Attention layer — global urgency for pending tasks/TODOs */
 
 .attn-chip{display:inline-flex;align-items:baseline;gap:6px;padding:4px 6px;border-radius:3px;border:1px solid transparent;background:transparent;font-family:var(--sans);font-size:13px;font-weight:400;color:var(--text);cursor:pointer;max-width:340px}
-.attn-chip:hover{background:var(--surf)}
+.attn-chip:hover{background:var(--surface)}
 .attn-chip .attn-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attn-now .attn-txt{color:var(--bad)}
 .attn-soon .attn-txt{color:var(--warn)}
 #topbar-attention{position:relative;display:flex;align-items:center}
 .attn-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
-.attn-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:300px;max-width:min(300px,78vw);background:var(--card);border:1px solid var(--control);border-radius:0;padding:6px}
+.attn-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:300px;max-width:min(300px,78vw);background:var(--bg);border:1px solid var(--control);border-radius:0;padding:6px}
 @keyframes attnDrop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .attn-panel-hd{display:flex;justify-content:space-between;align-items:center;font-family:var(--sans);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);padding:6px 10px 5px}
-.attn-row{display:flex;align-items:center;gap:4px;border-radius:var(--radius-sm);transition:background .12s}
-.attn-row:hover{background:var(--surf)}
+.attn-row{display:flex;align-items:center;gap:4px;border-radius:var(--radius-0);transition:background .12s}
+.attn-row:hover{background:var(--surface)}
 .attn-rmain{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;background:transparent;border:none;padding:8px 4px 8px 10px;cursor:pointer;font-family:var(--sans);font-size:13px;color:var(--text)}
 .attn-rlabel{flex:1;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attn-raction{flex-shrink:0;margin-right:7px;padding:3px 10px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--accent);font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;transition:filter .12s}
@@ -142,15 +134,15 @@ input.inp{height:42px}
 /* Pomodoro (pomotroid-inspired) */
 #topbar-pomo{position:relative;display:flex;align-items:center}
 .pomo-chip{display:inline-flex;align-items:baseline;gap:6px;padding:3px 6px;border-radius:3px;border:1px solid transparent;background:transparent;color:var(--text);cursor:pointer;font-family:var(--sans)}
-.pomo-chip:hover{background:var(--surf)}
+.pomo-chip:hover{background:var(--surface)}
 .pomo-time{font-family:var(--serif);font-size:16px;font-weight:700;font-variant-numeric:var(--figures);color:var(--text)}
 .pomo-mode-lbl{font:400 13px var(--sans);color:var(--text-3)}
 .pomo-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
-.pomo-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:330px;max-width:calc(100vw - 24px);max-height:calc(100vh - 76px);overflow-y:auto;background:var(--card);border:1px solid var(--control);border-radius:0;padding:16px;text-align:center}
+.pomo-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:330px;max-width:calc(100vw - 24px);max-height:calc(100vh - 76px);overflow-y:auto;background:var(--bg);border:1px solid var(--control);border-radius:0;padding:16px;text-align:center}
 .pomo-modes{display:flex;gap:4px;justify-content:center;margin-bottom:14px}
-.pomo-mode{flex:1;padding:5px 6px;border-radius:3px;border:1px solid var(--brd);background:transparent;color:var(--text-2);font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
-.pomo-mode:hover{background:var(--surf)}
-.pomo-mode.act{background:var(--surf);color:var(--text);border-color:var(--acc-b)}
+.pomo-mode{flex:1;padding:5px 6px;border-radius:3px;border:1px solid var(--hairline);background:transparent;color:var(--text-2);font-family:var(--sans);font-size:13px;font-weight:700;cursor:pointer;transition:background .12s,color .12s,border-color .12s}
+.pomo-mode:hover{background:var(--surface)}
+.pomo-mode.act{background:var(--surface);color:var(--text);border-color:var(--control)}
 .pomo-dial{position:relative;width:168px;height:168px;margin:0 auto 12px}
 .pomo-dial-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .pomo-dial-time{font-family:var(--mono,ui-monospace,monospace);font-size:38px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
@@ -158,53 +150,53 @@ input.inp{height:42px}
 .pomo-dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
 .pomo-dot{width:7px;height:7px;border-radius:50%;transition:background .2s}
 .pomo-ctrls{display:flex;gap:7px;align-items:center;justify-content:center;margin-bottom:12px}
-.pomo-stats{font-family:var(--sans);font-size:13px;color:var(--text-2);border-top:1px solid var(--brd);padding-top:10px;line-height:1.6}
+.pomo-stats{font-family:var(--sans);font-size:13px;color:var(--text-2);border-top:1px solid var(--hairline);padding-top:10px;line-height:1.6}
 /* Layout helpers */
 .row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .rowsb{display:flex;align-items:center;justify-content:space-between}
 .ph{font-family:var(--serif);font-size:var(--fs-h1);line-height:var(--lh-h1);color:var(--text);margin-bottom:24px;font-weight:600;letter-spacing:0}
 .sh{font-family:var(--sans);font-size:13px;line-height:16px;color:var(--text-2);letter-spacing:.06em;margin-bottom:12px;font-weight:700}
 /* Progress */
-.prog{height:2px;background:var(--brd);border-radius:0;overflow:hidden}
-.pf{height:100%;border-radius:0;background:var(--acc);transition:width .12s}
+.prog{height:2px;background:var(--hairline);border-radius:0;overflow:hidden}
+.pf{height:100%;border-radius:0;background:var(--accent);transition:width .12s}
 /* Drop zone */
-.drop{border:1px dashed var(--brd2);border-radius:0;padding:44px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:14px;background:var(--card)}
-.drop:hover,.drop.dg{border-color:var(--acc);background:var(--acc-t)}
+.drop{border:1px dashed var(--control);border-radius:0;padding:44px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:14px;background:var(--bg)}
+.drop:hover,.drop.dg{border-color:var(--accent);background:var(--surface)}
 .drop .help{margin:0 auto var(--space-1)}
 /* Flashcard */
 .fc-wrap{position:relative;height:300px;margin-bottom:14px}
 .fc-stage{position:absolute;inset:0;perspective:1400px;cursor:pointer}
 .fc-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .52s cubic-bezier(.4,0,.2,1)}
 .fc-inner.flip{transform:rotateY(180deg)}
-.fc-front,.fc-back{position:absolute;inset:0;border-radius:var(--radius-lg);backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;justify-content:safe center;padding:22px 36px;overflow-y:auto}
+.fc-front,.fc-back{position:absolute;inset:0;border-radius:var(--radius-0);backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;justify-content:safe center;padding:22px 36px;overflow-y:auto}
 .fc-front>*,.fc-back>*{flex-shrink:0}
-.fc-front{background:var(--card);border:1px solid var(--brd)}
-.fc-back{background:var(--card);border:1px solid var(--brd);transform:rotateY(180deg)}
+.fc-front{background:var(--bg);border:1px solid var(--hairline)}
+.fc-back{background:var(--bg);border:1px solid var(--hairline);transform:rotateY(180deg)}
 /* Stat grid */
 .sg{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px}
 @media(max-width:700px){.sg{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:480px){.sg{grid-template-columns:repeat(2,1fr)}}
-.sc{background:transparent;border:0;border-top:1px solid var(--brd);border-radius:0;padding:12px 0;text-align:left}
+.sc{background:transparent;border:0;border-top:1px solid var(--hairline);border-radius:0;padding:12px 0;text-align:left}
 .sv{font-family:var(--serif);font-size:26px;font-weight:400;line-height:32px;color:var(--text)!important}
 .sl{font-family:var(--sans);font-size:13px;color:var(--text-3);margin-top:4px;letter-spacing:.02em;font-weight:400}
 /* Spinner */
 #spinner{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);z-index:1000;display:none;align-items:center;justify-content:center}
-.spin-box{background:var(--card);border:1px solid var(--control);border-radius:0;padding:36px 60px;text-align:center}
+.spin-box{background:var(--bg);border:1px solid var(--control);border-radius:0;padding:36px 60px;text-align:center}
 @keyframes spin{to{transform:rotate(360deg)}}
-.spin{width:30px;height:30px;border:2px solid var(--brd);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+.spin{width:30px;height:30px;border:2px solid var(--hairline);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .fu{animation:fadeUp .28s ease both}
 @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
 /* Toast */
-#toast{position:fixed;bottom:24px;right:24px;z-index:500;background:var(--card);border:1px solid var(--control);border-radius:0;padding:10px 16px;font-family:var(--sans);font-size:15px;color:var(--text);max-width:min(320px,calc(100vw - 48px));transition:opacity .12s;display:none}
+#toast{position:fixed;bottom:24px;right:24px;z-index:500;background:var(--bg);border:1px solid var(--control);border-radius:0;padding:10px 16px;font-family:var(--sans);font-size:15px;color:var(--text);max-width:min(320px,calc(100vw - 48px));transition:opacity .12s;display:none}
 /* Empty */
-.empty{text-align:center;padding:48px 24px;border-top:1px solid var(--brd);border-bottom:1px solid var(--brd);margin-bottom:16px}
+.empty{text-align:center;padding:48px 24px;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);margin-bottom:16px}
 /* No-key warning */
-.nokey{border-top:1px solid var(--brd);border-bottom:1px solid var(--brd);padding:12px 0;font-family:var(--sans);font-size:15px;color:var(--text);margin-bottom:16px}
+.nokey{border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);padding:12px 0;font-family:var(--sans);font-size:15px;color:var(--text);margin-bottom:16px}
 .nokey::before{content:'Note: ';font-weight:700;color:var(--warn)}
 /* Model cards */
-.mc{flex:1 1 calc(50% - 6px);min-width:0;background:var(--card);border:1px solid var(--brd);border-radius:0;padding:14px;cursor:pointer;position:relative;transition:border-color .2s,opacity .2s}
-.mc:hover:not(.locked){border-color:var(--brd2)}
+.mc{flex:1 1 calc(50% - 6px);min-width:0;background:var(--bg);border:1px solid var(--hairline);border-radius:0;padding:14px;cursor:pointer;position:relative;transition:border-color .2s,opacity .2s}
+.mc:hover:not(.locked){border-color:var(--control)}
 .mc.locked{cursor:default}.mc-lock,.mc-state{position:absolute;top:12px;right:12px;font:400 13px/16px var(--sans);color:var(--text-2)}
 /* Toggle */
 .tog{width:44px;height:24px;border-radius:3px;flex-shrink:0;cursor:pointer;position:relative;transition:background .2s}
@@ -212,7 +204,7 @@ input.inp{height:42px}
 /* Chart bars */
 .cbar{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3);font:400 var(--fs-small)/var(--lh-small) var(--serif);font-variant-numeric:var(--figures)}
 .cbar-label{width:150px;color:var(--text-2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cbar-track{flex:1;height:2px;background:var(--brd);border-radius:0;overflow:hidden}
+.cbar-track{flex:1;height:2px;background:var(--hairline);border-radius:0;overflow:hidden}
 .cbar-fill{height:100%;border-radius:0;transition:width .12s}
 .cbar-pct{width:36px;text-align:right;font-weight:600}
 /* Timeline */
@@ -231,14 +223,14 @@ input.inp{height:42px}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
 /* Today tab */
-.today-stat{background:transparent;border:0;border-top:1px solid var(--brd);border-radius:0;padding:12px 0;text-align:left}
+.today-stat{background:transparent;border:0;border-top:1px solid var(--hairline);border-radius:0;padding:12px 0;text-align:left}
 .today-sv{font-family:var(--serif);font-size:31px;font-weight:400;line-height:36px;color:var(--text)!important}
 .today-sl{font-family:var(--sans);font-size:13px;color:var(--text-3);margin-top:4px;letter-spacing:.02em;font-weight:400}
 /* FSRS rating buttons */
 /* Grade buttons (.grade, DESIGN_SPEC §4): four plain text buttons, no status colour ("Again" is a
    schedule choice, not a failure); the next interval sits beneath in tabular sans. */
 .rating-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1px solid var(--control);border-radius:3px;cursor:pointer;background:transparent;color:var(--text);transition:background-color .12s;font-family:var(--sans)}
-.rating-btn:hover:not(:disabled){background:var(--surf)}.rating-btn:disabled{opacity:.45;cursor:not-allowed}
+.rating-btn:hover:not(:disabled){background:var(--surface)}.rating-btn:disabled{opacity:.45;cursor:not-allowed}
 .rb-again,.rb-hard,.rb-good,.rb-easy{color:var(--text)}
 .rb-label{font-size:15px;font-weight:700;line-height:1.1}
 .rb-due{font-size:13px;color:var(--text-3);margin-top:1px;font-variant-numeric:var(--figures)}
@@ -258,10 +250,10 @@ input.inp{height:42px}
 .math-rich .md-li{display:block;margin:.2em 0}
 .math-rich .md-mk{color:var(--text-3);font-weight:400;margin-right:.45em}
 .math-rich .math-code-block{white-space:pre}
-.math-rich [tabindex="0"]{scrollbar-width:thin;scrollbar-color:var(--text-2) var(--surf)}
+.math-rich [tabindex="0"]{scrollbar-width:thin;scrollbar-color:var(--text-2) var(--surface)}
 .math-rich [tabindex="0"]::-webkit-scrollbar{height:6px}
 .math-rich [tabindex="0"]::-webkit-scrollbar-thumb{background:var(--text-2);border-radius:3px}
-.math-rich [tabindex="0"]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.math-rich [tabindex="0"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #main,#view,.fc-front,.fc-back{min-width:0}
 .fc-front>.math-rich,.fc-back>.math-rich{width:100%;flex-shrink:0}
 
@@ -271,15 +263,15 @@ input.inp{height:42px}
 .study-label {display:grid;gap:7px;font:600 13px var(--sans);color:var(--text-2)}.study-label select {min-width:160px}.progress-filters>div {flex:1;min-width:180px}
 .next-action {margin:24px 0}.next-action h2,.mode-card h3 {font-family:var(--serif);font-size:21px;line-height:28px;font-weight:600;margin:8px 0;color:var(--text)}.eyebrow {text-transform:uppercase;letter-spacing:.06em;font-size:13px;font-weight:700;color:var(--text-3)}.mode-meta {font:13px/1.6 var(--sans);color:var(--text-2);margin:12px 0}
 .mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:15px}.mode-card .mode-meta {font-size:13px}
-.progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0}.progress-data {border-top:1px solid var(--brd);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--text)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--acc);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
+.progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0}.progress-data {border-top:1px solid var(--hairline);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--text)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--accent);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
 @media(max-width:600px){#content{padding:18px 14px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
 /* C16 rework — one themed chevron for every dropdown, same inset as the text */
 :root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2353524E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ADABA4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 select.inp{-webkit-appearance:none;appearance:none;height:42px;background-image:var(--chev);background-repeat:no-repeat;background-position:right 14px center;background-size:12px 12px;padding-right:40px!important;text-overflow:ellipsis;cursor:pointer}
 select.inp[style*="height:3"],select.inp.compact-control{background-position:right 9px center;background-size:11px 11px;padding-right:28px!important}
 input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer;margin-left:6px}
-.seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--text);font:400 13px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--brd2)}
-.tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 6px;border-radius:3px;border:1px solid transparent;background:transparent;color:var(--text);font:400 13px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--brd2)}.pomo-chip{min-height:30px}
+.seg-link{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:3px;border:1px solid var(--control);background:transparent;color:var(--text);font:400 13px var(--sans);text-decoration:none}.seg-link:hover{border-color:var(--control)}
+.tb-model{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 6px;border-radius:3px;border:1px solid transparent;background:transparent;color:var(--text);font:400 13px var(--sans);cursor:pointer}.tb-model:hover{border-color:var(--control)}.pomo-chip{min-height:30px}
 /* C17 — question provenance and feedback */
 .q-flags{gap:6px;flex-wrap:wrap}
 /* C16 — alignment pass: one control-height scale, consistent headers, stable rows */
@@ -299,7 +291,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-stat-val.big{font-size:var(--fs-h2)}
 .qz-label{font:700 var(--fs-label)/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--text-2)}
 .qz-stat .qz-label{margin-top:5px}
-.qz-prompt{border-left:1px solid var(--brd)}
+.qz-prompt{border-left:1px solid var(--hairline)}
 .qz-q{font:400 var(--fs-lead)/var(--lh-lead) var(--serif);color:var(--text)}
 .qz-q-plain{font:700 var(--fs-body)/var(--lh-body) var(--sans);color:var(--text)}
 .qz-sub{font:var(--fs-small)/var(--lh-small) var(--sans);color:var(--text-2);margin-top:6px}
@@ -314,11 +306,11 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-letters .btn{min-width:46px;justify-content:center}
 .qz-input{height:46px;font-size:var(--fs-body)}
 .qz-status{font:700 var(--fs-label)/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em}
-.qz-status.ok{color:var(--good)}.qz-status.bad{color:var(--bad)}
+.qz-status.ok{color:var(--ok)}.qz-status.bad{color:var(--bad)}
 .qz-note{font:var(--fs-label)/1.6 var(--sans);color:var(--text-3);margin-top:10px}
 .qz-row{font:var(--fs-label)/1.5 var(--sans)}
-.qz-hint{margin-top:12px;padding:10px 14px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);font:var(--fs-label)/1.6 var(--sans);color:var(--text)}
-.qz-result.ok{border-left:3px solid var(--good)}.qz-result.bad{border-left:3px solid var(--bad)}
+.qz-hint{margin-top:12px;padding:10px 14px;background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-0);font:var(--fs-label)/1.6 var(--sans);color:var(--text)}
+.qz-result.ok{border-left:3px solid var(--ok)}.qz-result.bad{border-left:3px solid var(--bad)}
 .qz-timeup{text-align:center;padding:28px 18px}
 .qz-timeup .qz-stat-val{color:var(--warn);font-size:var(--fs-h2);letter-spacing:.05em}
 .qz-split{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:18px;align-items:start}
@@ -328,7 +320,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-book canvas{width:100%;height:auto;display:block;border:1px solid var(--hairline);border-radius:var(--radius-0)}
 @media(max-width:1000px){.qz-split{grid-template-columns:1fr}.qz-book{position:static}}
 .progress-filters{align-items:stretch}.progress-filters>*{margin:0!important}
-.progress-filters>.study-label{background:var(--card);border:1px solid var(--brd);border-radius:0;padding:var(--space-3) var(--space-4);align-content:start;gap:var(--space-2);font:700 13px var(--sans);letter-spacing:.06em;color:var(--text-2)}
+.progress-filters>.study-label{background:var(--bg);border:1px solid var(--hairline);border-radius:0;padding:var(--space-3) var(--space-4);align-content:start;gap:var(--space-2);font:700 13px var(--sans);letter-spacing:.06em;color:var(--text-2)}
 .progress-filters>.study-label select{text-transform:none;letter-spacing:normal}
 .card-src{font-family:var(--sans);font-size:13px;color:var(--text-2)}
 .fc-wrap{margin-bottom:28px}.fc-filters{flex-wrap:wrap;gap:8px;margin-bottom:6px}.fc-rule{font:13px/1.5 var(--sans);color:var(--text-2);margin:0 0 16px}
@@ -337,7 +329,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .card-controls .rating-btn{justify-content:center;min-height:44px;padding:8px 6px}
 .card-controls .fc-nav-btn{min-width:44px;min-height:44px;padding:0 14px}
 .card-controls .fc-extra{display:flex;gap:6px}.card-controls .fc-extra .btn{align-self:stretch}
-.paused-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;border:1px dashed var(--brd2);border-radius:0;font:13px/1.5 var(--sans);color:var(--text-2)}.paused-line p{flex:1;min-width:180px;margin:0}
+.paused-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;border:1px dashed var(--control);border-radius:0;font:13px/1.5 var(--sans);color:var(--text-2)}.paused-line p{flex:1;min-width:180px;margin:0}
 @media(max-width:600px){
 .card-controls{flex-wrap:wrap}.card-controls .fc-rate{order:-1;flex:1 1 100%}.card-controls .fc-extra{margin-left:auto}
 .progress-tabs,.seg-tabs,.fc-filters{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
@@ -5437,7 +5429,7 @@ function renderCards() {
       + '<div class="fc-stage" onclick="flipCard(event)">'
       + '<div class="fc-inner' + (S.fcFlipped ? ' flip' : '') + '">'
       + '<div class="fc-front">'
-      + (fc.topic ? badge(fc.topic, 'var(--info)') : '')
+      + (fc.topic ? badge(fc.topic, 'var(--text-2)') : '')
       + (isLeechCard(fc) ? badge('Leech', 'var(--warn)') : '')
       + (isCardSuspended(fc) ? badge('Suspended', 'var(--text-3)') : '')
       + '<p class="math-rich fc-q">' + _mathNormalize(fc.front) + '</p>'
@@ -5516,7 +5508,7 @@ function renderMap() {
     + '<span class="small-muted">drag to rearrange · click to focus</span>'
     + '</div>';
 
-  var canvasWrap = '<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;border:1px solid var(--brd2);border-radius:0">'
+  var canvasWrap = '<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px;border:1px solid var(--control);border-radius:0">'
     + '<div id="cmap-live" style="width:100%;min-height:420px"></div>'
     + '</div>';
 
@@ -5531,7 +5523,7 @@ function renderMapDetail() {
   var nodeList = LM.nodes.length ? LM.nodes : S.cmap.nodes;
   var selNode = nodeList.find(function(n){ return n.id === selId; });
   if (!selNode) return '';
-  var selCol = CAT_COL[selNode.category] || 'var(--partial)';
+  var selCol = CAT_COL[selNode.category] || 'var(--warn)';
 
   var connEdges = S.cmap.edges.filter(function(e){ return e.source===selId||e.target===selId; });
   var nbrs = connEdges.map(function(e) {
@@ -5956,7 +5948,7 @@ function renderToday() {
 
   if (S.todayBuilding) {
     return header + '<div class="card" style="text-align:center;padding:44px 24px">'
-      + '<div style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);animation:pulse 1s ease-in-out infinite;margin-bottom:16px"></div>'
+      + '<div style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);animation:pulse 1s ease-in-out infinite;margin-bottom:16px"></div>'
       + '<p style="font-family:var(--sans);font-size:15px;font-weight:600;color:var(--text);margin-bottom:6px">Building session…</p>'
       + '<p class="small-label">Generating targeted questions for your weak topics</p>'
       + '</div>';
@@ -5964,13 +5956,13 @@ function renderToday() {
 
   if (!S.todayActive) {
     // ── Overview ───────────────────────────────────────────────────────────
-    var retCol = retention !== null ? (retention >= 80 ? 'var(--good)' : retention >= 60 ? 'var(--partial)' : 'var(--bad)') : 'var(--text-3)';
+    var retCol = retention !== null ? (retention >= 80 ? 'var(--ok)' : retention >= 60 ? 'var(--warn)' : 'var(--bad)') : 'var(--text-3)';
     var retLabel = retention !== null ? retention + '%' : '—';
     var retSub = retention !== null ? 'Retention' : 'Retention (need ≥5)';
     var readiness = (plan.days !== null) ? computeReadiness() : null;
     var readinessHTML = readiness
       ? (function() {
-          var col = readiness.pct >= 80 ? 'var(--good)' : readiness.pct >= 55 ? 'var(--partial)' : 'var(--bad)';
+          var col = readiness.pct >= 80 ? 'var(--ok)' : readiness.pct >= 55 ? 'var(--warn)' : 'var(--bad)';
           var gapText = readiness.gaps.length
             ? '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin-top:6px">Untested: ' + readiness.gaps.map(function(g) { return esc(g); }).join(' · ') + '</p>'
             : '';
@@ -5996,7 +5988,7 @@ function renderToday() {
       : '';
     var statsGrid = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">'
       + '<div class="today-stat"><p class="today-sv ink-warn">' + dueCount + '</p><p class="today-sl">Due</p></div>'
-      + '<div class="today-stat"><p class="today-sv" style="color:var(--info)">' + newCount + '</p><p class="today-sl">New</p></div>'
+      + '<div class="today-stat"><p class="today-sv" style="color:var(--text-2)">' + newCount + '</p><p class="today-sl">New</p></div>'
       + '<div class="today-stat"><p class="today-sv" style="color:' + retCol + '">' + retLabel + '</p><p class="today-sl" style="font-size:13px">' + retSub + '</p></div>'
       + '</div>';
 
@@ -6011,7 +6003,7 @@ function renderToday() {
     var streakBar = S.streak.count >= 2
       ? '<div class="card" style="margin-bottom:14px;display:flex;align-items:center;gap:10px">'
         + '<div class="streak-dot"></div>'
-        + '<p style="font-family:var(--sans);font-size:14px;font-weight:600;color:var(--warm)">' + S.streak.count + '-day streak</p>'
+        + '<p style="font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text-2)">' + S.streak.count + '-day streak</p>'
         + '</div>'
       : '';
 
@@ -6041,7 +6033,7 @@ function renderToday() {
         + '</div>';
     } else {
       startArea = '<div style="text-align:center;padding:32px 0">'
-        + '<p style="font-family:var(--sans);font-size:22px;font-weight:700;color:var(--acc);margin-bottom:8px">All caught up</p>'
+        + '<p style="font-family:var(--sans);font-size:22px;font-weight:700;color:var(--accent);margin-bottom:8px">All caught up</p>'
         + '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin-bottom:16px">No cards due · no weak topics</p>'
         + '<button class="btn bg" onclick="setLibrarySection(\'cards\')">Generate more cards</button>'
         + '</div>';
@@ -7604,7 +7596,7 @@ function renderGREProgress() {
       + '<p class="mode-meta">' + ar + ' · ' + x.seen + ' items</p></div>';
   }).join('');
   var weak = a.topics.filter(function(r) { return r.topic !== '(untagged)' && r.seen; }).slice(0, 5).map(function(r) {
-    return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:var(--fs-label)"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
+    return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--hairline);font-family:var(--sans);font-size:var(--fs-label)"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
       + '<button class="btn bg btn-sm" onclick="startGREDrill(\'repair\',{topic:' + esc(JSON.stringify(r.topic)) + '})">Repair</button></div>';
   }).join('');
   return head + '<div class="card"><p class="mode-meta">' + log.length + ' set' + (log.length === 1 ? '' : 's') + ' · ' + items + ' items answered · '
@@ -8306,11 +8298,11 @@ function _prepAssess() {
 function renderPrepToday() {
   var t = _prepToday();
   var chip = function (txt, col) {
-    return '<span style="font-family:var(--sans);font-size:var(--fs-label);font-weight:600;color:' + (col || 'var(--acc)')
-      + ';background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);padding:2px 9px">' + esc(txt) + '</span>';
+    return '<span style="font-family:var(--sans);font-size:var(--fs-label);font-weight:600;color:' + (col || 'var(--accent)')
+      + ';background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-0);padding:2px 9px">' + esc(txt) + '</span>';
   };
   var extLink = function (nm, url) {
-    return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--acc);font-weight:600;text-decoration:underline;text-underline-offset:2px">' + nm + '</a>';
+    return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px">' + nm + '</a>';
   };
   var daily = '<div class="divided-section">'
     + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Daily protocol</p>'
@@ -8338,9 +8330,9 @@ function renderPrepToday() {
     }
     var cd = _prepCountdown(ni, Date.now());
     var hot = !cd.stale && !cd.far && cd.days <= 7;
-    var col = cd.stale ? 'var(--bad)' : cd.days <= 1 ? 'var(--bad)' : hot ? 'var(--gold)' : 'var(--acc)';
+    var col = cd.stale ? 'var(--bad)' : cd.days <= 1 ? 'var(--bad)' : hot ? 'var(--text-2)' : 'var(--accent)';
     var tTxt = cd.stale ? 'passed' : cd.days === 0 ? 'TODAY' : 'T-' + cd.days;
-    return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid ' + (hot ? 'var(--gold)' : 'var(--brd)') + '">'
+    return '<div style="margin-top:11px;padding-top:9px;border-top:1px solid ' + (hot ? 'var(--text-2)' : 'var(--hairline)') + '">'
       + '<div class="rowsb" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:5px">'
       + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:0"><b class="ink-primary">Next interview</b> &nbsp;'
       + (ni.firm ? esc(ni.firm) + ' · ' : '') + esc(cd.label)
@@ -8352,7 +8344,7 @@ function renderPrepToday() {
       + '<button class="btn bp btn-sm compact-padding" onclick="askExamFeedback()"' + (S.examFeedbackBusy ? ' disabled' : '') + '>' + (S.examFeedbackBusy ? 'Reading your scores…' : 'Ask AI: exam readiness') + '</button>'
       + '<span class="small-muted">context: your logged speed scores + drill perf + targets</span>'
       + '</div>'
-      + (S.examFeedback ? '<div style="margin-top:8px;padding:9px 11px;background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);font-family:var(--sans);font-size:var(--fs-label);color:var(--text);line-height:1.6;white-space:pre-wrap">' + esc(S.examFeedback) + '</div>' : '')
+      + (S.examFeedback ? '<div style="margin-top:8px;padding:9px 11px;background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-0);font-family:var(--sans);font-size:var(--fs-label);color:var(--text);line-height:1.6;white-space:pre-wrap">' + esc(S.examFeedback) + '</div>' : '')
       + '</div>';
   };
   var wrap = function (inner) { return '<div class="card mb-16 accent-edge">' + inner + '</div>'; };
@@ -8373,7 +8365,7 @@ function renderPrepToday() {
     var bits = SPEED_TYPES.map(function (s) {
       var b = sp[s.key], tgt = _speedTarget(s.key, wk), nm = s.label.split(' ')[0];
       if (!b) return nm + ': <span class="ink-muted">—</span>';
-      var col = (tgt !== null) ? (b.last >= tgt ? 'var(--good)' : 'var(--bad)') : 'var(--text)';
+      var col = (tgt !== null) ? (b.last >= tgt ? 'var(--ok)' : 'var(--bad)') : 'var(--text)';
       return nm + ': <span style="color:' + col + ';font-weight:700">' + b.last + (tgt !== null ? '<span style="color:var(--text-3);font-weight:400">/' + tgt + '</span>' : '') + '</span>';
     }).join(' &nbsp;·&nbsp; ');
     var opts = SPEED_TYPES.map(function (s) { return '<option value="' + s.key + '">' + esc(s.label) + '</option>'; }).join('');
@@ -8383,7 +8375,7 @@ function renderPrepToday() {
       + '<select class="inp compact-control" id="speed-kind">' + opts + '</select>'
       + '<input class="inp" id="speed-val" type="number" placeholder="score" style="width:78px;height:30px;padding:2px 8px;font-size:var(--fs-label)">'
       + '<button class="btn bg btn-sm compact-padding" onclick="logSpeedScore(document.getElementById(\'speed-kind\').value, document.getElementById(\'speed-val\').value)">Log</button>'
-      + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--acc);border-color:var(--acc-b)" onclick="openTracker()">Open weekly metrics</button>'
+      + '<button class="btn bg btn-sm" style="padding:4px 11px;color:var(--accent);border-color:var(--control)" onclick="openTracker()">Open weekly metrics</button>'
       + '<button class="btn bg btn-sm" onclick="openHistoricalTracker()" title="Frozen Weeks 1–5 workbook">Historical xlsx</button>'
       + '</div></div>';
   };
@@ -8393,11 +8385,11 @@ function renderPrepToday() {
     var body;
     if (st.done) {
       var hist = st.history.map(function (c) {
-        var col = c.acc == null ? 'var(--text-3)' : (c.acc >= 75 ? 'var(--good)' : c.acc >= 60 ? 'var(--gold)' : 'var(--bad)');
+        var col = c.acc == null ? 'var(--text-3)' : (c.acc >= 75 ? 'var(--ok)' : c.acc >= 60 ? 'var(--text-2)' : 'var(--bad)');
         return '<span title="' + esc(c.week + (c.note ? ' — ' + c.note : '')) + '" style="color:' + col + ';font-weight:700">' + (c.acc == null ? '–' : c.acc + '%') + '</span>';
       }).join(' <span class="ink-muted">·</span> ');
       body = '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:0">Logged this week — '
-        + '<b style="color:' + (st.done.acc >= 75 ? 'var(--good)' : st.done.acc >= 60 ? 'var(--gold)' : 'var(--bad)') + '">' + (st.done.acc == null ? 'noted' : st.done.acc + '%') + '</b>'
+        + '<b style="color:' + (st.done.acc >= 75 ? 'var(--ok)' : st.done.acc >= 60 ? 'var(--text-2)' : 'var(--bad)') + '">' + (st.done.acc == null ? 'noted' : st.done.acc + '%') + '</b>'
         + (st.done.note ? ' <span class="ink-muted">— ' + esc(st.done.note) + '</span>' : '')
         + '</p><p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-3);margin-top:5px">Recent: ' + hist + '</p>';
     } else {
@@ -8422,7 +8414,7 @@ function renderPrepToday() {
   var w = _prepViewWeek();                 // focus follows the week selector (revisit past weeks)
   var offCurrent = w.n !== curN;
   var chips = (w.topics || []).map(function (x) { return chip(x); }).join(' ');
-  if (w.difficulty) chips += ' ' + chip(w.difficulty + ' · mixed', 'var(--gold)');
+  if (w.difficulty) chips += ' ' + chip(w.difficulty + ' · mixed', 'var(--text-2)');
   if (w.firm) chips += ' ' + chip('filter by target firm', 'var(--text-2)');
   // Week picker — drill/revisit any week (earlier ones you missed, or peek ahead).
   var weekOpts = PREP_SCHEDULE.map(function (x) {
@@ -8433,14 +8425,14 @@ function renderPrepToday() {
     + '<select class="inp" id="prep-week-select" style="width:auto;max-width:100%;height:30px;padding:2px 8px;font-size:var(--fs-label)" '
     + 'onchange="setPrepWeek(this.value)" aria-label="Choose which roadmap week to focus on">'
     + '<option value="auto"' + (offCurrent ? '' : ' selected') + '>Current week (auto)</option>' + weekOpts + '</select>'
-    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:var(--fs-label);color:var(--acc);border-color:var(--acc-b)" onclick="setPrepWeek(\'auto\')">Back to current week</button>' : '')
+    + (offCurrent ? '<button class="btn bg btn-sm" style="padding:4px 10px;font-size:var(--fs-label);color:var(--accent);border-color:var(--control)" onclick="setPrepWeek(\'auto\')">Back to current week</button>' : '')
     + '</div>';
   return wrap(
     '<div class="rowsb mb-8"><p class="sh m-0">'
     + (offCurrent ? 'Revisiting — Week ' + w.n + ' of 12' : 'Today’s prep — Week ' + w.n + ' of 12') + '</p>'
     + '<span class="small-label">' + esc(_prepRange(w)) + '</span></div>'
     + weekPicker
-    + (offCurrent ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--gold);margin:-4px 0 8px">Catch-up mode — you’re actually in Week ' + curN + '. Drilling this earlier focus to fill gaps.</p>' : '')
+    + (offCurrent ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:-4px 0 8px">Catch-up mode — you’re actually in Week ' + curN + '. Drilling this earlier focus to fill gaps.</p>' : '')
     + '<p style="font-family:var(--sans);font-size:var(--fs-small);font-weight:700;color:var(--text);margin-bottom:9px">' + esc(w.label) + '</p>'
     + (chips ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:9px">' + chips + '</div>' : '')
     + resLine(w.res)
@@ -8901,7 +8893,7 @@ function _quantMdLite(s) {
     h = h.replace(/&quot;([^&\n<]{2,}?)&quot;/g, '<strong class="ink-accent">$1</strong>');
     // Chapter / section references → highlighted so the exact target is unmissable.
     return h.replace(/\b(Chapters?|Ch\.?|Sections?|Sec\.?|§)\s*([0-9]+(?:\.[0-9]+)?(?:\s*[-&]\s*[0-9]+(?:\.[0-9]+)?)?)/gi,
-      '<strong style="color:var(--gold)">$1&nbsp;$2</strong>');
+      '<strong style="color:var(--text-2)">$1&nbsp;$2</strong>');
   });
 }
 
@@ -9001,8 +8993,8 @@ function _quantAIPanel(sess) {
   if (!ai) {
     return contextNote + '<button class="btn bg btn-sm mt-14" onclick="quantAIExplain()" title="Independently checks the answer, teaches the intuition, and points to a resource">AI verify and coach</button>';
   }
-  var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--card2);border:1px solid var(--brd);border-left:3px solid var(--acc);border-radius:var(--radius-0)">';
-  var head = '<span style="font-family:var(--sans);font-size:var(--fs-label);font-weight:700;color:var(--acc);text-transform:uppercase;letter-spacing:.06em">AI verify and coach</span>';
+  var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--surface);border:1px solid var(--hairline);border-left:3px solid var(--accent);border-radius:var(--radius-0)">';
+  var head = '<span style="font-family:var(--sans);font-size:var(--fs-label);font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em">AI verify and coach</span>';
   if (ai.error) {
     return wrap + head + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--bad);margin-top:8px">' + esc(ai.error) + '</p>'
       + '<button class="btn bg btn-sm mt-10" onclick="quantAIExplain()">Retry</button></div>';
@@ -9068,27 +9060,27 @@ function renderQuantDashboard() {
       + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin-top:4px">' + lbl + '</p></div>';
   };
   var rows = a.topics.slice(0, 6).map(function(r) {
-    var col = r.skill >= 80 ? 'var(--good)' : r.skill >= 62 ? 'var(--partial)' : 'var(--bad)';
+    var col = r.skill >= 80 ? 'var(--ok)' : r.skill >= 62 ? 'var(--warn)' : 'var(--bad)';
     // Non-color skill cue: the band is words + a number, not just button tint.
     var band = r.skill >= 80 ? 'strong' : r.skill >= 62 ? 'fair' : 'weak';
     var topicArg = esc(JSON.stringify(r.topic));
     var trend = '';
     if (r.trend != null && Math.abs(r.trend) >= 8) {
       var up = r.trend > 0;
-      trend = '<span style="color:' + (up ? 'var(--good)' : 'var(--bad)') + ';font-size:var(--fs-label);margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? 'up ' : 'down ') + Math.abs(r.trend) + '</span>';
+      trend = '<span style="color:' + (up ? 'var(--ok)' : 'var(--bad)') + ';font-size:var(--fs-label);margin-left:4px;font-weight:600" title="' + (up ? 'improving' : 'slipping') + ' vs earlier sessions">' + (up ? 'up ' : 'down ') + Math.abs(r.trend) + '</span>';
     }
     var grid = '<div style="display:grid;grid-template-columns:minmax(120px,1.4fr) 70px 74px 92px 74px 88px;gap:8px;align-items:center;padding:8px 0 0;font-family:var(--sans);font-size:var(--fs-label)">'
       + '<span style="color:var(--text);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis">' + esc(r.topic) + '</span>'
       + '<span class="ink-secondary">' + r.seen + ' reps</span>'
-      + '<span style="color:' + (r.acc >= 75 ? 'var(--good)' : r.acc >= 60 ? 'var(--partial)' : 'var(--bad)') + ';font-weight:700">' + r.acc + '%' + trend + '</span>'
+      + '<span style="color:' + (r.acc >= 75 ? 'var(--ok)' : r.acc >= 60 ? 'var(--warn)' : 'var(--bad)') + ';font-weight:700">' + r.acc + '%' + trend + '</span>'
       + '<span style="color:' + col + ';font-weight:600" title="Skill 0–100 — blends accuracy, pace, confidence, and recency">' + r.skill + ' · ' + band + '</span>'
       + '<span class="ink-secondary">' + r.avgSec + 's</span>'
-      + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--brd)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')" onclick="startQuantWeakTopic(' + topicArg + ')">Repair</button>'
+      + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--hairline)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')" onclick="startQuantWeakTopic(' + topicArg + ')">Repair</button>'
       + '</div>';
     var why = r.priorityReason
       ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:' + (r.urgent ? 'var(--bad)' : 'var(--text-3)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '<b>Warning:</b> ' : '') + esc(r.priorityReason) + '</p>'
       : '';
-    return '<div style="padding-bottom:6px;border-top:1px solid var(--brd)">' + grid + why + '</div>';
+    return '<div style="padding-bottom:6px;border-top:1px solid var(--hairline)">' + grid + why + '</div>';
   }).join('');
   if (!rows) rows = '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);line-height:1.55">No quant analytics yet. Run a mixed drill and this panel will rank weak topics by accuracy, pace, and confidence.</p>';
   var bankTopics = _quantBankTopics();
@@ -9100,26 +9092,26 @@ function renderQuantDashboard() {
   var covLine = '';
   if (cov.untouched.length) {
     var chips = cov.untouched.slice(0, 8).map(function(t) {
-      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--gold);border-color:var(--brd)" onclick="startQuantWeakTopic(' + esc(JSON.stringify(t)) + ')">' + esc(t) + '</button>';
+      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--text-2);border-color:var(--hairline)" onclick="startQuantWeakTopic(' + esc(JSON.stringify(t)) + ')">' + esc(t) + '</button>';
     }).join(' ');
     covLine = '<div class="divided-section">'
       + '<p class="small-label mb-7">Never drilled — get a baseline'
       + (cov.untouched.length > 8 ? ' (' + cov.untouched.length + ' total)' : '') + ':</p>'
       + '<div class="row" style="gap:6px;flex-wrap:wrap">' + chips + '</div></div>';
   }
-  return '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--gold)">'
+  return '<div class="card" style="margin-bottom:16px;border-left:3px solid var(--text-2)">'
     + '<div class="rowsb" style="gap:10px;align-items:flex-start;margin-bottom:12px"><div>'
     + '<p class="sh" style="margin-bottom:5px">Training dashboard</p>'
     + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);line-height:1.5">' + esc(rec.detail || '') + '</p></div>'
     + '<button class="btn bp btn-sm" onclick="startQuantRecommended()">' + esc(rec.label || 'Start recommended') + '</button></div>'
     + readingLine
     + '<div class="row" style="gap:18px;flex-wrap:wrap;margin-bottom:12px">'
-    + stat(a.total.acc === null ? '-' : a.total.acc + '%', 'Accuracy', a.total.acc >= 75 ? 'var(--good)' : 'var(--text)')
+    + stat(a.total.acc === null ? '-' : a.total.acc + '%', 'Accuracy', a.total.acc >= 75 ? 'var(--ok)' : 'var(--text)')
     + stat(a.total.seen || 0, 'Attempts', 'var(--text)')
     + stat(a.total.avgSec ? a.total.avgSec + 's' : '-', 'Avg time', 'var(--text-2)')
-    + stat(a.total.unsure || 0, 'Unsure/guess', 'var(--gold)')
-    + stat(a.urgentCount || 0, 'Focus now', a.urgentCount ? 'var(--bad)' : 'var(--good)')
-    + (bankTopics.length ? stat(cov.untouched.length, 'Untouched', cov.untouched.length ? 'var(--gold)' : 'var(--good)') : '')
+    + stat(a.total.unsure || 0, 'Unsure/guess', 'var(--text-2)')
+    + stat(a.urgentCount || 0, 'Focus now', a.urgentCount ? 'var(--bad)' : 'var(--ok)')
+    + (bankTopics.length ? stat(cov.untouched.length, 'Untouched', cov.untouched.length ? 'var(--text-2)' : 'var(--ok)') : '')
     + '</div>'
     + '<div style="overflow-x:auto">' + rows + '</div>'
     + covLine
@@ -9135,14 +9127,14 @@ function renderQuantHistory() {
     + '<button class="btn bg btn-sm compact-label-button" onclick="exportQuantLog(\'csv\')" title="Download every logged session as CSV — stays on this machine">Export CSV</button>'
     + '<button class="btn bg btn-sm compact-label-button" onclick="exportQuantLog(\'json\')" title="Download the raw session log as JSON — stays on this machine">Export JSON</button>'
     + '<button class="btn bg btn-sm compact-label-button" onclick="toggleQuantHistory()" aria-expanded="' + (S.quantHistoryOpen ? 'true' : 'false') + '">' + (S.quantHistoryOpen ? 'Hide' : 'Show') + '</button>'
-    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--bad);border-color:var(--brd)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
+    + '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--bad);border-color:var(--hairline)" onclick="resetQuantLog()" title="Clear all logged sessions and the analytics/recommendations built on them. Banks and per-question progress are kept. Use this to wipe history skewed by an old grading bug.">Reset analytics</button>'
     + '</div>';
   var body = '';
   if (S.quantHistoryOpen) {
     var rows = _quantHistoryRows(log).slice(-15).reverse().map(function(r) {
-      var col = r.accuracy == null ? 'var(--text-2)' : r.accuracy >= 75 ? 'var(--good)' : r.accuracy >= 50 ? 'var(--partial)' : 'var(--bad)';
+      var col = r.accuracy == null ? 'var(--text-2)' : r.accuracy >= 75 ? 'var(--ok)' : r.accuracy >= 50 ? 'var(--warn)' : 'var(--bad)';
       var scope = [r.topic, r.difficulty].filter(Boolean).join(' · ');
-      return '<div style="display:grid;grid-template-columns:64px minmax(90px,1.2fr) minmax(70px,1fr) 58px 64px 62px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--brd);font-family:var(--sans);font-size:var(--fs-label)">'
+      return '<div style="display:grid;grid-template-columns:64px minmax(90px,1.2fr) minmax(70px,1fr) 58px 64px 62px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--hairline);font-family:var(--sans);font-size:var(--fs-label)">'
         + '<span class="ink-secondary">' + (r.ts ? new Date(r.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—') + '</span>'
         + '<span style="color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis" title="' + esc(r.bank || '') + '">' + esc(r.bank || '—') + '</span>'
         + '<span style="color:var(--text-2);overflow:hidden;text-overflow:ellipsis" title="' + esc(scope) + '">' + esc(scope || 'mixed') + '</span>'
@@ -9193,8 +9185,8 @@ function renderQuantResources() {
   var groups = QUANT_LINKS.map(function (g) {
     var links = g.items.map(function (it) {
       return '<a href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer" '
-        + 'style="display:inline-block;font-family:var(--sans);font-size:var(--fs-label);font-weight:600;color:var(--acc);'
-        + 'background:var(--card2);border:1px solid var(--brd);border-radius:var(--radius-0);padding:3px 10px;text-decoration:none;margin:0 6px 6px 0" '
+        + 'style="display:inline-block;font-family:var(--sans);font-size:var(--fs-label);font-weight:600;color:var(--accent);'
+        + 'background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-0);padding:3px 10px;text-decoration:none;margin:0 6px 6px 0" '
         + 'title="' + esc(it.note) + '">' + esc(it.name) + '</a>';
     }).join('');
     return '<div style="margin-top:9px">'
@@ -9243,7 +9235,7 @@ function renderQuantHome() {
     + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-3);line-height:1.45;margin-top:5px">File name or path to your bank (.json · .jsonl · .csv). A bare name like <code>problems.json</code> is read from your Quant Prep <code>Problem Bank</code> folder; other folders are refused unless added with the <code>STUDIUM_QUANT_PROBLEM_BANK</code> env var. Remembered for next time.</p></div>'
     + '<button class="btn bp btn-sm" onclick="importQuantProblemBank()">Load / refresh</button>'
     + '</div>'
-    + '<div style="height:1px;background:var(--brd);margin:0 0 12px"></div>'
+    + '<div style="height:1px;background:var(--hairline);margin:0 0 12px"></div>'
     + '<p class="sh mb-8">Paste another bank</p>'
     + '<input class="inp mb-8" id="quant-bank-name" placeholder="Bank name (e.g. Zetamac · Green Book Ch.2)">'
     + '<textarea class="inp" id="quant-import" placeholder="One per line: &#10;47 * 53 | 2491&#10;P(two heads in 2 flips) | 1/4&#10;&#10;…or Q:/A: lines, CSV, JSONL, or a JSON array of {q,a}/{question,solution}." style="height:130px;font-family:var(--mono,monospace);font-size:var(--fs-label)" oninput="setQuantImport(this.value)">' + esc(S.quantImport || '') + '</textarea>'
@@ -9286,7 +9278,7 @@ function renderQuantHome() {
         + (_isGREBank(b) ? '<button class="btn bp btn-sm" onclick="startQuantDrill(' + b.id + ',\'timed\',900)">15-min GRE repair</button>' : '')
         + '<button class="btn bp btn-sm" onclick="startQuantDrill(' + b.id + ',\'practice\')">Practice &rarr;</button>'
         + '<button class="btn bg btn-sm accent-outline" onclick="startQuantDrill(' + b.id + ',\'learn\')">Learn mode</button>'
-        + '<button class="btn bg btn-sm" style="color:var(--gold);border-color:var(--gold)" onclick="startQuantDrill(' + b.id + ',\'timed\',120)">2-min sprint</button>'
+        + '<button class="btn bg btn-sm" style="color:var(--text-2);border-color:var(--text-2)" onclick="startQuantDrill(' + b.id + ',\'timed\',120)">2-min sprint</button>'
         + '<button class="btn bg btn-sm" onclick="startQuantDrill(' + b.id + ',\'timed\',300)">5-min sprint</button>'
         + '</div></div>';
     }).join('');
@@ -9314,7 +9306,7 @@ function renderQuantActive() {
   var item = sess.items[sess.idx];
   if (!item) { return '<div class="card">Bank is empty.</div>'; }
   var acc = sess.answered ? Math.round(sess.correct / sess.answered * 100) : null;
-  var accCol = acc === null ? 'var(--text-2)' : acc >= 80 ? 'var(--good)' : acc >= 50 ? 'var(--partial)' : 'var(--bad)';
+  var accCol = acc === null ? 'var(--text-2)' : acc >= 80 ? 'var(--ok)' : acc >= 50 ? 'var(--warn)' : 'var(--bad)';
   var elapsed = Math.max(1, (Date.now() - sess.startTime) / 1000);
   var qpm = Math.round(sess.answered / (elapsed / 60));
   var seenCount = Object.keys(sess.stats || {}).filter(function(k) { return (sess.stats[k].seen || 0) > 0; }).length;
@@ -9326,12 +9318,12 @@ function renderQuantActive() {
     return '<div class="qz-stat"><p class="qz-stat-val" style="color:' + col + '">' + val + '</p><p class="qz-label">' + lbl + '</p></div>';
   };
   var timeChip = sess.mode === 'timed'
-    ? stat('<span id="quant-timeleft">' + _fmtMMSS((sess.endTime - Date.now()) / 1000) + '</span>', 'Left', 'var(--gold)')
+    ? stat('<span id="quant-timeleft">' + _fmtMMSS((sess.endTime - Date.now()) / 1000) + '</span>', 'Left', 'var(--text-2)')
     : stat(_fmtMMSS(elapsed), 'Time', 'var(--text-2)');
   var statsBar = '<div class="qz-stats"><div class="qz-stats-row">'
     + stat(sess.correct + '/' + sess.answered, 'Score', 'var(--text)')
     + stat(acc === null ? '—' : acc + '%', 'Accuracy', accCol)
-    + stat(String(sess.streakCur), 'Streak', sess.streakCur >= 3 ? 'var(--warm)' : 'var(--text-2)')
+    + stat(String(sess.streakCur), 'Streak', sess.streakCur >= 3 ? 'var(--text-2)' : 'var(--text-2)')
     + stat(sess.answered ? String(qpm) : '—', 'Q/min', 'var(--text-2)')
     + stat(seenCount + '/' + bankTotal, 'Seen', 'var(--text-2)')
     + timeChip
@@ -9390,7 +9382,7 @@ function renderQuantActive() {
 function renderQuantSummary() {
   var sess = S.quant;
   var acc = sess.answered ? Math.round(sess.correct / sess.answered * 100) : 0;
-  var accCol = acc >= 80 ? 'var(--good)' : acc >= 50 ? 'var(--partial)' : 'var(--bad)';
+  var accCol = acc >= 80 ? 'var(--ok)' : acc >= 50 ? 'var(--warn)' : 'var(--bad)';
   var qpm = sess.elapsedSec ? (sess.answered / (sess.elapsedSec / 60)).toFixed(1) : '0';
   var avgSec = sess.answered ? ((sess.attempts || []).filter(function(a) { return !a.skipped; }).reduce(function(n, a) { return n + (a.ms || 0); }, 0) / sess.answered / 1000).toFixed(1) : '0';
   var missedKeys = Object.keys(sess.missed || {});
@@ -9405,7 +9397,7 @@ function renderQuantSummary() {
     + bigStat(acc + '%', 'Accuracy', accCol)
     + bigStat(qpm, 'Q/min', 'var(--text-2)')
     + bigStat(avgSec + 's', 'Avg time', 'var(--text-2)')
-    + bigStat(String(sess.streakBest), 'Best streak', 'var(--warm)')
+    + bigStat(String(sess.streakBest), 'Best streak', 'var(--text-2)')
     + '</div></div>';
 
   // Per-topic + calibration breakdown for THIS session, straight from the
@@ -9415,7 +9407,7 @@ function renderQuantSummary() {
   var calib = '';
   if (sureTotal > 0) {
     var cpct = Math.round(sureWrong / sureTotal * 100);
-    var ccol = sureWrong === 0 ? 'var(--good)' : cpct >= 30 ? 'var(--bad)' : 'var(--partial)';
+    var ccol = sureWrong === 0 ? 'var(--ok)' : cpct >= 30 ? 'var(--bad)' : 'var(--warn)';
     calib = '<div class="card" style="margin-bottom:14px;border-left:3px solid ' + ccol + '">'
       + '<p class="qz-sub" style="color:var(--text);margin:0">'
       + '<b style="color:' + ccol + '">Calibration:</b> of ' + sureTotal + ' answer' + (sureTotal === 1 ? '' : 's') + ' you marked <b>Sure</b>, '
@@ -9432,14 +9424,14 @@ function renderQuantSummary() {
   if (meaningful.length >= 1 && (topicKeys.length > 1 || meaningful.length === topicKeys.length)) {
     var trows = topicKeys.map(function(tp) {
       var r = byTopic[tp], pct = r.seen ? Math.round(r.correct / r.seen * 100) : 0;
-      var col = pct >= 75 ? 'var(--good)' : pct >= 50 ? 'var(--partial)' : 'var(--bad)';
-      var bar = '<span style="display:block;height:7px;background:var(--brd);border-radius:var(--radius-0);overflow:hidden">'
+      var col = pct >= 75 ? 'var(--ok)' : pct >= 50 ? 'var(--warn)' : 'var(--bad)';
+      var bar = '<span style="display:block;height:7px;background:var(--hairline);border-radius:var(--radius-0);overflow:hidden">'
         + '<span style="display:block;height:100%;width:' + pct + '%;background:' + col + '"></span></span>';
       var drillCall = sess.origin === 'gre' ? "startGREDrill('repair',{topic:" + esc(JSON.stringify(tp)) + "})" : 'startQuantWeakTopic(' + esc(JSON.stringify(tp)) + ')';
       var act = (tp !== '(untagged)')
         ? '<button class="btn bg btn-sm" style="color:' + col + '" title="Drill this topic" onclick="exitQuant();' + drillCall + '">Drill</button>'
         : '<span></span>';
-      return '<div style="display:grid;grid-template-columns:minmax(96px,1.4fr) 54px 1fr 44px 64px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--brd)" class="qz-row">'
+      return '<div style="display:grid;grid-template-columns:minmax(96px,1.4fr) 54px 1fr 44px 64px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--hairline)" class="qz-row">'
         + '<span style="color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis" title="' + esc(tp) + '">' + esc(tp) + '</span>'
         + '<span class="ink-secondary">' + r.correct + '/' + r.seen + '</span>'
         + bar
@@ -9456,7 +9448,7 @@ function renderQuantSummary() {
   if (missedKeys.length) {
     var rows = missedKeys.slice(0, 20).map(function(k) {
       var it = sess.missed[k];
-      return '<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd)" class="qz-row">'
+      return '<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--hairline)" class="qz-row">'
         + '<span class="math-rich" style="flex:1;color:var(--text-2)">' + _mathNormalize(it.q) + '</span>'
         + '<span class="math-rich" style="color:var(--text);font-weight:600">' + _mathNormalize(it.a) + '</span></div>';
     }).join('');
@@ -9467,7 +9459,7 @@ function renderQuantSummary() {
         : '<button class="btn bg btn-sm accent-outline" onclick="quantAddMissedToReview()" title="Create spaced-review flashcards from these">+ Add to review deck</button></div>')
       + rows + '</div>';
   } else if (sess.answered) {
-    missed = '<div class="card mb-14"><p class="qz-sub" style="color:var(--good);margin:0">Clean sweep — no misses.</p></div>';
+    missed = '<div class="card mb-14"><p class="qz-sub" style="color:var(--ok);margin:0">Clean sweep — no misses.</p></div>';
   }
 
   if (sess.origin === 'gre') return head + calib + breakdown + missed + '<div class="row gap-8 wrap">'
@@ -10759,11 +10751,11 @@ function pomoTogglePanel() {
 function pomoClosePanel() { if (S.pomoOpen) { S.pomoOpen = false; renderPomo(); } }
 function pomoToggleSound() { S.pomoCfg.sound = !S.pomoCfg.sound; savePomo(); renderPomo(); }
 // ---- render ----
-function _pomoColor(mode) { return mode === 'focus' ? 'var(--acc)' : mode === 'short' ? 'var(--teal)' : 'var(--violet)'; }
+function _pomoColor(mode) { return mode === 'focus' ? 'var(--accent)' : mode === 'short' ? 'var(--text-2)' : 'var(--text-2)'; }
 function _pomoRing(size, stroke, mode, frac) {
   var r = (size - stroke) / 2, c = 2 * Math.PI * r, off = c * (1 - Math.max(0, Math.min(1, frac))), h = size / 2;
   return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" style="transform:rotate(-90deg)">'
-    + '<circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="var(--brd)" stroke-width="' + stroke + '"/>'
+    + '<circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="var(--hairline)" stroke-width="' + stroke + '"/>'
     + '<circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="' + _pomoColor(mode) + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" style="transition:stroke-dashoffset .25s linear"/></svg>';
 }
 function renderPomo() {
@@ -10779,7 +10771,7 @@ function renderPomo() {
   var panel = '';
   if (S.pomoOpen) {
     var st = _pomoStats(S.pomoLog, Date.now()), every = S.pomoCfg.longEvery || 4, pos = (S.pomo.round - 1) % every, dots = '';
-    for (var i = 0; i < every; i++) dots += '<span class="pomo-dot" style="background:' + (i < pos ? col : 'var(--brd)') + '"></span>';
+    for (var i = 0; i < every; i++) dots += '<span class="pomo-dot" style="background:' + (i < pos ? col : 'var(--hairline)') + '"></span>';
     var modeBtns = ['focus', 'short', 'long'].map(function (m) { return '<button class="pomo-mode' + (S.pomo.mode === m ? ' act' : '') + '" onclick="pomoSetMode(\'' + m + '\')">' + POMO_MODES[m] + '</button>'; }).join('');
     var workBlock = '', closeout = S.workDraft && S.workDraft.status === 'closeout';
     if (S.pomo.mode === 'focus' && closeout) {
@@ -10787,7 +10779,7 @@ function renderPomo() {
       var quantJoin = quantOutput.quant_session_ids.length
         ? '<p style="font-family:var(--sans);font-size:13px;color:var(--ok);margin-bottom:7px">Auto-joined ' + quantOutput.quant_session_ids.length + ' Quant session' + (quantOutput.quant_session_ids.length === 1 ? '' : 's') + (quantOutput.drill_topic ? ' · ' + esc(quantOutput.drill_topic) : '') + '. Counts remain editable.</p>'
         : '';
-      workBlock = '<div style="border-top:1px solid var(--brd);padding-top:12px;margin-top:8px;text-align:left">'
+      workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:12px;margin-top:8px;text-align:left">'
         + '<p class="sh" style="margin-bottom:5px">' + (S.workDraft.closeout_status === 'abandoned' ? 'Log partial work' : 'Close out focus') + '</p>'
         + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin-bottom:10px">' + esc(S.workDraft.task) + ' · ' + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + '</p>'
         + quantJoin
@@ -10801,7 +10793,7 @@ function renderPomo() {
         + '<input class="inp mb-8" id="work-note" maxlength="2000" placeholder="Optional output note" aria-label="Output note">'
         + '<button class="btn bp" style="width:100%" onclick="workFinishCloseout()">Save &amp; export</button></div>';
     } else if (S.pomo.mode === 'focus' && S.workDraft) {
-      workBlock = '<div style="border-top:1px solid var(--brd);padding-top:10px;margin-top:8px;text-align:left">'
+      workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:10px;margin-top:8px;text-align:left">'
         + '<p class="small-label">Bound to <b class="ink-primary">' + esc(S.workDraft.task) + '</b><br>'
         + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + ' · ' + (S.workDraft.pauses || 0) + ' pause' + ((S.workDraft.pauses || 0) === 1 ? '' : 's') + '</p>'
         + '<button class="btn bg btn-sm" style="margin-top:8px;color:var(--warn)" onclick="workOpenCloseout(\'abandoned\')">Abandon &amp; log partial</button></div>';
@@ -10812,7 +10804,7 @@ function renderPomo() {
       var taskHealth = S.workTasksState === 'loading' ? 'Loading TODAY.md…'
         : S.workTasksState === 'error' ? '<span class="ink-warn">' + esc(S.workTasksError) + '</span> <button class="btn bg btn-sm" onclick="loadWorkTasks(true)">Retry</button>'
         : (S.workTasks.length ? S.workTasks.length + ' dispatched task' + (S.workTasks.length === 1 ? '' : 's') + ' available' : 'Use an ad-hoc binding');
-      workBlock = '<div style="border-top:1px solid var(--brd);padding-top:12px;margin-top:8px;text-align:left">'
+      workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:12px;margin-top:8px;text-align:left">'
         + '<p class="sh mb-8">Bind focus to work</p>'
         + '<select class="inp mb-6" id="work-task-select" onchange="workSelectTask()">' + taskOpts + '</select>'
         + '<input class="inp mb-6" id="work-task" maxlength="500" placeholder="Task">'
@@ -10882,7 +10874,7 @@ function rebuildTopbar() {
       var panel = '';
       if (S.attnOpen) {
         var rows = items.map(function (i) {
-          var c = i.urgency === 'now' ? 'var(--bad)' : i.urgency === 'soon' ? 'var(--warn)' : 'var(--acc)';
+          var c = i.urgency === 'now' ? 'var(--bad)' : i.urgency === 'soon' ? 'var(--warn)' : 'var(--accent)';
           var actLbl = _attnActionLabel(i.key);
           return '<div class="attn-row">'
             + '<button class="attn-rmain" role="menuitem" onclick="attnNavTo(\'' + i.tab + '\')">'
@@ -12318,7 +12310,7 @@ function renderNewCardForm() {
     + '<label class="study-label">Source document<select class="inp" id="new-doc" onchange="updateNewCardPreview()">' + docOpts + '</select></label>'
     + '<label class="study-label">Course<select class="inp" id="new-course" onchange="updateNewCardPreview()">' + courseOpts + '</select></label>'
     + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" oninput="updateNewCardPreview()" value="' + esc(draft.locator) + '" placeholder="e.g. D&amp;F §1.4, p. 34"></label></div>'
-    + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--brd);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--text-2)">' + (draft.front || draft.back ? '<p><strong>Front:</strong> ' + _mathNormalize(draft.front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(draft.back) + '</p>' : 'Preview appears here.') + '</div>'
+    + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--hairline);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--text-2)">' + (draft.front || draft.back ? '<p><strong>Front:</strong> ' + _mathNormalize(draft.front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(draft.back) + '</p>' : 'Preview appears here.') + '</div>'
     + '<div class="row gap-8"><button class="btn bp" onclick="saveNewCard()"' + (draft.saving ? ' disabled' : '') + '>Add card</button><button class="btn bg" onclick="closeNewCard()">Done · keep draft</button><button class="btn bg" onclick="closeNewCard(true)">Discard draft</button></div></div>';
 }
 function updateNewCardPreview() {

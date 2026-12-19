@@ -15,7 +15,7 @@ function block(selector) {
   for (const m of body.matchAll(/--([\w-]+):([^;]+);/g)) out[m[1]] = m[2].trim();
   return out;
 }
-// C20-T3: legacy names alias the new tokens , so resolve var() chains
+// C20-T3: tokens may alias one another (var(--…)), so resolve var() chains
 // against the theme being tested before measuring contrast.
 function resolve(th) {
   const out = {};
@@ -50,20 +50,8 @@ function ratio(fgV, bgV, base) {
 }
 
 for (const [name, th] of [['paper', paper], ['night', night]]) {
-  for (const bg of ['bg', 'surf', 'card', 'card2']) {
-    for (const fg of ['text', 'text-2', 'text-3', 'acc', 'bad', 'good', 'teal', 'partial', 'info', 'violet', 'warm', 'warn', 'gold']) {
-      const r = ratio(th[fg], th[bg], th.bg);
-      t(`${name}: --${fg} on --${bg} ≥ 4.5`, r >= 4.5, r.toFixed(2));
-    }
-  }
-  const onFill = ratio(th['on-acc'], th['acc-fill'], th.bg);
-  t(`${name}: button text on --acc-fill ≥ 4.5`, onFill >= 4.5, onFill.toFixed(2));
-  const onHover = ratio(th['on-acc'], th['acc-fill-h'], th.bg);
-  t(`${name}: button text on hover fill ≥ 4.5`, onHover >= 4.5, onHover.toFixed(2));
-  for (const st of ['bad', 'gold']) {
-    const r = ratio(th['on-status'], th[st], th.bg);
-    t(`${name}: badge text on --${st} ≥ 4.5`, r >= 4.5, r.toFixed(2));
-  }
+  // C21-T6: the legacy aliases (--tx, --mut, --dim, --surf, --card, --acc, --good, --gold …) are
+  // gone; every former pair is now one of the role-token pairs below.
   // C20-T3: the design tokens themselves (DESIGN_SPEC §3.4). Every text colour on both page
   // grounds ≥ 4.5; control borders ≥ 3 (WCAG 1.4.11); button text on both accent fills ≥ 4.5.
   for (const bg of ['bg', 'surface']) {
@@ -80,10 +68,26 @@ for (const [name, th] of [['paper', paper], ['night', night]]) {
     const r = ratio(th['on-accent'], th[fill], th.bg);
     t(`${name}: --on-accent on --${fill} ≥ 4.5`, r >= 4.5, r.toFixed(2));
   }
-  const accOnTint = ratio(th.acc, th['acc-t'], th.card);
-  t(`${name}: --acc on its own tint ≥ 4.5`, accOnTint >= 4.5, accOnTint.toFixed(2));
-  const brd = ratio(th.brd2, th.card, th.bg);
-  t(`${name}: strong border visible on cards (≥ 1.3)`, brd >= 1.3, brd.toFixed(2));
+  // C21-T6: the pairs C21 introduced, by surface. Each is a role pair rendered somewhere:
+  // locked model cards (no opacity any more), key-hint separators, saved-key box, Quant panels,
+  // status words on panels, the selected toggle and scope labels.
+  const pairs = [
+    ['text-2', 'bg', 'locked model card text (.mc.locked, full opacity)'],
+    ['text-3', 'bg', 'key-hint separator (.kh-sep ·)'],
+    ['text-3', 'surface', 'separator on a panel'],
+    ['text-2', 'surface', 'saved key box (.key-saved), .qz-sub on .qz-panel'],
+    ['text', 'surface', '.qz-panel / .qz-hint text'],
+    ['accent', 'bg', 'selected routing option, toggle-btn[aria-pressed]'],
+    ['ok', 'surface', 'export state / verdict on a panel'],
+    ['warn', 'surface', 'pending state / is-warn note on a panel'],
+    ['bad', 'surface', 'failed check on a panel'],
+  ];
+  for (const [fg, bg, where] of pairs) {
+    const r = ratio(th[fg], th[bg], th.bg);
+    t(`${name}: --${fg} on --${bg} ≥ 4.5 (${where})`, r >= 4.5, r.toFixed(2));
+  }
+  const brd = ratio(th.control, th.bg, th.bg);
+  t(`${name}: control border visible on cards (≥ 3)`, brd >= 3, brd.toFixed(2));
 }
 // C20-T3: the filled button is now the accent itself (one accent), so the old check that the
 // night fill differs from the night accent no longer applies; night must still differ from paper.
@@ -106,6 +110,11 @@ const stray = render.split('\n').filter(l => /#[0-9a-fA-F]{6}\b/.test(l)
   && !/\{id:'|CAT_COL|_mapPalette|bg0:|pill:|String\(hex|isNaN\(r\)/.test(l));
 t('no raw hex colours in render code outside the allowed exceptions', stray.length === 0, stray.slice(0, 3).map(l => l.trim().slice(0, 90)).join(' | '));
 t('tints go through _tint, not hex+alpha concatenation', !/\+ ?'[0-9a-fA-F]{2}[;'"]/.test(render.replace(/ctx\.strokeStyle=n\.col\+'[0-9a-f]{2}'/g, '')));
+
+// C21-T6: the AA gaps stay closed. Locked cards are not dimmed by opacity; separators are not
+// painted in the control-border grey (3.5:1), which is for borders only.
+t('locked model cards carry no opacity', !/\.mc\.locked[^{]*\{[^}]*opacity/.test(SRC));
+t('no text set in --control (border colour) or --hairline', !/(?:^|[;{"\s])color:\s*var\(--(?:control|hairline)\)/.test(SRC));
 
 console.log('theme-tokens.test.js: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
