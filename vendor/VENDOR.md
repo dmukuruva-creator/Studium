@@ -38,7 +38,7 @@ the app bundle and fingerprints it.
 | `charis/fonts/Charis-Italic.woff2` | Charis 7.000 | OFL-1.1 | `81bcb8a8e54413e2…` | 331,898 B |
 | `charis/fonts/Charis-Bold.woff2` | Charis 7.000 | OFL-1.1 | `8a7151f0308d399f…` | 316,850 B |
 
-**Total vendored before Charis: 2,056,704 bytes (2.0 MiB); Charis adds 961,238 bytes of fonts.**
+**Total vendored, Charis aside: 4,708,209 bytes as of cycle 21 (2,056,704 before the PDF.js upgrade); Charis adds 961,238 bytes of fonts.**
 PDF.js 6.5.438 replaced 1,407,216 bytes of 3.11 code with 4,061,489 bytes (`vendor/pdfjs/`, licences included).
 
 ## PDF.js 6.5.438 (upgraded 2026-12-18, cycle 21 / C21-T1, decision D1)

@@ -95,7 +95,6 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
 #view{max-width:820px;margin:0 auto}
 /* Cards */
 .card{background:var(--bg);border:1px solid var(--hairline);border-radius:0;padding:24px;margin-bottom:16px}
-.card-hi{border-color:var(--accent)!important}
 /* Inputs */
 .inp{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--control);border-radius:3px;color:var(--text);font-family:var(--sans);font-size:15px;outline:none;transition:border-color .12s;resize:none;font-weight:400}
 .inp:focus{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px}
@@ -520,6 +519,7 @@ textarea.paste-area{height:110px;margin-bottom:var(--space-3)}
 .reader-toc .btn{margin:0 6px 6px 0}
 .reader-toc .sh{margin-bottom:var(--space-2)}
 .reader-sec{margin:0 0 var(--space-6);max-width:var(--measure)}
+.reader-sec .rich{white-space:pre-wrap}  /* the user's own indentation and spacing are content (C21 audit F2) */
 .reader-h{font:600 var(--fs-small)/var(--lh-small) var(--serif);color:var(--text);margin:0 0 var(--space-2)}
 .reader-h.is-top{font-size:var(--fs-h3);line-height:var(--lh-h3)}
 .ph.clip-wrap{overflow-wrap:anywhere}
@@ -1661,7 +1661,9 @@ function saveCards() { return _saveWithFallback('cards', 'sd_cards', S.cards, _i
 // refuses and says why), localStorage fallback mode (IndexedDB may be stale, and the fallback
 // copy holds the whole array), or a failed row write.
 function saveCardRow(card) {
-  if (!card || !_db || _idbUnavailable.cards || _idbFallbackActive('cards')) return saveCards();
+  // A localStorage copy of the cards (a legacy migration that has not finished, or fallback
+  // mode) means IndexedDB is not yet the whole deck: only a full save may move it (C21 audit F1).
+  if (!card || !_db || _idbUnavailable.cards || _idbFallbackActive('cards') || lsGet('sd_cards') != null) return saveCards();
   var row = _storageSnapshot(card);
   return _queueIdbWrite('cards', function() { return _dbPutAll('cards', [row]); })
     .then(function() { return { ok: true, backend: 'indexedDB' }; })
@@ -4980,7 +4982,8 @@ function _mdLite(h) {
     if (m) {
       var marker = /^\d/.test(m[2]) ? m[2].replace(/\)$/, '.') : '\u2022';
       out += '<span class="md-li"' + (m[1].length ? ' style="margin-left:' + Math.min(4, m[1].length) * 0.6 + 'em"' : '') + '><span class="md-mk">' + marker + '</span>' + m[3] + '</span>';
-    } else out += (i && !prevList ? '\n' : '') + line;
+    // A heading right after a list keeps its own line so _mdHeadings can anchor on it (C21 audit F3).
+    } else out += (i && (!prevList || /^[ \t]{0,3}#{1,4}[ \t]/.test(line)) ? '\n' : '') + line;
     prevList = !!m;
   });
   return out;
@@ -11202,7 +11205,8 @@ function _reconstructPageText(items, viewport) {
 
 async function extractFile(f) {
   if (f.name.endsWith('.pdf')) {
-    if (!window.pdfjsLib) return '[PDF.js not loaded yet — try again in a moment]';
+    // Thrown, not returned: a returned placeholder was saved as the document's text (C21 audit F4).
+    if (!window.pdfjsLib) throw new Error('The PDF reader has not loaded. Reload Studium and import the file again.');
     var ab = await f.arrayBuffer();
     var pdf = await _pdfOpen(ab);
     var badPageNums = [];

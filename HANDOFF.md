@@ -16,19 +16,9 @@ previous edition of this file is in git, before commit `C20-T6`.
 
 ## In motion
 
-- **Cycle 20** (opened 2026-12-18) is produced and audited, and is waiting for Gate 2. It covers four things:
-  - the presentation standard: serif text face, one muted accent, no emoji, icons or shadows, a
-    print sheet;
-  - shared components for statements, questions, attempts, references, verdicts and results;
-  - the Worklog contract with System;
-  - this tidy-up.
-- **Where the cycle 20 files are:** plan and design in `.cycle/cycles/cycle-20/` (`PLAN.md`,
-  `DESIGN_SPEC.md`); evidence in `.cycle/evals/c20-design-2026-12-18/`.
-- **Later cycles:**
-  - C21: the remaining surfaces (GRE and Quant, Progress, Library, Settings) and performance.
-  - C22: navigation. Study becomes the Today home, Library leads with Courses, Settings is
-    grouped, the timer gets a plain Start, and Quant and GRE move to "Archived practice" (D5,
-    approved 2026-12-18).
+- Cycle 20 passed Gate 2 on 2026-12-18. Its presentation and Worklog evidence is in `.cycle/cycles/cycle-20/REPORT.md`.
+- Cycle 21 (PDF.js upgrade, remaining surfaces, performance, tokens) is produced (commits `df3cff9`..`cda7039`) and in audit; Gate 2 follows. Live status: `.cycle/STATE.md`. Performance evidence: `.cycle/evals/c21-perf/BASELINE.md`.
+- Cycle 22 is planned for navigation, including the Today home, Library courses, grouped settings, timer and Archived practice for Quant and GRE (D5).
 - **Cycle 19** was closed on 2026-12-18. Its real-study pilot was not run and is now System task
   `T-0282` (window 2027-01-05 to 2027-01-31).
 

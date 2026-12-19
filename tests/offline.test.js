@@ -5,7 +5,7 @@
  * C06-T3 regression suite — F27, "four CDN dependencies in an app whose brief says
  * 'never exposed to the internet'." (There were five: the PDF.js workerSrc at
  * studium.html:9703 was not in the finding, and without it PDF import still fails
- * offline even with pdf.min.js vendored.)
+ * offline even with the PDF.js library vendored.)
  *
  * This suite DEMONSTRATES offline capability rather than asserting it. The proof is
  * in two halves:
