@@ -10,7 +10,7 @@ canonical System metrics JSONL file. Studium reads task identity but never edits
 
 ## Study a week
 
-Import notes in **Library → Documents**, then confirm the suggested course and week.
+Import notes in **Library → Courses**, then confirm the suggested course and week.
 Blank weeks stay unassigned; unit labels and documents spanning several weeks are supported.
 Open a week beneath its course to see notes, saved material and named coverage gaps.
 **Practice saved material** needs no provider: attempt, check the reference and self-rate.
@@ -92,7 +92,7 @@ To see a bundle's status without launching it: `./install_studium.sh --check --t
 
 1. Open **Library → Flashcards → New card** to write a card, or import notes in Library.
    Self-authored cards do not require notes or an API key.
-2. Choose a study scope. **Study** explains its suggested next action; expand the mode
+2. Choose a study scope. **Today** explains its suggested next action; expand the mode
    chooser for alternatives and the specific reason any mode is unavailable.
 3. Use **Due / new** for scheduled reviews and unreviewed cards, or **All** to browse. Ratings update
    scheduling and advance the Library selection.
@@ -203,6 +203,20 @@ If `TODAY.md` is stale or does not match the frozen stable-ID format, Studium re
 error and leaves ad-hoc binding available. Failed exports stay pending with a Retry control; they
 are never reported as exported before the JSONL append is flushed.
 
+### Operational environment settings
+
+| Variable | Purpose |
+|---|---|
+| `STUDIUM_PORT` | Loopback HTTP port, default 58743. |
+| `STUDIUM_TRACKER` | Historical 26X workbook path. |
+| `STUDIUM_QUANT_THEMES` | Override the Quant themes TeX path. |
+| `STUDIUM_ALLOW_PRIVATE_PROXY` | Explicitly permit private-network AI endpoints when set to `1`; default is blocked. Enable only for a deliberately configured local provider. |
+| `STUDIUM_NO_OPEN` | Keep the source launcher/server running without opening a browser (`1`). |
+| `STUDIUM_EXIT_AFTER_READY` | Test-only launcher exit after the helper is ready (`1`). |
+| `STUDIUM_NO_ALERT` | Suppress launcher error dialogs (`1`). |
+| `STUDIUM_ALLOW_STALE` | Explicit one-launch override of bundle freshness checks (`1`). |
+| `STUDIUM_SURFACE` | Launcher-set origin marker (`source` or `bundle`). |
+
 ## Files
 
 | File | Purpose |
@@ -222,7 +236,7 @@ are never reported as exported before the JSONL append is flushed.
 | `docs/` | `PLAN_Study.md` (study proposal), `PLAN_Worklog.md` (Worklog spec), `MODELS.md` (catalog), `PLAN_MockInterview.md` / `PLAN_PrepPipeline.md` (deferred quant proposals, still cited by System tasks), `archive/` (pre-realignment GOALS) |
 
 ### GRE Mathematics preparation
-**Study → GRE Mathematics** (or the "Open GRE practice" banner on the Study home within 14 days of the exam) is a mode of its own, added 2026-10-29. It runs on the same drill engine, grading and per-question memory as Quant practice.
+**Today → Archived practice → GRE Mathematics** (the archive includes an "Open GRE practice" banner when a saved exam date is within 14 days) is a mode of its own, added 2026-10-29. The exam date is blank until set, and saved dates can be cleared. It runs on the same drill engine, grading and per-question memory as Quant practice.
 
 After a revealed answer, **Verify & explain** sends the current ETS PDF page (or full authored problem) and the matching local GRE refresher excerpt to **Anthropic Sonnet 5**, as approved. It uses a GRE mathematics teaching prompt and GRE-only practice history. It stops if the page or reference is missing, and never falls back to another provider. The response explains the governing concept, justified solution, selected choice, and specific refresher entries to study next. A link in the panel opens the local refresher. AI verification does not alter the recorded grade.
 
@@ -240,7 +254,7 @@ After a revealed answer, **Verify & explain** sends the current ETS PDF page (or
 - **GRE logs and records** (hardening, 2026-10-30): each finished GRE set — or partial set, if the window closes mid-set — appends its ETS exposure (form, question numbers, set id) to `GRE Math Subject/05 Logs/form_exposure.csv`, append-only and once per set; failed exports are retried. GRE sets keep item-level records (id, letter, outcome). GRE and Quant sets are capped separately (300 each), merge across open windows and on restore, and GRE sets also travel in the Worklog record to `System/metrics` (by decision). Backups include the GRE settings and the §4 opt-in record.
 - **What the server will read** (hardening, 2026-10-30): banks only from the Quant Prep `Problem Bank/` folder (a bare `problems.json` resolves there) and the two named GRE bank files; never other files in your home folder, dotfiles or dot-folders, or anything else in the GRE folder (review, reserved, CSV, `data/` keys). CSV banks inside Quant Prep remain allowed.
 
-- **Practice book beside the question** (added 2026-10-30): for ETS items the drill splits into the question on the left and its practice-book page on the right, rendered with the vendored PDF.js. The next question turns the book automatically. The panel shows only the question's own page — in both books every question fits on its page and the facing page is scratch paper — so the answer key is never reachable from the panel; **Full book** opens the whole PDF (answer key included) in a new window, and **Hide** collapses the panel (remembered). At most six rendered pages are kept in memory. Under 1000 px wide the book stacks below the question. Authored and Quant items have no book panel.
+- **Practice book beside the question** (added 2026-10-30): for ETS items the drill splits into the question on the left and its practice-book page on the right, rendered with the vendored PDF.js. The next question turns the book automatically. The panel shows only the question's own page — in both books every question fits on its page and the facing page is scratch paper — so the answer key is never reachable from the panel; **Full book** opens the whole PDF (answer key included) in a new window, and **Hide** collapses the panel (remembered). At most six rendered pages are kept in memory. PDF.js is loaded on demand. Under 1000 px wide the book stacks below the question. Authored and Quant items have no book panel.
 - **Drill typography**: the question, answer, result and summary views use one set of `.qz-*` classes on the theme tokens instead of inline styles — since cycle 20 they sit on the shared type scale (13 px sans labels, chips and notes, 15 px secondary text, serif 18 px values and 21 px question prompts; nothing renders below 13 px).
 
 Drill accuracy is practice evidence, not a GRE score.

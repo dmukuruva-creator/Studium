@@ -1,6 +1,6 @@
 # Studium — handoff
 
-Updated 2026-12-18. The direction is in `GOALS.md`, and the live gate state is in
+Updated 2026-12-19. The direction is in `GOALS.md`, and the live gate state is in
 `.cycle/STATE.md`. History is in `.cycle/CYCLE_LOG.md` and in each cycle's `REPORT.md`. The
 previous edition of this file is in git, before commit `C20-T6`.
 
@@ -17,8 +17,8 @@ previous edition of this file is in git, before commit `C20-T6`.
 ## In motion
 
 - Cycle 20 passed Gate 2 on 2026-12-18. Its presentation and Worklog evidence is in `.cycle/cycles/cycle-20/REPORT.md`.
-- Cycle 21 (PDF.js upgrade, remaining surfaces, performance, tokens) is produced (commits `df3cff9`..`cda7039`) and in audit; Gate 2 follows. Live status: `.cycle/STATE.md`. Performance evidence: `.cycle/evals/c21-perf/BASELINE.md`.
-- Cycle 22 is planned for navigation, including the Today home, Library courses, grouped settings, timer and Archived practice for Quant and GRE (D5).
+- Cycle 21 production and audit are committed through `a06f00b`; David confirmed Gate 2 clearance in chat. See `.cycle/cycles/cycle-21/REPORT.md` and `.cycle/DECISIONS.md`.
+- Cycle 22 approved and in PRODUCE (`.cycle/cycles/cycle-22/PLAN.md`).
 - **Cycle 19** was closed on 2026-12-18. Its real-study pilot was not run and is now System task
   `T-0282` (window 2027-01-05 to 2027-01-31).
 

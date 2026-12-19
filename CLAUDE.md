@@ -42,15 +42,15 @@ node tests/math.test.js          # answer normalisation, $ pairing — 36
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
-node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 9
+node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 14
 node tests/backup.test.js        # complete validated restore — 22
 node tests/diagnostics.test.js   # provider/grader truth states — 12
 node tests/learning-semantics.test.js # mastery, scope, coverage, ratings — 30
 node tests/worklog.test.js       # durable Worklog/timer lifecycle — 26
-node tests/worklog-analytics.test.js  # W-C2 rollups, Quant join, timestamp zone — 17
+node tests/worklog-analytics.test.js  # W-C2 rollups, Quant join, timestamp zone — 18
 node tests/launch.test.js        # origin, lifecycle, package integrity — 18 (needs loopback bind)
 node tests/bundle-freshness.test.js  # stale-bundle refusal + surface identity — 36 (needs loopback bind)
-node tests/offline.test.js       # no CDN loads; vendored assets served + functional — 47
+node tests/offline.test.js       # no CDN loads; vendored assets served + functional
 node tests/activity.test.js      # usage logging: idle, tabs, restore, delayed repeats — 17 scenarios
 node tests/model-transport.test.js  # provider request bodies + saved-ID migration — 36 fixtures
 node tests/study-ui.test.js      # recommendations, mode labels, Progress, navigation — no count
@@ -63,7 +63,7 @@ node tests/session-integrity.test.js # exam/batch/draft session accounting, warn
 node tests/data-safety.test.js   # a failed read never erases a store; restore marker; prune; cross-tab; reviews — 35
 node tests/honest-surfaces.test.js # protected stores refuse up front; Worklog batch; leech acknowledgement — 15
 node tests/themes.test.js        # light/dark theme boot script (saved, system, storage blocked) — 14
-node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 163
+node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 69
 node tests/presentation.test.js  # new≠due + daily cap, routing ceiling, $ pairing, light Markdown, Focus notices — 71
 node tests/quant-pause.test.js   # Quant pause: paused quant cards leave every review path; FSRS untouched — 19
 node tests/ui-alignment.test.js  # control heights, lock badge, flashcard controls, mobile strips — 14
@@ -78,11 +78,15 @@ node tests/retirement-attribution.test.js # source identity and durable rejectio
 node tests/weekly-flow.test.js        # week scopes, no-AI practice, bounded preparation/recovery
 node tests/weekly-authoring.test.js   # week source, retained drafts, durable card saves
 node tests/chrome-print.test.js  # no emoji/pictographs, text navigation, print sheet, Leech Edit route
+node tests/c20-audit.test.js     # cycle 20 regression pins
+node tests/c21-audit.test.js     # cycle 21 regression pins
 node tests/c21-presentation.test.js # guide headings, scope picker, Settings
+node tests/c22-navigation.test.js # Today, archive, keyboard controls, PDF lease retirement
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
 python3 tests/test_worklog_week.py      # weekly rollup, zone attribution, atomic section
+python3 tests/test_worklog_wellbeing.py # wellbeing excluded from output denominators
 python3 tests/test_worklog_contract.py  # System lanes accepted; server row → week file beside derive.py's block
 python3 tests/test_quant_paths.py       # Quant themes path precedence without the symlink
 python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), API no-store, 304 when unchanged
