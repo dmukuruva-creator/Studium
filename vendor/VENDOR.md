@@ -24,22 +24,28 @@ the app bundle and fingerprints it.
 
 | File | Version | Licence | SHA-256 | Size |
 |---|---|---|---|---|
-| `katex/katex.min.css` | KaTeX 0.16.10 | MIT | `06b732aebcc12ea4…` | 21,063 B |
-| `katex/katex.min.js` | KaTeX 0.16.10 | MIT | `9f45307c5794ed24…` | 275,309 B |
-| `katex/auto-render.min.js` | KaTeX 0.16.10 | MIT | `7b57d427ac627067…` | 3,481 B |
+| `katex/katex.min.css` | KaTeX 0.16.47 | MIT | `c9eac1c75c95f7d…` | 21,693 B |
+| `katex/katex.min.js` | KaTeX 0.16.47 | MIT | `a29d2961d3146de…` | 272,537 B |
+| `katex/auto-render.min.js` | KaTeX 0.16.47 | MIT | `e5372d199bcdae8…` | 3,486 B |
 | `pdfjs/pdf.mjs` | PDF.js 6.5.438 | Apache-2.0 | `f1ee2b86d34109a9…` | 891,540 B |
 | `pdfjs/pdf.worker.mjs` | PDF.js 6.5.438 | Apache-2.0 | `43710009ea26bfbc…` | 2,248,830 B |
 | `pdfjs/wasm/*` | PDF.js 6.5.438 image decoders (JBIG2, OpenJPEG, QCMS; 5 files + 6 licences) | BSD-3 (PDFium JBIG2), BSD-2 (OpenJPEG), MIT (qcms), Apache-2.0 | see `SHA256SUMS` | 910,945 B |
 | `atkinson-hyperlegible/atkinson.css` | Atkinson Hyperlegible v12 | OFL-1.1 | `3d50df929660393f…` | 3,410 B |
-| `katex/fonts/*.woff2` | KaTeX 0.16.10 (20 files) | MIT (fonts: OFL-1.1) | see `SHA256SUMS` | 259,792 B |
+| `katex/fonts/*.woff2` | KaTeX 0.16.47 (20 files) | MIT (fonts: OFL-1.1) | see `SHA256SUMS` | 259,792 B |
 | `atkinson-hyperlegible/fonts/*.woff2` | Atkinson Hyperlegible v12 (8 files) | OFL-1.1 | see `SHA256SUMS` | 70,800 B |
 | `charis/charis.css` | written for Studium (three `@font-face` rules) | OFL-1.1 (fonts) | see `SHA256SUMS` | small |
 | `charis/fonts/Charis-Regular.woff2` | Charis 7.000 | OFL-1.1 | `3c8db45ec0290a8b…` | 312,490 B |
 | `charis/fonts/Charis-Italic.woff2` | Charis 7.000 | OFL-1.1 | `81bcb8a8e54413e2…` | 331,898 B |
 | `charis/fonts/Charis-Bold.woff2` | Charis 7.000 | OFL-1.1 | `8a7151f0308d399f…` | 316,850 B |
 
-**Total vendored, Charis aside: 4,708,209 bytes as of cycle 21 (2,056,704 before the PDF.js upgrade); Charis adds 961,238 bytes of fonts.**
+**Total vendored, Charis aside: 4,706,072 bytes as of cycle 22 (2,056,704 before the PDF.js upgrade); Charis adds 961,238 bytes of fonts.**
 PDF.js 6.5.438 replaced 1,407,216 bytes of 3.11 code with 4,061,489 bytes (`vendor/pdfjs/`, licences included).
+
+## KaTeX 0.16.47 (upgraded 2026-12-19, cycle 22 / C22-T1)
+
+- The official advisory [GHSA-cg87-wmx4-v546](https://github.com/KaTeX/KaTeX/security/advisories/GHSA-cg87-wmx4-v546) is fixed starting at 0.16.21. This update stays within the approved 0.16 release line. [GHSA-238p-pmpm-9mq7](https://github.com/KaTeX/KaTeX/security/advisories/GHSA-238p-pmpm-9mq7), a low-severity issue contingent on existing prototype pollution, remains open until 0.18.2. Moving to another minor release line requires separate review.
+- Source: `https://registry.npmjs.org/katex/-/katex-0.16.47.tgz`, 1,495,784 bytes. SHA-256 `ad2d1ab2f7fcc227019784320e8a2c5218ff6bb333b36df4136d10365ae29375`. SHA-512 matches npm registry integrity `sha512-Eeo8Ys1doU1z+x8AZsPpQu+p/QcZBI5PeOo7QGQdy2x2m0MU/hYagBbGOmXwr5KVbEfVuWv9LpnQWeehogurjg==`.
+- Files: upstream `dist/katex.min.js`, `dist/contrib/auto-render.min.js`, `LICENSE`, and all 20 WOFF2 files. Upstream CSS has only its 40 WOFF/TTF fallback URLs removed, as before.
 
 ## PDF.js 6.5.438 (upgraded 2026-12-18, cycle 21 / C21-T1, decision D1)
 

@@ -1,4 +1,4 @@
-5838a05b5c21545488b76eaa7befa8972143eea3d5508385c70f7e0b34d4265f  ./VENDOR.md
+5b6aac71ade741ce5e22b3afa78de6f0e01d37d8efabd9d4b57c7e23304e98ff  ./VENDOR.md
 f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143  ./atkinson-hyperlegible/LICENSE
 3d50df929660393f2f9499e9bacf24b6bef782a2326fd82687af51a152b5ca43  ./atkinson-hyperlegible/atkinson.css
 a60206dd4793eb886952e48dc3e1c1d59942c004b2ab1e0086e7ccd156a7852d  ./atkinson-hyperlegible/fonts/9Bt23C1KxNDXMspQ1lPyU89-1h6ONRlW45G04pIoWQeCbA.woff2
@@ -15,7 +15,7 @@ a3a9d9d970356275ee1afba73d4999a47c67cbdd41221c8c0c5861592aa3e4d4  ./charis/chari
 81bcb8a8e54413e22b59565d5e82bd6bb8227dbabf321ca0ac15ebaed2964893  ./charis/fonts/Charis-Italic.woff2
 3c8db45ec0290a8b05250d221c2d42d85f34bcc5a149fcc646ca907edfc1048f  ./charis/fonts/Charis-Regular.woff2
 766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3  ./katex/LICENSE
-7b57d427ac6270677daf8d8380ded2cc73336f9149a167b8e1fe0d6ef66604ae  ./katex/auto-render.min.js
+e5372d199bcdae8b4de71d0f7ceba72a4ba12774a27c60a6f1f77d03b3228ee4  ./katex/auto-render.min.js
 0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308  ./katex/fonts/KaTeX_AMS-Regular.woff2
 de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c  ./katex/fonts/KaTeX_Caligraphic-Bold.woff2
 5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b  ./katex/fonts/KaTeX_Caligraphic-Regular.woff2
@@ -36,8 +36,8 @@ d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd  ./katex/fonts/
 73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995  ./katex/fonts/KaTeX_Size3-Regular.woff2
 a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0  ./katex/fonts/KaTeX_Size4-Regular.woff2
 71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b  ./katex/fonts/KaTeX_Typewriter-Regular.woff2
-06b732aebcc12ea494b91206861f78c4be211b089e38e1f9edf1bef089c2b884  ./katex/katex.min.css
-9f45307c5794ed247a0d095f3a62e52ef2215a67b2327203a7fd919959ae79d1  ./katex/katex.min.js
+c9eac1c75c95f7dcbb6db0210cf0a49a150d07aaf599292e5f9ca099c596a119  ./katex/katex.min.css
+a29d2961d3146de5949d78ac7c1a9d93ae54955bad22a6db4fbe836e88e8bf48  ./katex/katex.min.js
 0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594  ./pdfjs/LICENSE
 f1ee2b86d34109a9d3475b23f26882e1c8df38e051a74e4f1e8fd72c9a51885a  ./pdfjs/pdf.mjs
 43710009ea26bfbcb615524946e46e3aaf8ad927514f5e465e8ff6d18044ffe9  ./pdfjs/pdf.worker.mjs
