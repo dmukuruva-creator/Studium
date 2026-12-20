@@ -4,13 +4,16 @@ Local, AI-optional study app for recall, understanding and application across su
 Quant preparation is one supported workflow. Current direction: [GOALS.md](GOALS.md);
 proposed proof-aware and general study improvements: [study plan](docs/PLAN_Study.md).
 
-The top-bar Pomodoro can also be bound to a dispatched or ad-hoc task. Completed and abandoned
-focus sessions are kept locally, remain visible in Progress, and are exported idempotently to the
-canonical System metrics JSONL file. Studium reads task identity but never edits the task store.
+The top-bar Pomodoro can also be bound to a dispatched or ad-hoc task. Its focus length is set in
+the panel, in whole minutes from 1 to 180 (default 25); a bound or running session keeps the length
+it started with. Completed and abandoned focus sessions are kept locally, remain visible in
+Progress, and are exported idempotently to the canonical System metrics JSONL file. Studium reads task identity but never edits the task store.
 
 ## Study a week
 
-Import notes in **Library → Courses**, then confirm the suggested course and week.
+Import notes in **Library → Courses**, then confirm the suggested course and week. Each import
+ends with one confirmation stating how many documents were imported and, if any, how many PDF
+pages read poorly; the details stay in the Library warning.
 Blank weeks stay unassigned; unit labels and documents spanning several weeks are supported.
 Open a week beneath its course to see notes, saved material and named coverage gaps.
 **Practice saved material** needs no provider: attempt, check the reference and self-rate.
@@ -96,10 +99,21 @@ To see a bundle's status without launching it: `./install_studium.sh --check --t
    chooser for alternatives and the specific reason any mode is unavailable.
 3. Use **Due / new** for scheduled reviews and unreviewed cards, or **All** to browse. Ratings update
    scheduling and advance the Library selection.
+   A card may optionally carry a **task kind** (definition, proof, example or counterexample,
+   application), a **rubric** and a **source** locator (for example a section and page). A card
+   with a kind or a rubric is a task: its reference, rubric and source stay hidden until you submit
+   an attempt, in Review, in the Library and in a week's practice. You may mark the attempt as
+   assisted and, after the reveal, as checked against the reference; the rating remains yours.
+   Cards with neither keep the classic reveal.
 4. Use `$…$` or `\(…\)` for inline mathematics and `$$…$$` or `\[…\]` for display equations.
    Long equations scroll horizontally; focus one to scroll with arrow keys. Complex notation
    should be delimited explicitly. Unsupported LaTeX remains visible for checking.
-5. Choose **Settings → Appearance** for Paper, Night, or Follow system. Review routing and
+5. **Progress → Learning** includes **Evidence by course**: for each course, the share of delayed
+   reviews (made at least one day after the card's previous review or answer reveal, and not
+   marked as assisted) rated Hard or better, attempts by task kind, and the share verified. Cards
+   whose course was deleted are counted under "No course". These are self-reported counts, not a
+   mastery score.
+6. Choose **Settings → Appearance** for Paper, Night, or Follow system. Review routing and
    course permissions before using AI. Export a backup from Settings to keep a separate copy.
 
 ## Set up on another computer
@@ -250,7 +264,7 @@ After a revealed answer, **Verify & explain** sends the current ETS PDF page (or
   Sets end at their item cap or when the clock runs out. Each ETS question links to its practice-book page (authored items show their full text instead), and the A–E buttons fill the answer.
 - **Bank:** the official GR9768/GR0568 pointer bank loads on first use. Authored items appear only after **Include authored items (plan §4 opt-in)** is ticked and the confirmation accepted; the choice is stored with its date.
 - **Study materials:** the attempt/review guide, refresher reference and notes, endgame protocol, scoring tables, exam log and the two drill practice books. The server serves a fixed allowlist; the reserved forms GR3768/GR1768 are never served.
-- **Progress:** GRE sets only (sets, items, accuracy by area, weakest topics with one-click repair). Quant analytics no longer include GRE sets, and Quant recommendations and repairs use only non-GRE banks (with only the GRE bank loaded they ask you to load a Quant bank).
+- **GRE progress panel:** the Progress section at the foot of the GRE page counts GRE sets only (sets, items, accuracy by area, weakest topics with one-click repair). The main **Progress** tab is separate and covers all courses and study modes. Quant analytics no longer include GRE sets, and Quant recommendations and repairs use only non-GRE banks (with only the GRE bank loaded they ask you to load a Quant bank).
 - **GRE logs and records** (hardening, 2026-10-30): each finished GRE set — or partial set, if the window closes mid-set — appends its ETS exposure (form, question numbers, set id) to `GRE Math Subject/05 Logs/form_exposure.csv`, append-only and once per set; failed exports are retried. GRE sets keep item-level records (id, letter, outcome). GRE and Quant sets are capped separately (300 each), merge across open windows and on restore, and GRE sets also travel in the Worklog record to `System/metrics` (by decision). Backups include the GRE settings and the §4 opt-in record.
 - **What the server will read** (hardening, 2026-10-30): banks only from the Quant Prep `Problem Bank/` folder (a bare `problems.json` resolves there) and the two named GRE bank files; never other files in your home folder, dotfiles or dot-folders, or anything else in the GRE folder (review, reserved, CSV, `data/` keys). CSV banks inside Quant Prep remain allowed.
 

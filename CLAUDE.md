@@ -33,11 +33,11 @@ node tests/quant.test.js         # quant logic — 112 assertions
 node tests/parseJSON.test.js     # pj() extraction/repair — 14
 node tests/cache.test.js         # section cache — green, reports no count
 node tests/gre.test.js           # GRE preset, page links, A–E selection — 14
-node tests/gre-module.test.js    # GRE Study mode: routing, caps, ordering, pacing split, opt-in, analytics — 118
+node tests/gre-module.test.js    # GRE Study mode: routing, caps, ordering, pacing split, opt-in, analytics — 119
 node tests/gre-viewer.test.js    # practice-book split view, page window, drill typography — 29
 node tests/gre-coach.test.js     # GRE coach context, transport and rendered markup
 node tests/gre-recovery.test.js  # GRE book fetch recovery and retry
-node tests/hardening.test.js     # durability, merges, exposure export, bank wiring — 25
+node tests/hardening.test.js     # durability, merges, exposure export, bank wiring — 27
 node tests/math.test.js          # answer normalisation, $ pairing — 36
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
 node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
@@ -83,6 +83,8 @@ node tests/c21-audit.test.js     # cycle 21 regression pins
 node tests/c21-presentation.test.js # guide headings, scope picker, Settings
 node tests/c22-navigation.test.js # Today, archive, keyboard controls, PDF lease retirement
 node tests/c23-daily.test.js     # daily-use blockers: backup restore after poor pages, focus length, week return, import confirmation — 19
+node tests/c23-features.test.js  # card task kind, rubric and source; attempt before reveal; evidence by course — 27
+node tests/c23-audit.test.js     # cycle 23 audit pins: pomoCfg bounds and escaping, attempt ids, week reveal, review journal — 15
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export

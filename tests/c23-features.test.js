@@ -197,7 +197,7 @@ const LEGACY = {
     const saved = [];
     const lib = { Rating: { Again: 1, Hard: 2, Good: 3, Easy: 4 }, generatorParameters: () => ({}), createEmptyCard: () => ({ reps: 0, state: 0 }),
       fsrs: () => ({ next: (card, now, rating) => ({ card: Object.assign({}, card, { reps: (card.reps || 0) + 1, state: 2, lastRating: rating }) }) }) };
-    const c = { console, Date, Math, Set, Promise, String, Object, S: { cards: structuredClone(cards), cardAttempt: null, todayActive: false, todayFlipped: false, fcFlipped: false },
+    const c = { console, Date, Math, Set, Promise, String, Object, S: { cards: structuredClone(cards), cardAttempts: {}, todayActive: false, todayFlipped: false, fcFlipped: false },
       fsrsLib: () => lib, toast(m) { c.toasted = m; }, render() {}, recordStreak() {}, _isNewCard: x => !x.fsrs || !x.fsrs.reps, _isQuantCard: () => false,
       saveCardRow: async () => ({ ok: true }), _dbAddReview: async r => { saved.push(r); }, _idbUnavailable: {},
       document: { getElementById: id => (id === 'card-attempt-ans' && c.field != null ? { value: c.field } : null) } };
@@ -225,16 +225,16 @@ const LEGACY = {
     c.field = '   ';
     assert(c.submitCardAttempt(9, 'today') === false && c.S.todayFlipped === false && /attempt first/.test(c.toasted));
     c.field = 'Suppose sqrt 2 = p/q in lowest terms.';
-    assert(c.submitCardAttempt(9, 'today') === true && c.S.todayFlipped === true && c.S.cardAttempt.submitted);
+    assert(c.submitCardAttempt(9, 'today') === true && c.S.todayFlipped === true && c.S.cardAttempts[9].submitted);
     const lib = reviewWorld([TASK]).c; lib.field = 'x';
     assert(lib.submitCardAttempt(9, 'library') === true && lib.S.fcFlipped === true);
   });
   await t('verification cannot be claimed before the attempt is submitted', () => {
     const { c } = reviewWorld([TASK]);
     c.setCardAttemptFlag(9, 'verified', true);
-    assert(c.S.cardAttempt.verified === false);
+    assert(c.S.cardAttempts[9].verified === false);
     c.setCardAttemptFlag(9, 'assisted', true);
-    assert(c.S.cardAttempt.assisted === true);
+    assert(c.S.cardAttempts[9].assisted === true);
   });
   await t('a task card cannot be rated before its attempt: FSRS state and journal untouched', async () => {
     const { c, saved } = reviewWorld([TASK]);
@@ -248,14 +248,15 @@ const LEGACY = {
     assert(await c.rateCard(9, 3) === true);
     const row = saved[0];
     assert(row.attempted === true && row.attempt === 'Lowest terms, then both even.' && row.assisted === false && row.verified === true && row.kind === 'proof', JSON.stringify(row));
-    assert(c.S.cards[0].fsrs.reps === 2 && c.S.cardAttempt === null);
+    assert(c.S.cards[0].fsrs.reps === 2 && !('9' in c.S.cardAttempts));
   });
   await t('AI help used on the card while the attempt is open marks the attempt assisted', () => {
     assert(ctx._attemptProvenance({ text: 'x', aiUsed: true }, TASK).assisted === true);
     assert(ctx._attemptProvenance({ text: 'x', assisted: true }, TASK).assisted === true);
     assert(ctx._attemptProvenance({ text: 'x' }, TASK).assisted === false && ctx._attemptProvenance({ text: 'x' }, TASK).verified === false);
     const body = grab('rephraseLeechCard');
-    assert(body.indexOf('S.cardAttempt.aiUsed = true') >= 0 && body.indexOf('S.cardAttempt.aiUsed = true') < body.indexOf('callAI('), 'Rephrase must mark the open attempt before the call');
+    assert(body.indexOf('openAttempt.aiUsed = true') >= 0 && body.indexOf('openAttempt.aiUsed = true') < body.indexOf('callAI('), 'Rephrase must mark the open attempt before the call');
+    assert(/var openAttempt = _cardAttemptFor\(cardId\)/.test(body), 'Rephrase must mark the attempt on this card');
   });
   await t('legacy cards still rate as before, with no provenance fields on the row', async () => {
     const { c, saved } = reviewWorld([PLAIN]);
@@ -284,14 +285,14 @@ const LEGACY = {
     assert(/rateCard\(cardId, 3, \{ grading: 'deterministic' \}\)/.test(grab('submitTypedCard')), 'the exact-match auto-rate is declared deterministic');
   });
   await t('the attempt face hides reference, rubric and source until submission, then shows them', () => {
-    const c = { S: { cardAttempt: null }, esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), _mathNormalize: String, _cardBodyHTML: s => String(s) };
+    const c = { S: { cardAttempts: {} }, esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), _mathNormalize: String, _cardBodyHTML: s => String(s) };
     vm.createContext(c);
     vm.runInContext(cardTaskSource(), c);
     ['_cardAttemptFaceHTML', 'promptHTML', 'metaHTML', '_richText', 'attemptHTML', 'referenceHTML', 'answerPairHTML', 'noteHTML'].forEach(n => vm.runInContext(grab(n), c));
     const before = c._cardAttemptFaceHTML(TASK, 'today', []);
     assert(before.includes('id="card-attempt-ans"') && before.includes('Submit attempt'), 'attempt form missing');
     assert(!before.includes(TASK.back) && !before.includes(TASK.rubric) && !before.includes(TASK.sourceLocator), 'feedback leaked before the attempt');
-    c.S.cardAttempt.text = 'my proof'; c.S.cardAttempt.submitted = true;
+    c.S.cardAttempts[9].text = 'my proof'; c.S.cardAttempts[9].submitted = true;
     const after = c._cardAttemptFaceHTML(TASK, 'today', []);
     assert(after.includes(TASK.back) && after.includes(TASK.rubric) && after.includes('Source: ' + TASK.sourceLocator) && after.includes('my proof'), 'feedback missing after the attempt');
     assert(after.includes('card-attempt-verified-9') && /nothing is graded automatically/.test(after));
@@ -300,7 +301,7 @@ const LEGACY = {
   await t('Review, the Library flip and the Space key all consult the attempt gate', () => {
     assert(/_cardRevealAllowed\(fc, _cardAttemptState\(fc\.id\)\)\) S\.todayFlipped = false/.test(grab('renderToday')));
     assert(/_cardRevealAllowed\(fc, _cardAttemptState\(fc\.id\)\)\) S\.fcFlipped = false/.test(grab('renderCards')));
-    assert(/_cardRevealAllowed\(fc, S\.cardAttempt\)/.test(grab('flipCard')));
+    assert(/_cardRevealAllowed\(fc, _cardAttemptFor\(fc\.id\)\)/.test(grab('flipCard')));
     assert(/!S\.todayFlipped && _cardRevealAllowed\(/.test(SRC), 'Space must not reveal a task card');
   });
   await t('attempt provenance is kept by backup and restore; malformed provenance is rejected', async () => {

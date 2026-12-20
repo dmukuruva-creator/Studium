@@ -841,7 +841,7 @@ const S = {
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
   reviewJournal: [],       // C23-T4: review rows read from IndexedDB at load and appended on each rating; feeds per-course evidence (not a second store)
-  cardAttempt: null,       // C23-T3: {cardId,text,submitted,assisted,aiUsed,verified} — the open attempt on a kind/rubric card (transient)
+  cardAttempts: {},        // C23-T3, keyed by card id since the C23 audit (R4): {cardId,text,submitted,assisted,aiUsed,verified} — open attempts on kind/rubric cards (transient)
   todayAns: '', todayResult: null, todayGrading: null, todayBuilding: false, todayNotice: '',
   todayStats: null,
   missedQOffer: null,
@@ -1599,7 +1599,7 @@ async function loadState() {
   S.speedLog        = lsGet('sd_speedlog')        || [];
   S.checkpointLog   = lsGet('sd_checkpointlog')   || [];
   S.pomoLog         = lsGet('sd_pomolog')         || [];
-  S.pomoCfg         = Object.assign({ focus: 25, short: 5, long: 15, longEvery: 4, sound: true }, lsGet('sd_pomocfg') || {});
+  S.pomoCfg         = _pomoCfgNormalize(lsGet('sd_pomocfg'));
   S.workLog         = (lsGet('sd_worklog') || []).filter(function(record) { return _validateWorkRecord(record).ok; });
   S.workDraft       = lsGet('sd_workdraft') || null;
   S.workExport      = Object.assign({ pending: 0, lastError: '' }, lsGet('sd_workexport') || {});
@@ -2077,9 +2077,28 @@ function renderWeekPractice() {
         + '<div class="actions"><button class="btn bp" onclick="revealWeekPractice(false)">Check my attempt</button><button class="btn bg" onclick="revealWeekPractice(true)">I’m stuck · show reference</button></div></section>');
 }
 function revealWeekPractice(assisted) {
-  var p=S.weekPractice; if (!p || !p.questions[p.index]) return;
+  var p=S.weekPractice, q=p && p.questions[p.index]; if (!q) return;
+  // C23 audit R1: a card with a task kind or rubric keeps its attempt-before-reveal rule here too.
+  var card = q.cardId != null ? (S.cards || []).find(function(c) { return c.id === q.cardId; }) : null;
+  if (card && _cardNeedsAttempt(card) && !p.answer.trim()) { toast('Write an attempt first; this card’s reference appears after it.'); return; }
   if (!assisted && !p.answer.trim()) { toast('Write an attempt first, or choose “I’m stuck”.'); return; }
-  p.assisted=!!assisted; p.revealed=true; render();
+  p.assisted=!!assisted; p.revealed=true;
+  // Week practice is not a rated review: the reveal is an exposure for the delayed-recall rule.
+  if (card) _recordCardExposure(card.id);
+  render();
+}
+// C23 audit R1: a card's answer shown outside a rated review is an exposure. lastExposedAt is a
+// card field, so it is saved with the card and kept by backups; _courseEvidence measures a
+// delayed review from the later of the previous review and this exposure. FSRS is untouched.
+function _recordCardExposure(cardId, nowMs) {
+  var at = new Date(Number(nowMs) || Date.now()).toISOString(), updated = null;
+  S.cards = (S.cards || []).map(function(c) {
+    if (c.id !== cardId) return c;
+    updated = Object.assign({}, c, { lastExposedAt: at });
+    return updated;
+  });
+  if (updated && typeof saveCardRow === 'function') Promise.resolve(saveCardRow(updated)).catch(function() {});
+  return updated;
 }
 function rateWeekPractice(recalled) {
   var p=S.weekPractice; if (!p || !p.revealed) return;
@@ -4237,7 +4256,7 @@ async function rateCard(cardId, ratingNum, opts) {
   var card = S.cards.find(function(c) { return c.id === cardId; });
   if (!card) return;
   // C23-T3: no rating before the attempt on a task card, and no rating from an unverified model verdict.
-  if (!_cardRevealAllowed(card, S.cardAttempt)) { toast('Submit an attempt before rating this card.'); return false; }
+  if (!_cardRevealAllowed(card, _cardAttemptFor(cardId))) { toast('Submit an attempt before rating this card.'); return false; }
   if (opts && !_autoRatingPermitted(opts.grading, opts.verified)) return false;
   if (!rateCard.pending) rateCard.pending = new Set();
   if (rateCard.pending.has(cardId)) return false;
@@ -4260,17 +4279,20 @@ async function rateCard(cardId, ratingNum, opts) {
       ts: new Date().toISOString(), state: out.card.state,
     };
     var withAttempt = _cardNeedsAttempt(card);
-    if (withAttempt) Object.assign(review, _attemptProvenance(S.cardAttempt, card));
+    if (withAttempt) Object.assign(review, _attemptProvenance(_cardAttemptFor(cardId), card));
+    // C23 audit R2: the in-memory journal mirrors the durable reviews store, so a row enters it
+    // only after its write succeeded; a refused or skipped write leaves the journal unchanged.
+    var reviewSaved = false;
     await Promise.all([
       saveCardRow(ratedCard),
       // A rating the card store refuses must not enter the journal either.
-      (typeof _idbUnavailable !== 'undefined' && _idbUnavailable.cards ? Promise.resolve() : _dbAddReview(review)).catch(function(error) {
+      (typeof _idbUnavailable !== 'undefined' && _idbUnavailable.cards ? Promise.resolve() : _dbAddReview(review).then(function() { reviewSaved = true; })).catch(function(error) {
         console.warn('[studium] review event was not saved:', error && error.message);
       }),
     ]);
     if (typeof _activityRecord === 'function') _activityRecord(activityContext, card, {itemKey:'card:'+cardId,grading:'self',assisted:withAttempt ? review.assisted : null});
-    if (withAttempt) S.cardAttempt = null;
-    if (Array.isArray(S.reviewJournal)) S.reviewJournal.push(review);
+    if (withAttempt && S.cardAttempts) delete S.cardAttempts[String(cardId)];
+    if (reviewSaved && Array.isArray(S.reviewJournal)) S.reviewJournal.push(review);
     recordStreak();
     if (S.todayActive && S.todayStats) {
       S.todayStats.cards++;
@@ -4302,7 +4324,7 @@ async function rephraseLeechCard(cardId) {
     var srcBlock = srcText ? '\n\nSource notes:\n"""\n' + srcText + '\n"""' : '';
     var sys = 'You are a study-card editor. The student struggles with this flashcard (it is a "leech"). Rephrase both the front (question) and back (answer) to be clearer, more memorable, and more specific. Keep the same knowledge being tested. Reply ONLY with valid JSON:\n{"front":"rephrased question","back":"rephrased answer","note":"brief mnemonic or insight"}' + srcBlock;
     var user = 'Current front: ' + card.front + '\nCurrent back: ' + card.back + '\n' + (card.note ? 'Current note: ' + card.note : '');
-    if (S.cardAttempt && S.cardAttempt.cardId === cardId) S.cardAttempt.aiUsed = true;
+    var openAttempt = _cardAttemptFor(cardId); if (openAttempt) openAttempt.aiUsed = true;
     var raw = await callAI(sys, user, 400, 0.7, undefined, 'generation');
     var result = pj(raw);
     if (!result || !result.front || !result.back) throw new Error('No valid rephrase returned');
@@ -9738,8 +9760,9 @@ function setProgressPeriod(period) {
   S.progressPeriod = ['week','30d','all'].indexOf(period) >= 0 ? period : 'week'; render();
 }
 // C23-T4: per-course evidence from the review journal. All time, independent of the period
-// filter. Delayed recall: of the unassisted reviews made at least one day after that card's
-// previous review, the share rated Hard or better (FSRS pass). Attempts by kind and the share
+// filter. Delayed recall: of the reviews not marked as assisted made at least one day after that
+// card's previous exposure (its previous review, or a later reveal recorded in lastExposedAt),
+// the share rated Hard or better (FSRS pass). Attempts by kind and the share
 // verified count rows that carry an attempt (C23-T3). Missing data is null ("not measured").
 function _courseEvidence(reviews, cards, subjects) {
   var DAY = 86400000, byId = {}, last = {}, rows = {}, order = [];
@@ -9752,10 +9775,12 @@ function _courseEvidence(reviews, cards, subjects) {
     }
     return rows[id];
   }
+  // C23 audit R6: an id that names no existing course (a deleted course) folds into "No course".
+  function known(id) { return (subjects || []).some(function(x) { return x.id === id; }) ? id : ''; }
   function courseOf(card, review) {
-    if (typeof review.courseId === 'string' && review.courseId) return review.courseId;
+    if (typeof review.courseId === 'string' && review.courseId) return known(review.courseId);
     if (!card) return '';
-    if (card.courseId) return card.courseId;
+    if (card.courseId) return known(card.courseId);
     var hit = (subjects || []).find(function(x) { return (x.docNames || []).indexOf(card.sourceDoc) >= 0; });
     return hit ? hit.id : '';
   }
@@ -9766,6 +9791,10 @@ function _courseEvidence(reviews, cards, subjects) {
     .forEach(function(x) {
       var r = x.r, key = String(r.cardId), card = byId[key], out = row(courseOf(card, r)), prev = last[key];
       last[key] = x.at;
+      // C23 audit R1: a reveal outside a rated review (card.lastExposedAt) before this review is
+      // also an exposure; the delay runs from the later of the two.
+      var exposed = card ? Date.parse(card.lastExposedAt) : NaN;
+      if (Number.isFinite(exposed) && exposed < x.at && (prev == null || exposed > prev)) prev = exposed;
       out.reviews++;
       if (prev != null && x.at - prev >= DAY && r.assisted !== true) { out.delayed++; if (r.rating >= 2) out.delayedRecalled++; }
       if (r.attempted === true) {
@@ -9792,7 +9821,7 @@ function _courseEvidenceHTML(rows) {
     + rows.map(function(o) { return '<tr><td>' + esc(o.name) + '</td><td>' + share(o.delayedRecalled, o.delayed) + '</td><td>' + kinds(o) + '</td><td>' + share(o.verified, o.attempts) + '</td></tr>'; }).join('')
     + '</tbody></table>' : '<p>No courses or reviews yet: not measured.</p>';
   return '<section class="card"><h2>Evidence by course</h2>' + body
-    + '<p class="mode-meta">All time, from the review journal; not filtered by the period above. Delayed recall counts unassisted reviews made at least one day after the card’s previous review, and the share rated Hard or better. Ratings are self-reported. Attempts are reviews of cards with a task kind or rubric; verified means you confirmed the attempt against the reference, rubric or source. These counts are not a mastery score and do not establish learning gains.</p></section>';
+    + '<p class="mode-meta">All time, from the review journal; not filtered by the period above. Delayed recall counts reviews not marked as assisted made at least one day after the card’s previous review or answer reveal, and the share rated Hard or better. Ratings are self-reported. Attempts are reviews of cards with a task kind or rubric; verified means you confirmed the attempt against the reference, rubric or source. These counts are not a mastery score and do not establish learning gains.</p></section>';
 }
 function renderProgress() {
   var view = S.progressView || 'overview';
@@ -10765,6 +10794,8 @@ function workStartBound() {
     src: chosen ? 'TODAY.md' : 'adhoc', est_min: est,
     quant_seen_ids: (S.quantLog || []).map(_quantLogId),
   };
+  // C23 audit S1/R3: never start a session the reload path would refuse to restore.
+  if (!_validateWorkDraft(S.workDraft)) { S.workDraft = null; toast('Focus length must be a whole number of minutes from 1 to 180. Set it above, then start.'); return; }
   S.pomo.mode = 'focus'; S.pomo.remainingMs = S.workDraft.planned_min * 60000;
   _saveWorkState(); pomoStart();
 }
@@ -10961,7 +10992,7 @@ function renderPomo() {
         : S.workTasksState === 'error' ? '<span class="ink-warn">' + esc(S.workTasksError) + '</span> <button class="btn bg btn-sm" onclick="loadWorkTasks(true)">Retry</button>'
         : (S.workTasks.length ? S.workTasks.length + ' dispatched task' + (S.workTasks.length === 1 ? '' : 's') + ' available' : 'Use an ad-hoc binding');
       workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:12px;margin-top:8px;text-align:left">'
-        + '<label class="study-label mb-8" for="pomo-focus-len">Focus length (minutes)<input class="inp" id="pomo-focus-len" type="number" min="1" max="180" step="1" value="' + (S.pomoCfg.focus || 25) + '" onchange="pomoSetFocusLength(this.value)"></label>'
+        + '<label class="study-label mb-8" for="pomo-focus-len">Focus length (minutes)<input class="inp" id="pomo-focus-len" type="number" min="1" max="180" step="1" value="' + esc(S.pomoCfg.focus || 25) + '" onchange="pomoSetFocusLength(this.value)"></label>'
         + '<p class="sh mb-8">Bind focus to work</p>'
         + '<select class="inp mb-6" id="work-task-select" onchange="workSelectTask()">' + taskOpts + '</select>'
         + '<input class="inp mb-6" id="work-task" maxlength="500" placeholder="Task">'
@@ -11173,6 +11204,7 @@ function confirmStudyNavigation() {
 function setTab(id) {
   if (id !== S.tab && !confirmStudyNavigation()) return;
   if (id !== S.tab && S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
+  if (id !== S.tab) S.newCardReturnWeek = ''; // C23 audit R5: leaving the week cancels the return to it
   S.tab = id;
   if (id !== 'study') { S.studyIntent = null; _quantTeardown(); }
   var c = document.getElementById('content');
@@ -11207,6 +11239,7 @@ function setLibrarySection(sec) {
     _quantTeardown();
   }
   S.librarySection = sec; S.readingDoc = '';
+  S.newCardReturnWeek = ''; // C23 audit R5: an explicit section change cancels the return to the week
   S.tab = 'library';
   var c = document.getElementById('content');
   if (c) c.scrollTop = 0;
@@ -12044,7 +12077,7 @@ function setFcFilt(f) { S.fcFilt = f; S.fcIdx = 0; S.fcFlipped = false; render()
 function flipCard(event) {
   if (event && ((event.target && event.target.closest && event.target.closest('.katex, a, button, input, textarea, code, pre')) || (typeof window.getSelection === 'function' && String(window.getSelection()).trim()))) return;
   var fc = _filteredCards(S.fcFilt)[S.fcIdx];
-  if (!S.fcFlipped && fc && !_cardRevealAllowed(fc, S.cardAttempt)) { toast('Submit an attempt first; the reference appears after it.'); return; }
+  if (!S.fcFlipped && fc && !_cardRevealAllowed(fc, _cardAttemptFor(fc.id))) { toast('Submit an attempt first; the reference appears after it.'); return; }
   S.fcFlipped = !S.fcFlipped; if (S.fcFlipped && typeof _activityInteraction === 'function') _activityInteraction({}, 'reveal'); render(); }
 
 function fcGo(dir) {
@@ -12167,6 +12200,21 @@ var BACKUP_ARRAY_FIELDS = [
 var BACKUP_OBJECT_FIELDS = ['coverage', 'quantItemStats', 'pomoCfg', 'streak', 'meta', 'profile', 'cfg', 'analytics', 'workExport'];
 
 function _isPlainObject(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+// C23 audit S1: Pomodoro settings come from localStorage and from backups, and focus is rendered
+// into an attribute. Each duration is a whole number within its bounds (a digit string counts),
+// otherwise its default; sound is a boolean; unknown keys are dropped.
+var POMO_CFG_BOUNDS = { focus: [1, 180, 25], short: [1, 60, 5], long: [1, 180, 15], longEvery: [1, 12, 4] };
+function _pomoCfgNormalize(raw) {
+  raw = _isPlainObject(raw) ? raw : {};
+  var out = {};
+  Object.keys(POMO_CFG_BOUNDS).forEach(function(key) {
+    var b = POMO_CFG_BOUNDS[key], v = raw[key];
+    var n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : NaN);
+    out[key] = Number.isInteger(n) && n >= b[0] && n <= b[1] ? n : b[2];
+  });
+  out.sound = typeof raw.sound === 'boolean' ? raw.sound : true;
+  return out;
+}
 function _requireObjectItems(data, field, identityField) {
   data[field].forEach(function(item) {
     if (!_isPlainObject(item)) throw new Error('Backup field "' + field + '" must contain objects');
@@ -12315,7 +12363,7 @@ function _normalizeBackupData(data) {
     speedLog: Array.isArray(data.speedLog) ? data.speedLog : [],
     checkpointLog: Array.isArray(data.checkpointLog) ? data.checkpointLog : [],
     pomoLog: Array.isArray(data.pomoLog) ? data.pomoLog : [],
-    pomoCfg: _isPlainObject(data.pomoCfg) ? data.pomoCfg : { focus: 25, short: 5, long: 15, longEvery: 4, sound: true },
+    pomoCfg: _pomoCfgNormalize(data.pomoCfg),
     workLog: Array.isArray(data.workLog) ? data.workLog : [],
     workDraft: _isPlainObject(data.workDraft) ? data.workDraft : null,
     workExport: _isPlainObject(data.workExport) ? data.workExport : { pending: 0, lastError: '' },
@@ -12426,7 +12474,7 @@ async function _applyBackupData(rawData) {
   S.qretired = qretiredMerged;
   S.speedLog = data.speedLog; S.checkpointLog = data.checkpointLog;
   S.pomoLog = data.pomoLog;
-  S.pomoCfg = Object.assign({ focus: 25, short: 5, long: 15, longEvery: 4, sound: true }, data.pomoCfg);
+  S.pomoCfg = data.pomoCfg; // normalised by _normalizeBackupData
   S.workLog = data.workLog; S.workDraft = data.workDraft; S.workExport = data.workExport;
   _resumeWorkDraft();
   S.streak = data.streak;
@@ -12602,9 +12650,17 @@ function _attemptProvenance(attempt, card) {
   return { attempted: true, attempt: String(attempt.text || ''), assisted: !!(attempt.assisted || attempt.aiUsed),
     verified: attempt.verified === true, kind: _cardKind(card) };
 }
+// C23 audit R4: one attempt per card id, so rendering another task card never drops a draft or a
+// submitted attempt. _cardAttemptFor reads without creating; _cardAttemptState creates on first use.
+function _cardAttemptFor(cardId) {
+  var all = S.cardAttempts;
+  return all && Object.prototype.hasOwnProperty.call(all, String(cardId)) ? all[String(cardId)] : null;
+}
 function _cardAttemptState(cardId) {
-  if (!S.cardAttempt || S.cardAttempt.cardId !== cardId) S.cardAttempt = { cardId: cardId, text: '', submitted: false, assisted: false, aiUsed: false, verified: false };
-  return S.cardAttempt;
+  if (!S.cardAttempts || typeof S.cardAttempts !== 'object') S.cardAttempts = {};
+  var key = String(cardId);
+  if (!Object.prototype.hasOwnProperty.call(S.cardAttempts, key)) S.cardAttempts[key] = { cardId: cardId, text: '', submitted: false, assisted: false, aiUsed: false, verified: false };
+  return S.cardAttempts[key];
 }
 function setCardAttemptText(cardId, value) { _cardAttemptState(cardId).text = String(value || ''); }
 function setCardAttemptFlag(cardId, flag, value) {
@@ -12624,14 +12680,16 @@ function submitCardAttempt(cardId, where) {
   return true;
 }
 function _cardAttemptFaceHTML(fc, where, metaParts) {
-  var attempt = _cardAttemptState(fc.id), kind = _cardKind(fc), id = String(fc.id).replace(/[^\w-]/g, '');
+  // C23 audit S2: the id reaches each handler as a JSON literal, escaped for the attribute, so a
+  // string id works and no id can close the attribute or inject code.
+  var attempt = _cardAttemptState(fc.id), kind = _cardKind(fc), id = String(fc.id).replace(/[^\w-]/g, ''), arg = esc(JSON.stringify(fc.id));
   if (!attempt.submitted) {
     return '<section class="card-face" aria-label="Card">'
       + promptHTML([fc.topic ? esc(fc.topic) : '', esc(_cardKindLabel(kind))], _richText(fc.front))
       + '<label class="field-label" for="card-attempt-ans">Your attempt</label>'
-      + '<textarea class="inp" id="card-attempt-ans" style="height:120px" oninput="setCardAttemptText(' + fc.id + ',this.value)">' + esc(attempt.text) + '</textarea>'
-      + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-assisted-' + id + '"' + (attempt.assisted ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + fc.id + ',\'assisted\',this.checked)"> I used outside help (AI, solutions or a classmate) for this attempt</label>'
-      + '<div class="actions"><button class="btn bp" onclick="submitCardAttempt(' + fc.id + ',\'' + where + '\')">Submit attempt</button>'
+      + '<textarea class="inp" id="card-attempt-ans" style="height:120px" oninput="setCardAttemptText(' + arg + ',this.value)">' + esc(attempt.text) + '</textarea>'
+      + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-assisted-' + id + '"' + (attempt.assisted ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + arg + ',\'assisted\',this.checked)"> I used outside help (AI, solutions or a classmate) for this attempt</label>'
+      + '<div class="actions"><button class="btn bp" onclick="submitCardAttempt(' + arg + ',\'' + (where === 'library' ? 'library' : 'today') + '\')">Submit attempt</button>'
       + '<span class="meta">The reference' + (fc.rubric ? ', rubric' : '') + ' and source appear after you submit.</span></div>'
       + '</section>';
   }
@@ -12641,7 +12699,7 @@ function _cardAttemptFaceHTML(fc, where, metaParts) {
     + (String(fc.rubric || '').trim() ? noteHTML('Rubric', fc.rubric) : '')
     + (String(fc.sourceLocator || '').trim() ? '<p class="meta">Source: ' + esc(fc.sourceLocator) + '</p>' : '')
     + (fc.note ? noteHTML('Note', fc.note) : '')
-    + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-verified-' + id + '"' + (attempt.verified ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + fc.id + ',\'verified\',this.checked)"> I checked my attempt against the reference, rubric or source</label>'
+    + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-verified-' + id + '"' + (attempt.verified ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + arg + ',\'verified\',this.checked)"> I checked my attempt against the reference, rubric or source</label>'
     + '<p class="meta">' + (attempt.assisted || attempt.aiUsed ? 'Recorded as assisted. ' : '') + 'Your rating sets the schedule; nothing is graded automatically.</p>'
     + '</section>';
 }
@@ -12920,7 +12978,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     if (S.tab === 'study' && !typing && S.todayActive) {
       var todayItem = S.todayQ[S.todayIdx];
       if (todayItem && todayItem.type === 'card') {
-        if (e.key === ' ') { e.preventDefault(); if (!S.todayFlipped && _cardRevealAllowed(S.cards.find(function(c) { return c.id === todayItem.id; }), S.cardAttempt)) { S.todayFlipped = true; render(); } }
+        if (e.key === ' ') { e.preventDefault(); if (!S.todayFlipped && _cardRevealAllowed(S.cards.find(function(c) { return c.id === todayItem.id; }), _cardAttemptFor(todayItem.id))) { S.todayFlipped = true; render(); } }
         else if (S.todayFlipped) {
           if (e.key === '1') rateCard(todayItem.id, 1);
           else if (e.key === '2') rateCard(todayItem.id, 2);
