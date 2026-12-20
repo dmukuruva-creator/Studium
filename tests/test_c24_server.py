@@ -11,6 +11,7 @@ upstream proxy forward are replaced with recorders. Nothing of David's is read o
 import http.client
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -245,6 +246,95 @@ try:
     bundled = launch(bundle, "/index.html")
     pin("T3 the bundle page (index.html) sets the cookie and the API accepts it",
         bundled[0] == 200 and bundled[1] and bundled[2] == 200, bundled)
+
+    # ══ T4 (F8, F11): serve only the app, with headers ══════════════════════
+    not_app = ["/", "/TASK.md", "/HANDOFF.md", "/README.md", "/GOALS.md", "/CLAUDE.md", "/studium_server.py",
+               "/studium_launcher.sh", "/install_studium.sh", "/worklog_week.py", "/tests/", "/tests/lint.js",
+               "/tests/test_c24_server.py", "/docs/", "/vendor/", "/vendor/katex/", "/vendor/pdfjs/wasm/",
+               "/Studium.app/", "/Studium.app/Contents/Resources/index.html", "/Studium.app/Contents/Info.plist",
+               "/studium.html/", "/%73tudium_server.py", "/vendor/../studium_server.py", "/vendor/%2e%2e/TASK.md"]
+    served = {p: request("GET", p, headers={"Cookie": COOKIE})[0] for p in not_app}
+    pin("T4 everything outside the app page and vendor/ returns 404 (GET)", all(v == 404 for v in served.values()),
+        {k: v for k, v in served.items() if v != 404})
+    heads = {p: request("HEAD", p)[0] for p in ("/", "/studium_server.py", "/tests/", "/vendor/", "/README.md")}
+    pin("T4 the same paths return 404 to HEAD", all(v == 404 for v in heads.values()), heads)
+    _, _, root_body = request("GET", "/")
+    pin("T4 no directory listing at / or /vendor/",
+        b"Directory listing" not in root_body and b"Directory listing" not in request("GET", "/vendor/")[2], root_body[:120])
+    for dot in ("/.git/config", "/%2Egit/config", "/.cycle/STATE.md", "/vendor/.hidden"):
+        control("T4 dot-segment path still refused: " + dot, request("GET", dot)[0] == 404)
+
+    # Bundle layout with planted files: a symlink inside vendor/ must not lead out of it.
+    (SCRATCH / "outside-secret.txt").write_text("private")
+    (bundle / "vendor").mkdir()
+    (bundle / "vendor" / "ok.css").write_text("body{}")
+    os.symlink(SCRATCH / "outside-secret.txt", bundle / "vendor" / "leak.css")
+    os.symlink(SCRATCH / "outside-secret.txt", bundle / "notes.txt")
+    (bundle / "TASK.md").write_text("private triage")
+    port = free_port()
+    proc = subprocess.Popen([sys.executable, str(bundle / "studium_server.py")], cwd=bundle,
+                            env={**os.environ, **ENV, "STUDIUM_PORT": str(port)},
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(80):
+            if request("GET", "/health", port=port)[0] == 200:
+                break
+            time.sleep(0.05)
+        got = {p: request("GET", p, port=port)[0] for p in ("/vendor/leak.css", "/notes.txt", "/TASK.md", "/studium_server.py")}
+        pin("T4 bundle layout: symlink out of vendor/, planted files and the server source are 404",
+            all(v == 404 for v in got.values()), got)
+        control("T4 bundle layout: a real vendor file and index.html are served",
+                request("GET", "/vendor/ok.css", port=port)[0] == 200 and request("GET", "/index.html", port=port)[0] == 200)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+    # Headers.
+    csp_expected = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; "
+                    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+    _, ph, _ = request("GET", "/studium.html")
+    pin("T4 page: Content-Security-Policy is the cycle-24 policy", ph.get("content-security-policy") == csp_expected,
+        ph.get("content-security-policy"))
+    pin("T4 page: X-Content-Type-Options nosniff and X-Frame-Options DENY",
+        ph.get("x-content-type-options") == "nosniff" and ph.get("x-frame-options") == "DENY", ph)
+    samples = {
+        "asset": request("GET", "/vendor/katex/katex.min.js")[1],
+        "json": request("GET", "/health")[1],
+        "api-403": request("GET", "/quant/themes")[1],
+        "api-200": request("GET", "/keychain/status", headers={"Cookie": COOKIE})[1],
+        "404": request("GET", "/TASK.md")[1],
+        "304": request("GET", "/studium.html", headers={"If-Modified-Since": ph.get("last-modified", "")})[1],
+        "head": request("HEAD", "/studium.html")[1],
+    }
+    missing = {k: (h.get("x-content-type-options"), h.get("x-frame-options")) for k, h in samples.items()
+               if h.get("x-content-type-options") != "nosniff" or h.get("x-frame-options") != "DENY"}
+    pin("T4 every response (asset, JSON, 403, 404, 304, HEAD) carries nosniff and DENY", not missing, missing)
+    pin("T4 the HTML 404 page carries the CSP too", samples["404"].get("content-security-policy") == csp_expected,
+        samples["404"].get("content-security-policy"))
+    control("T4 non-HTML responses carry no CSP (the GRE PDFs open in the browser's viewer)",
+            "content-security-policy" not in samples["asset"] and "content-security-policy" not in samples["json"])
+
+    # Every asset the page actually loads is still served, with its type.
+    html = (ROOT / "studium.html").read_text(encoding="utf-8")
+    refs = set(re.findall(r"""['"](?:\./)?(vendor/[^'"?#]+\.(?:js|mjs|css))['"]""", html))
+    refs |= {"vendor/pdfjs/pdf.worker.mjs", "vendor/pdfjs/pdf.mjs"}
+    refs |= {"vendor/pdfjs/wasm/" + f.name for f in (ROOT / "vendor/pdfjs/wasm").iterdir()
+             if f.suffix in (".wasm", ".js")}
+    for css in [r for r in refs if r.endswith(".css")]:
+        base = css.rsplit("/", 1)[0]
+        refs |= {base + "/" + u.strip("'\"") for u in re.findall(r"url\(([^)]+)\)", (ROOT / css).read_text())
+                 if not u.strip("'\"").startswith("data:")}
+    types = {".js": "javascript", ".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2",
+             ".woff": "font/woff", ".ttf": "font/ttf", ".wasm": "application/wasm"}
+    bad_assets = {}
+    for ref in sorted(refs):
+        st, hh, _ = request("GET", "/" + ref)
+        want = types.get(os.path.splitext(ref)[1], "")
+        if st != 200 or want not in (hh.get("content-type") or ""):
+            bad_assets[ref] = (st, hh.get("content-type"))
+    control("T4 every asset the page loads (%d: scripts, modules, CSS, fonts, Wasm) is served with its type" % len(refs),
+            not bad_assets and len(refs) > 20, bad_assets)
 
 finally:
     server.shutdown()

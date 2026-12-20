@@ -87,6 +87,25 @@ What the token does and does not stop:
 - It does not stop a program running as you. Such a program can fetch the page, read the
   cookie and then call the API like the app does.
 
+**Only the app is served.** Static serving is an allowlist: the app page and the files under
+`vendor/` that it loads. Everything else in the folder (`TASK.md`, `HANDOFF.md`, the server
+source, `tests/`, `docs/`, `Studium.app/`) answers 404, no directory is ever listed, dot paths
+are refused, and a symlink cannot lead out of `vendor/`.
+
+**Headers.** Every response carries `X-Content-Type-Options: nosniff` and
+`X-Frame-Options: DENY`. HTML responses also carry this Content-Security-Policy:
+
+```
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:;
+object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+```
+
+`connect-src 'self'` means page script cannot send data to any other host; AI calls go through
+the local proxy. Scripts still need `'unsafe-inline'` because the app's handlers are inline. The
+PDF.js decoders for scanned pages (JBIG2, JPEG 2000) are WebAssembly and run in the PDF.js
+worker, so the policy needs no `'wasm-unsafe-eval'` (checked in a browser on 2026-12-20).
+
 ### Which surface am I looking at?
 
 The source launcher and a generated app bundle run different copies of the code; each says

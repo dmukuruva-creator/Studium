@@ -167,7 +167,11 @@ reader confined by realpath to the Quant Prep bank folder + the two named GRE ba
 GRE materials allowlist), `/gre/context` (one bounded topic excerpt from the fixed refresher TeX file), `POST /gre/exposure` (append-only GRE exposure log),
 `/tasks/today`, `POST /worklog/export`, `POST /open-tracker` and
 `POST /open-historical-tracker` (GET → 405), `/proxy/*` (SSRF-guarded AI proxy).
-Static serving refuses any dot-segment path (`.git`, `.cycle`, `.claude`).
+Static serving is an allowlist (C24-T4): the app page (`/studium.html`, or `/index.html` in the
+bundle) and regular files whose real path is inside `vendor/`. Everything else is 404, no directory
+is listed, and any dot-segment path (`.git`, `.cycle`, `.claude`) is refused. A new asset the page
+loads must live under `vendor/`. Every response carries `nosniff` and `X-Frame-Options: DENY`; HTML
+carries the CSP in `CONTENT_SECURITY_POLICY` (`connect-src 'self'`, `frame-ancestors 'none'`).
 Every API route above needs the per-launch `studium_token` cookie, which the page response
 (`studium.html` or the bundle's `index.html`, 200 or 304) sets; without it the answer is 403
 (C24-T3). `/health` stays open for the launcher. Python tests get the cookie with

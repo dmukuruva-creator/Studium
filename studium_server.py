@@ -46,6 +46,17 @@ SESSION_TOKEN = secrets.token_urlsafe(32)
 TOKEN_COOKIE = "studium_token"
 APP_PAGES = ("/studium.html", "/index.html")  # source page, bundle page
 API_PREFIXES = ("/proxy", "/keychain", "/models", "/quant", "/gre", "/tasks", "/worklog", "/open")
+# C24-T4 (F8): static serving is an allowlist, the app page and the vendored assets it loads.
+# Nothing else in the folder (TASK.md, HANDOFF.md, source, tests, Studium.app/) is served, and
+# no directory is ever listed.
+STATIC_TREE = "vendor"
+# C24-T4 (F11): sent on every response; the CSP goes on HTML responses.
+SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"))
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; "
+    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+)
 
 
 def cookie_token_valid(cookie_header: str) -> bool:
@@ -667,6 +678,9 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if path.startswith(("/quant", "/gre", "/open", "/keychain", "/models", "/proxy", "/tasks", "/worklog", "/health")):
             self.send_error(405)
             return
+        if not self._static_allowed(path):
+            self.send_error(404)
+            return
         self._static = True
         self._mark_page(path)
         return super().do_HEAD()
@@ -709,12 +723,41 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if self.path in ("/open-tracker", "/open-historical-tracker"):
             self._send_json(405, {"error": "Use POST"})
             return
-        if any(seg.startswith(".") for seg in unquote(urlparse(self.path).path).split("/") if seg):
-            self.send_error(404)  # never serve .git, .claude, .cycle or other dot paths
+        path = unquote(urlparse(self.path).path)
+        if not self._static_allowed(path):
+            self.send_error(404)  # not the app page or a vendored asset (C24-T4)
             return
         self._static = True
-        self._mark_page(unquote(urlparse(self.path).path))
+        self._mark_page(path)
         return super().do_GET()
+
+    def _static_allowed(self, path: str) -> bool:
+        """True only for the app page or a regular file inside vendor/ (C24-T4, F8).
+
+        Dot segments are refused first (.git, .claude, .cycle). The real path must stay
+        inside the serving folder (page) or inside vendor/ (assets), so a symlink cannot
+        lead out, and a directory is never a match, so nothing is ever listed.
+        """
+        if "\\" in path or "\x00" in path or any(seg.startswith(".") for seg in path.split("/") if seg):
+            return False
+        root = os.path.realpath(self.directory)
+        real = os.path.realpath(self.translate_path(path))
+        if path in APP_PAGES:
+            return os.path.dirname(real) == root and os.path.isfile(real)
+        if path.startswith("/" + STATIC_TREE + "/"):
+            tree = os.path.join(root, STATIC_TREE)
+            return real.startswith(tree + os.sep) and os.path.isfile(real)
+        return False
+
+    def list_directory(self, path):
+        """Never list a directory (C24-T4, F8)."""
+        self.send_error(404)
+        return None
+
+    def send_header(self, keyword, value):
+        if keyword.lower() == "content-type":
+            self._content_type = str(value)
+        super().send_header(keyword, value)
 
     def _mark_page(self, path: str):
         """The app page (200 or 304) carries this launch's token cookie (C24-T3)."""
@@ -731,6 +774,11 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             # No Secure attribute: the server is plain http on loopback.
             self.send_header("Set-Cookie", f"{TOKEN_COOKIE}={SESSION_TOKEN}; Path=/; HttpOnly; SameSite=Strict")
             self._page = False
+        for name, value in SECURITY_HEADERS:
+            self.send_header(name, value)
+        if getattr(self, "_content_type", "").lower().startswith("text/html"):
+            self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        self._content_type = ""
         super().end_headers()
 
     def _handle_today_tasks(self):
@@ -822,7 +870,6 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", resource[1])
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
