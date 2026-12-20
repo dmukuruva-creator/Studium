@@ -191,6 +191,135 @@ const LEGACY = {
     assert(same(b.c.S.cards[0], typed) && same([...b.stores.cards.values()][0], typed), 'restore dropped a field');
   });
 
+  console.log('\nT3 — attempt before feedback, with provenance');
+  // rateCard against a stub scheduler whose only effect is reps+1, so FSRS changes are visible.
+  function reviewWorld(cards) {
+    const saved = [];
+    const lib = { Rating: { Again: 1, Hard: 2, Good: 3, Easy: 4 }, generatorParameters: () => ({}), createEmptyCard: () => ({ reps: 0, state: 0 }),
+      fsrs: () => ({ next: (card, now, rating) => ({ card: Object.assign({}, card, { reps: (card.reps || 0) + 1, state: 2, lastRating: rating }) }) }) };
+    const c = { console, Date, Math, Set, Promise, String, Object, S: { cards: structuredClone(cards), cardAttempt: null, todayActive: false, todayFlipped: false, fcFlipped: false },
+      fsrsLib: () => lib, toast(m) { c.toasted = m; }, render() {}, recordStreak() {}, _isNewCard: x => !x.fsrs || !x.fsrs.reps, _isQuantCard: () => false,
+      saveCardRow: async () => ({ ok: true }), _dbAddReview: async r => { saved.push(r); }, _idbUnavailable: {},
+      document: { getElementById: id => (id === 'card-attempt-ans' && c.field != null ? { value: c.field } : null) } };
+    vm.createContext(c);
+    vm.runInContext(cardTaskSource(), c);
+    ['rateCard', 'submitCardAttempt', 'setCardAttemptText', 'setCardAttemptFlag'].forEach(n => vm.runInContext(grab(n), c));
+    return { c, saved };
+  }
+  const TASK = { id: 9, front: 'Prove that $\\sqrt 2$ is irrational.', back: 'Assume $p/q$ in lowest terms; both even.', kind: 'proof', rubric: 'Lowest terms stated before the parity step.', sourceLocator: 'Notebook p. 12', fsrs: { reps: 1, state: 2 } };
+  const PLAIN = { id: 10, front: 'Define a group.', back: 'A set with an associative operation, identity and inverses.', fsrs: { reps: 1, state: 2 } };
+
+  await t('only cards with a kind or a rubric require an attempt; legacy cards keep the classic reveal', () => {
+    assert(ctx._cardNeedsAttempt(TASK) && ctx._cardNeedsAttempt({ id: 1, rubric: 'x' }) && ctx._cardNeedsAttempt({ id: 1, kind: 'definition' }));
+    assert(!ctx._cardNeedsAttempt(PLAIN) && !ctx._cardNeedsAttempt({ id: 1, rubric: '   ' }) && !ctx._cardNeedsAttempt({ id: 1, kind: 'lemma' }));
+    assert(ctx._cardRevealAllowed(PLAIN, null));
+  });
+  await t('reveal is impossible before a submitted attempt on that card', () => {
+    assert(!ctx._cardRevealAllowed(TASK, null));
+    assert(!ctx._cardRevealAllowed(TASK, { cardId: 9, text: 'draft', submitted: false }));
+    assert(!ctx._cardRevealAllowed(TASK, { cardId: 8, text: 'other card', submitted: true }), 'another card’s attempt does not unlock this one');
+    assert(ctx._cardRevealAllowed(TASK, { cardId: 9, text: 'my proof', submitted: true }));
+  });
+  await t('an empty attempt is refused; a written one reveals in Review and in the Library', () => {
+    const { c } = reviewWorld([TASK]);
+    c.field = '   ';
+    assert(c.submitCardAttempt(9, 'today') === false && c.S.todayFlipped === false && /attempt first/.test(c.toasted));
+    c.field = 'Suppose sqrt 2 = p/q in lowest terms.';
+    assert(c.submitCardAttempt(9, 'today') === true && c.S.todayFlipped === true && c.S.cardAttempt.submitted);
+    const lib = reviewWorld([TASK]).c; lib.field = 'x';
+    assert(lib.submitCardAttempt(9, 'library') === true && lib.S.fcFlipped === true);
+  });
+  await t('verification cannot be claimed before the attempt is submitted', () => {
+    const { c } = reviewWorld([TASK]);
+    c.setCardAttemptFlag(9, 'verified', true);
+    assert(c.S.cardAttempt.verified === false);
+    c.setCardAttemptFlag(9, 'assisted', true);
+    assert(c.S.cardAttempt.assisted === true);
+  });
+  await t('a task card cannot be rated before its attempt: FSRS state and journal untouched', async () => {
+    const { c, saved } = reviewWorld([TASK]);
+    const r = await c.rateCard(9, 3);
+    assert(r === false && saved.length === 0 && same(c.S.cards[0].fsrs, TASK.fsrs), 'rated without an attempt');
+  });
+  await t('the review row stores the attempt, assisted and verified; the open attempt then closes', async () => {
+    const { c, saved } = reviewWorld([TASK]);
+    c.setCardAttemptText(9, 'Lowest terms, then both even.'); c.setCardAttemptFlag(9, 'assisted', false);
+    c.field = null; c.submitCardAttempt(9, 'today'); c.setCardAttemptFlag(9, 'verified', true);
+    assert(await c.rateCard(9, 3) === true);
+    const row = saved[0];
+    assert(row.attempted === true && row.attempt === 'Lowest terms, then both even.' && row.assisted === false && row.verified === true && row.kind === 'proof', JSON.stringify(row));
+    assert(c.S.cards[0].fsrs.reps === 2 && c.S.cardAttempt === null);
+  });
+  await t('AI help used on the card while the attempt is open marks the attempt assisted', () => {
+    assert(ctx._attemptProvenance({ text: 'x', aiUsed: true }, TASK).assisted === true);
+    assert(ctx._attemptProvenance({ text: 'x', assisted: true }, TASK).assisted === true);
+    assert(ctx._attemptProvenance({ text: 'x' }, TASK).assisted === false && ctx._attemptProvenance({ text: 'x' }, TASK).verified === false);
+    const body = grab('rephraseLeechCard');
+    assert(body.indexOf('S.cardAttempt.aiUsed = true') >= 0 && body.indexOf('S.cardAttempt.aiUsed = true') < body.indexOf('callAI('), 'Rephrase must mark the open attempt before the call');
+  });
+  await t('legacy cards still rate as before, with no provenance fields on the row', async () => {
+    const { c, saved } = reviewWorld([PLAIN]);
+    assert(await c.rateCard(10, 1) === true && !('attempted' in saved[0]) && !('verified' in saved[0]));
+  });
+  await t('an unverified model verdict cannot set a rating; the user, an exact check or a verified verdict can', async () => {
+    assert(ctx._autoRatingPermitted('self') && ctx._autoRatingPermitted('deterministic'));
+    assert(!ctx._autoRatingPermitted('ai') && !ctx._autoRatingPermitted('ai', false) && !ctx._autoRatingPermitted(undefined) && ctx._autoRatingPermitted('ai', true));
+    const a = reviewWorld([PLAIN]);
+    assert(await a.c.rateCard(10, 3, { grading: 'ai', verified: false }) === false && a.saved.length === 0 && a.c.S.cards[0].fsrs.reps === 1, 'model verdict set a rating');
+    const b = reviewWorld([PLAIN]);
+    assert(await b.c.rateCard(10, 3, { grading: 'deterministic' }) === true && b.c.S.cards[0].fsrs.reps === 2);
+  });
+  await t('no model-graded path calls rateCard: every caller is a user control or the exact-match check', () => {
+    const callers = new Set();
+    let at = -1;
+    while ((at = SRC.indexOf('rateCard(', at + 1)) >= 0) {
+      if (/function\s+$|\.$|\w$/.test(SRC.slice(at - 9, at))) continue;
+      const before = SRC.slice(0, at), m = [...before.matchAll(/\n(?:async )?function ([\w$]+)\s*\(/g)].pop();
+      const docReady = before.lastIndexOf("document.addEventListener('DOMContentLoaded'");
+      callers.add(docReady > (m ? m.index : -1) ? 'keyboard' : m[1]);
+    }
+    const allowed = ['renderToday', 'rateLibraryCard', 'submitTypedCard', 'keyboard'];
+    assert([...callers].every(n => allowed.includes(n)), 'unexpected rateCard caller: ' + [...callers].join(', '));
+    ['rateLibraryCard', 'submitTypedCard', 'renderToday'].forEach(n => assert(!/callAI\(|streamAI\(|gradeAnswer/.test(grab(n)), n + ' must not consult a model'));
+    assert(/rateCard\(cardId, 3, \{ grading: 'deterministic' \}\)/.test(grab('submitTypedCard')), 'the exact-match auto-rate is declared deterministic');
+  });
+  await t('the attempt face hides reference, rubric and source until submission, then shows them', () => {
+    const c = { S: { cardAttempt: null }, esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), _mathNormalize: String, _cardBodyHTML: s => String(s) };
+    vm.createContext(c);
+    vm.runInContext(cardTaskSource(), c);
+    ['_cardAttemptFaceHTML', 'promptHTML', 'metaHTML', '_richText', 'attemptHTML', 'referenceHTML', 'answerPairHTML', 'noteHTML'].forEach(n => vm.runInContext(grab(n), c));
+    const before = c._cardAttemptFaceHTML(TASK, 'today', []);
+    assert(before.includes('id="card-attempt-ans"') && before.includes('Submit attempt'), 'attempt form missing');
+    assert(!before.includes(TASK.back) && !before.includes(TASK.rubric) && !before.includes(TASK.sourceLocator), 'feedback leaked before the attempt');
+    c.S.cardAttempt.text = 'my proof'; c.S.cardAttempt.submitted = true;
+    const after = c._cardAttemptFaceHTML(TASK, 'today', []);
+    assert(after.includes(TASK.back) && after.includes(TASK.rubric) && after.includes('Source: ' + TASK.sourceLocator) && after.includes('my proof'), 'feedback missing after the attempt');
+    assert(after.includes('card-attempt-verified-9') && /nothing is graded automatically/.test(after));
+    assert(!/callAI|fetch\(|stream/.test(grab('_cardAttemptFaceHTML') + grab('submitCardAttempt')), 'the attempt path makes no provider call');
+  });
+  await t('Review, the Library flip and the Space key all consult the attempt gate', () => {
+    assert(/_cardRevealAllowed\(fc, _cardAttemptState\(fc\.id\)\)\) S\.todayFlipped = false/.test(grab('renderToday')));
+    assert(/_cardRevealAllowed\(fc, _cardAttemptState\(fc\.id\)\)\) S\.fcFlipped = false/.test(grab('renderCards')));
+    assert(/_cardRevealAllowed\(fc, S\.cardAttempt\)/.test(grab('flipCard')));
+    assert(/!S\.todayFlipped && _cardRevealAllowed\(/.test(SRC), 'Space must not reveal a task card');
+  });
+  await t('attempt provenance is kept by backup and restore; malformed provenance is rejected', async () => {
+    const row = { id: 'r9', cardId: 9, rating: 3, ts: '2026-12-19T10:00:00.000Z', state: 2, attempted: true, attempt: 'my proof', assisted: true, verified: false, kind: 'proof' };
+    const a = world({ idb: { cards: [TASK], reviews: [row] } });
+    await a.c.loadState();
+    await a.c.exportBackup();
+    const file = JSON.parse(a.downloads[0]);
+    assert(same(file.reviews, [row]), 'export dropped provenance');
+    const b = world();
+    await b.c.loadState();
+    await b.c._applyBackupData(structuredClone(file));
+    assert(same([...b.stores.reviews.values()], [row]), 'restore dropped provenance');
+    const bad = structuredClone(file); bad.reviews[0].verified = 'yes';
+    let threw = false;
+    try { await world().c._applyBackupData(bad); } catch (e) { threw = /attempt provenance/.test(e.message); }
+    assert(threw, 'a non-boolean verified must reject the backup');
+  });
+
   console.log('\nc23-features.test.js: ' + passed + ' passed, ' + failed + ' failed');
   process.exitCode = failed ? 1 : 0;
 })();

@@ -146,6 +146,7 @@ function ok(name, condition, detail) {
   context.saveCardRow = async (card) => { cardSaved = !!card && card.id === 'c1' && card.fsrs.reps === 2; return { ok: true }; };
   context.recordStreak = () => {};
   context.render = () => { rendered = true; };
+  vm.runInContext(require('./_grab').cardTaskSource(), context);
   vm.runInContext(block('async function rateCard(', 'async function rephraseLeechCard('), context);
   await context.rateCard('c1', 3);
   ok('review-store failure does not block the primary card save', cardSaved);

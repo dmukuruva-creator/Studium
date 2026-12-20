@@ -840,6 +840,7 @@ const S = {
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
+  cardAttempt: null,       // C23-T3: {cardId,text,submitted,assisted,aiUsed,verified} — the open attempt on a kind/rubric card (transient)
   todayAns: '', todayResult: null, todayGrading: null, todayBuilding: false, todayNotice: '',
   todayStats: null,
   missedQOffer: null,
@@ -4228,11 +4229,14 @@ function fsrsComputeTodayQueue() {
   return due.concat(newCards.slice(0, cap)).map(function(c) { return c.id; });
 }
 
-async function rateCard(cardId, ratingNum) {
+async function rateCard(cardId, ratingNum, opts) {
   var lib = fsrsLib();
   if (!lib) { toast('FSRS library not loaded yet — reload the page'); return; }
   var card = S.cards.find(function(c) { return c.id === cardId; });
   if (!card) return;
+  // C23-T3: no rating before the attempt on a task card, and no rating from an unverified model verdict.
+  if (!_cardRevealAllowed(card, S.cardAttempt)) { toast('Submit an attempt before rating this card.'); return false; }
+  if (opts && !_autoRatingPermitted(opts.grading, opts.verified)) return false;
   if (!rateCard.pending) rateCard.pending = new Set();
   if (rateCard.pending.has(cardId)) return false;
   rateCard.pending.add(cardId);
@@ -4253,6 +4257,8 @@ async function rateCard(cardId, ratingNum) {
       cardId: cardId, rating: ratingNum,
       ts: new Date().toISOString(), state: out.card.state,
     };
+    var withAttempt = _cardNeedsAttempt(card);
+    if (withAttempt) Object.assign(review, _attemptProvenance(S.cardAttempt, card));
     await Promise.all([
       saveCardRow(ratedCard),
       // A rating the card store refuses must not enter the journal either.
@@ -4260,7 +4266,8 @@ async function rateCard(cardId, ratingNum) {
         console.warn('[studium] review event was not saved:', error && error.message);
       }),
     ]);
-    if (typeof _activityRecord === 'function') _activityRecord(activityContext, card, {itemKey:'card:'+cardId,grading:'self',assisted:null});
+    if (typeof _activityRecord === 'function') _activityRecord(activityContext, card, {itemKey:'card:'+cardId,grading:'self',assisted:withAttempt ? review.assisted : null});
+    if (withAttempt) S.cardAttempt = null;
     recordStreak();
     if (S.todayActive && S.todayStats) {
       S.todayStats.cards++;
@@ -4292,6 +4299,7 @@ async function rephraseLeechCard(cardId) {
     var srcBlock = srcText ? '\n\nSource notes:\n"""\n' + srcText + '\n"""' : '';
     var sys = 'You are a study-card editor. The student struggles with this flashcard (it is a "leech"). Rephrase both the front (question) and back (answer) to be clearer, more memorable, and more specific. Keep the same knowledge being tested. Reply ONLY with valid JSON:\n{"front":"rephrased question","back":"rephrased answer","note":"brief mnemonic or insight"}' + srcBlock;
     var user = 'Current front: ' + card.front + '\nCurrent back: ' + card.back + '\n' + (card.note ? 'Current note: ' + card.note : '');
+    if (S.cardAttempt && S.cardAttempt.cardId === cardId) S.cardAttempt.aiUsed = true;
     var raw = await callAI(sys, user, 400, 0.7, undefined, 'generation');
     var result = pj(raw);
     if (!result || !result.front || !result.back) throw new Error('No valid rephrase returned');
@@ -4316,7 +4324,7 @@ function submitTypedCard(cardId) {
   var correct = _normalizeCloze(answer) === _normalizeCloze(card.back);
   if (correct) {
     toast('Correct!');
-    rateCard(cardId, 3); // auto-rate Good
+    rateCard(cardId, 3, { grading: 'deterministic' }); // exact match: auto-rate Good
   } else {
     toast('Expected: ' + card.back);
     S.todayFlipped = true; // show answer for manual rating
@@ -5450,6 +5458,9 @@ function renderCards() {
       + '<button class="btn bg" onclick="cancelCardEdit()">Cancel</button>'
       + '<button class="btn bno btn-sm push-right" onclick="if(confirm(\'Delete this card?\'))deleteCard(' + fc.id + ')">Delete</button>'
       + '</div></div>';
+  } else if (_cardNeedsAttempt(fc)) {
+    if (!_cardRevealAllowed(fc, _cardAttemptState(fc.id))) S.fcFlipped = false;
+    card = _cardAttemptFaceHTML(fc, 'library', [fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) : '']);
   } else {
     card = '<div class="fc-wrap">'
       + '<div class="fc-stage" onclick="flipCard(event)">'
@@ -6149,7 +6160,8 @@ function renderToday() {
     : '';
   var cardMeta = [fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId).replace('class="src-cite"', 'class="src-cite" style="margin:0"') : '', srcMeta];
 
-  var cardHTML;
+  var cardHTML, needsAttempt = _cardNeedsAttempt(fc);
+  if (needsAttempt && !_cardRevealAllowed(fc, _cardAttemptState(fc.id))) S.todayFlipped = false;
   if (S.todayFlipped) {
     var lib = fsrsLib();
     var duePreviews = {};
@@ -6165,11 +6177,11 @@ function renderToday() {
     }
 
     // Anki's pattern: the prompt stays in place, a rule, then the answer beneath it.
-    cardHTML = '<section class="card-face" aria-label="Card">'
+    cardHTML = (needsAttempt ? _cardAttemptFaceHTML(fc, 'today', cardMeta) : '<section class="card-face" aria-label="Card">'
       + promptHTML(cardMeta, _richText(fc.front))
       + referenceHTML(fc.back)
       + (fc.note ? noteHTML('Note', fc.note) : '')
-      + '</section>'
+      + '</section>')
       + '<div class="grade" role="group" aria-label="Grade your recall">'
       + [
           { r:1, cls:'rb-again', lbl:'Again' },
@@ -6183,6 +6195,8 @@ function renderToday() {
             + '</button>';
         }).join('')
       + '</div>';
+  } else if (needsAttempt) {
+    cardHTML = _cardAttemptFaceHTML(fc, 'today', cardMeta);
   } else if (fc.typed) {
     // Typed-answer card: text input instead of reveal
     cardHTML = '<section class="card-face" aria-label="Card">'
@@ -11945,6 +11959,8 @@ function setFcFilt(f) { S.fcFilt = f; S.fcIdx = 0; S.fcFlipped = false; render()
 
 function flipCard(event) {
   if (event && ((event.target && event.target.closest && event.target.closest('.katex, a, button, input, textarea, code, pre')) || (typeof window.getSelection === 'function' && String(window.getSelection()).trim()))) return;
+  var fc = _filteredCards(S.fcFilt)[S.fcIdx];
+  if (!S.fcFlipped && fc && !_cardRevealAllowed(fc, S.cardAttempt)) { toast('Submit an attempt first; the reference appears after it.'); return; }
   S.fcFlipped = !S.fcFlipped; if (S.fcFlipped && typeof _activityInteraction === 'function') _activityInteraction({}, 'reveal'); render(); }
 
 function fcGo(dir) {
@@ -12158,6 +12174,11 @@ function _normalizeBackupData(data) {
     data.reviews.forEach(function(r) {
       if (!_isPlainObject(r) || typeof r.id !== 'string' || !r.id || r.cardId == null || [1, 2, 3, 4].indexOf(r.rating) < 0 || typeof r.ts !== 'string') {
         throw new Error('Backup contains an invalid review record');
+      }
+      // C23-T3 attempt provenance is optional; when present it must keep its types.
+      if (['attempted', 'assisted', 'verified'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'boolean'; })
+        || ['attempt', 'kind', 'courseId'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'string'; })) {
+        throw new Error('Backup contains a review record with invalid attempt provenance');
       }
     });
     reviews = data.reviews;
@@ -12441,6 +12462,72 @@ function _applyCardTaskFields(card, fields) {
 function _cardKindOptions(selected) {
   return '<option value="">Untyped</option>' + CARD_KINDS.map(function(x) { return '<option value="' + x[0] + '"' + (x[0] === selected ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
 }
+// C23-T3: attempt before feedback. A card with a task kind or a rubric is a task: its
+// reference, rubric and source stay hidden until an attempt is submitted. Untyped cards keep
+// the classic reveal. The rating is always the user's: a model verdict may set none unless verified.
+function _cardNeedsAttempt(card) {
+  return !!card && (!!_cardKind(card) || !!String(card.rubric || '').trim());
+}
+function _cardRevealAllowed(card, attempt) {
+  if (!_cardNeedsAttempt(card)) return true;
+  return !!attempt && attempt.cardId === card.id && attempt.submitted === true;
+}
+// Who may set an FSRS rating without a button press: the user, or an exact deterministic check.
+// A model judgment ('ai' or anything else) may do so only after a verification step ran.
+function _autoRatingPermitted(grading, verified) {
+  return grading === 'self' || grading === 'deterministic' || verified === true;
+}
+// Provenance stored on the review row: assisted is the user's declaration or any AI help used on
+// this card while the attempt was open; verified only when the user confirmed against the
+// reference, rubric or source.
+function _attemptProvenance(attempt, card) {
+  attempt = attempt || {};
+  return { attempted: true, attempt: String(attempt.text || ''), assisted: !!(attempt.assisted || attempt.aiUsed),
+    verified: attempt.verified === true, kind: _cardKind(card) };
+}
+function _cardAttemptState(cardId) {
+  if (!S.cardAttempt || S.cardAttempt.cardId !== cardId) S.cardAttempt = { cardId: cardId, text: '', submitted: false, assisted: false, aiUsed: false, verified: false };
+  return S.cardAttempt;
+}
+function setCardAttemptText(cardId, value) { _cardAttemptState(cardId).text = String(value || ''); }
+function setCardAttemptFlag(cardId, flag, value) {
+  if (flag !== 'assisted' && flag !== 'verified') return;
+  var attempt = _cardAttemptState(cardId);
+  if (flag === 'verified' && !attempt.submitted) return;
+  attempt[flag] = !!value;
+}
+function submitCardAttempt(cardId, where) {
+  var attempt = _cardAttemptState(cardId), field = document.getElementById('card-attempt-ans');
+  if (field) attempt.text = field.value;
+  if (!attempt.text.trim()) { toast('Write an attempt first. A short "I do not recall" is an honest attempt.'); return false; }
+  attempt.submitted = true;
+  if (where === 'library') S.fcFlipped = true; else S.todayFlipped = true;
+  if (typeof _activityInteraction === 'function') _activityInteraction({}, 'reveal');
+  render();
+  return true;
+}
+function _cardAttemptFaceHTML(fc, where, metaParts) {
+  var attempt = _cardAttemptState(fc.id), kind = _cardKind(fc), id = String(fc.id).replace(/[^\w-]/g, '');
+  if (!attempt.submitted) {
+    return '<section class="card-face" aria-label="Card">'
+      + promptHTML([fc.topic ? esc(fc.topic) : '', esc(_cardKindLabel(kind))], _richText(fc.front))
+      + '<label class="field-label" for="card-attempt-ans">Your attempt</label>'
+      + '<textarea class="inp" id="card-attempt-ans" style="height:120px" oninput="setCardAttemptText(' + fc.id + ',this.value)">' + esc(attempt.text) + '</textarea>'
+      + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-assisted-' + id + '"' + (attempt.assisted ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + fc.id + ',\'assisted\',this.checked)"> I used outside help (AI, solutions or a classmate) for this attempt</label>'
+      + '<div class="actions"><button class="btn bp" onclick="submitCardAttempt(' + fc.id + ',\'' + where + '\')">Submit attempt</button>'
+      + '<span class="meta">The reference' + (fc.rubric ? ', rubric' : '') + ' and source appear after you submit.</span></div>'
+      + '</section>';
+  }
+  return '<section class="card-face" aria-label="Card">'
+    + promptHTML((metaParts || []).concat([esc(_cardKindLabel(kind))]), _richText(fc.front))
+    + answerPairHTML(attempt.text, fc.back)
+    + (String(fc.rubric || '').trim() ? noteHTML('Rubric', fc.rubric) : '')
+    + (String(fc.sourceLocator || '').trim() ? '<p class="meta">Source: ' + esc(fc.sourceLocator) + '</p>' : '')
+    + (fc.note ? noteHTML('Note', fc.note) : '')
+    + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-verified-' + id + '"' + (attempt.verified ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + fc.id + ',\'verified\',this.checked)"> I checked my attempt against the reference, rubric or source</label>'
+    + '<p class="meta">' + (attempt.assisted || attempt.aiUsed ? 'Recorded as assisted. ' : '') + 'Your rating sets the schedule; nothing is graded automatically.</p>'
+    + '</section>';
+}
 function _newSelfCard(fields, now) {
   var doc = fields.doc || '', course = doc ? _docCourse(doc) : null;
   var lib = typeof fsrsLib === 'function' ? fsrsLib() : null;
@@ -12714,7 +12801,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     if (S.tab === 'study' && !typing && S.todayActive) {
       var todayItem = S.todayQ[S.todayIdx];
       if (todayItem && todayItem.type === 'card') {
-        if (e.key === ' ') { e.preventDefault(); if (!S.todayFlipped) { S.todayFlipped = true; render(); } }
+        if (e.key === ' ') { e.preventDefault(); if (!S.todayFlipped && _cardRevealAllowed(S.cards.find(function(c) { return c.id === todayItem.id; }), S.cardAttempt)) { S.todayFlipped = true; render(); } }
         else if (S.todayFlipped) {
           if (e.key === '1') rateCard(todayItem.id, 1);
           else if (e.key === '2') rateCard(todayItem.id, 2);

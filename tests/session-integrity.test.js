@@ -9,7 +9,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
 const block = html.split('// ACTIVITY TELEMETRY BEGIN')[1].split('// ACTIVITY TELEMETRY END')[0];
 const code = block.slice(block.indexOf('\n'));
-const { grab } = require('./_grab');
+const { grab, cardTaskSource } = require('./_grab');
 let serial = 0, passed = 0;
 function storage() {
   const map = new Map();
@@ -172,6 +172,7 @@ function test(name, fn) { return Promise.resolve().then(fn).then(() => { passed+
   });
   await test('A4 revealing a library card opens a review session', () => {
     const f = fixture(), c = f.c;
+    vm.runInContext(cardTaskSource(), c); c._filteredCards = () => [];
     vm.runInContext(grab('flipCard'), c);
     c.S.fcFlipped = false; c.flipCard();
     assert.equal(c._activity.current.mode, 'review');
