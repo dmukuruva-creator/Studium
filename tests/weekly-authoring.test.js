@@ -10,7 +10,7 @@ function setup(){
   saveCards:async()=>({ok:true})};
  vm.createContext(c);
  vm.runInContext(cardTaskSource(),c);
- ['_weekLabels','_weekName','_weekScopeInfo','_scopeInfo','_docCourse','_cardInScope','_newSelfCard','_selfCardDuplicate','renderNewCardForm','openNewCard','updateNewCardPreview','saveNewCard','closeNewCard'].forEach(n=>vm.runInContext(grab(n),c));
+ ['_weekLabels','_weekName','_weekScopeInfo','_scopeInfo','_docCourse','_cardInScope','_newSelfCard','_selfCardDuplicate','renderNewCardForm','openNewCard','updateNewCardPreview','saveNewCard','closeNewCard','_returnToWeekAfterCard'].forEach(n=>vm.runInContext(grab(n),c));
  return c;
 }
 function fill(c,values){for(const [k,v] of Object.entries(values))c.fields['new-'+k]={value:v,focus(){}};c.updateNewCardPreview();}

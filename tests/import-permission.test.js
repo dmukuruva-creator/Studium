@@ -4,7 +4,7 @@ const assert = require('assert');
 const vm = require('vm');
 const { webcrypto } = require('crypto');
 const { grab } = require('./_grab');
-const funcs = ['_fileFingerprint', '_docForFile', '_docTitle', '_docShingles', '_docSameDocument', '_docUniqueName', '_docModified', '_docImportDecision', '_forgetDocCourse', '_applyDocImports', '_docCourse', '_docAiAllowed', '_aiAllowedForDocs', '_aiDenied', 'handleFiles', 'genQuiz'];
+const funcs = ['_fileFingerprint', '_docForFile', '_docTitle', '_docShingles', '_docSameDocument', '_docUniqueName', '_docModified', '_docImportDecision', '_forgetDocCourse', '_applyDocImports', '_docCourse', '_docAiAllowed', '_aiAllowedForDocs', '_aiDenied', '_isPlainObject', '_normalizeExtractWarnings', '_recordExtractWarnings', '_importSummary', 'handleFiles', 'genQuiz'];
 let ocr = 0, activity = 0;
 const c = { crypto: webcrypto, Uint8Array, S: { cfg: { visionOcr: true }, docs: [], subjects: [{ ai: 'allowed', docNames: ['lecture.pdf'] }] },
   extractFile: async () => '# Kant\nNew philosophical material',

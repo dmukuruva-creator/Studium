@@ -836,7 +836,7 @@ const S = {
   qretired: {},           // C18: Vague/Wrong decisions by question id — outlive the bank; in backups
   usageLog: [],            // C17: per-call token ledger, last 500 calls
   quantPaused: true,       // C16: quant-derived cards leave review while paused (device setting, default paused)
-  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, newCardDraft: null, readingDoc: '', coursesPanelOpen: false,
+  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, newCardDraft: null, newCardReturnWeek: '', readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
@@ -1584,7 +1584,7 @@ async function loadState() {
   _storageNoticeSync();
   S.subjects        = lsGet('sd_subjects')        || [];
   S.subjectDocKey   = lsGet('sd_subjectDocKey')   || '';
-  S.extractWarnings = lsGet('sd_extractWarnings') || [];
+  S.extractWarnings = _normalizeExtractWarnings(lsGet('sd_extractWarnings'));
   S.coverage        = lsGet('sd_coverage')        || {};
   S.quantBanks      = lsGet('sd_quantbanks')      || [];
   S.quantBankFile   = lsGet('sd_quantbankfile')   || 'problems.json';
@@ -2036,7 +2036,7 @@ function _weekQuestions(scope) {
 }
 function writeWeekCard(sectionId) {
   if (!_scopeInfo(sectionId || S.weekView).docNames.length) { toast('Add notes to this week before linking a recall card.'); return; }
-  S.sectionScope=sectionId || S.weekView; S.librarySection='cards'; openNewCard();
+  S.sectionScope=sectionId || S.weekView; S.librarySection='cards'; openNewCard(S.weekView);
 }
 function renderWeekView() {
   var info = _scopeInfo(S.weekView), rows = _weekMaterial(S.weekView), gaps = rows.filter(function(r) { return !r.questions.length; });
@@ -5258,7 +5258,7 @@ function renderUpload() {
   var extractWarnHTML = '';
   if (S.extractWarnings && S.extractWarnings.length) {
     extractWarnHTML = '<div class="note is-warn"><div class="list-head"><div><span class="kind">PDF extraction warning</span>'
-      + S.extractWarnings.map(function(w) { return '<p class="help">' + esc(w) + '</p>'; }).join('')
+      + S.extractWarnings.map(function(w) { var text = _extractWarningText(w); return text ? '<p class="help">' + esc(text) + '</p>' : ''; }).join('')
       + '</div><button class="btn bg btn-sm" onclick="S.extractWarnings=[];lsSet(\'sd_extractWarnings\',[]);render()">Dismiss</button></div>'
       + '</div>';
   }
@@ -10888,6 +10888,23 @@ function pomoTogglePanel() {
   if (S.pomoOpen && S.pomo.mode === 'focus' && !S.workDraft && S.workTasksState === 'idle') loadWorkTasks();
 }
 function pomoClosePanel() { if (S.pomoOpen) { S.pomoOpen = false; renderPomo(); } }
+// C23-T1 (B2): focus-session length, persisted in S.pomoCfg.focus. Whole minutes, 1 to 180;
+// anything else is refused rather than clamped, so a typo never silently sets a session length.
+// The bounds also appear as min/max on the input in renderPomo; tests pin the two together.
+function _pomoFocusMinutes(value) {
+  var text = String(value == null ? '' : value).trim();
+  if (!/^\d+$/.test(text)) return null;
+  var n = Number(text);
+  return n >= 1 && n <= 180 ? n : null;
+}
+function pomoSetFocusLength(value) {
+  var min = _pomoFocusMinutes(value);
+  if (min === null) { toast('Focus length must be a whole number of minutes from 1 to 180.'); renderPomo(); return; }
+  S.pomoCfg.focus = min; savePomo();
+  // A bound or running session keeps the length it started with; only the idle focus timer resets.
+  if (S.pomo.mode === 'focus' && !S.pomo.running && !S.workDraft) S.pomo.remainingMs = _pomoDuration('focus');
+  renderPomo();
+}
 function pomoToggleSound() { S.pomoCfg.sound = !S.pomoCfg.sound; savePomo(); renderPomo(); }
 // ---- render ----
 function _pomoColor(mode) { return mode === 'focus' ? 'var(--accent)' : mode === 'short' ? 'var(--text-2)' : 'var(--text-2)'; }
@@ -10944,6 +10961,7 @@ function renderPomo() {
         : S.workTasksState === 'error' ? '<span class="ink-warn">' + esc(S.workTasksError) + '</span> <button class="btn bg btn-sm" onclick="loadWorkTasks(true)">Retry</button>'
         : (S.workTasks.length ? S.workTasks.length + ' dispatched task' + (S.workTasks.length === 1 ? '' : 's') + ' available' : 'Use an ad-hoc binding');
       workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:12px;margin-top:8px;text-align:left">'
+        + '<label class="study-label mb-8" for="pomo-focus-len">Focus length (minutes)<input class="inp" id="pomo-focus-len" type="number" min="1" max="180" step="1" value="' + (S.pomoCfg.focus || 25) + '" onchange="pomoSetFocusLength(this.value)"></label>'
         + '<p class="sh mb-8">Bind focus to work</p>'
         + '<select class="inp mb-6" id="work-task-select" onchange="workSelectTask()">' + taskOpts + '</select>'
         + '<input class="inp mb-6" id="work-task" maxlength="500" placeholder="Task">'
@@ -11546,11 +11564,19 @@ function _applyDocImports(docs, incomingList) {
   return { docs: out, notes: notes, imported: imported };
 }
 
+// C23-T1 (B5): the plain confirmation shown after an import. poor = [{ file, pages }] for files
+// whose poorly read pages were kept as extracted; notes = duplicate/version notes from the import.
+function _importSummary(count, poor, notes) {
+  var msg = 'Imported ' + count + ' document' + (count === 1 ? '' : 's') + '.';
+  var pages = (poor || []).reduce(function(n, p) { return n + (+p.pages || 0); }, 0);
+  if (pages) msg += ' ' + pages + ' page' + (pages === 1 ? '' : 's') + ' in ' + poor.length + ' file' + (poor.length === 1 ? '' : 's') + ' read poorly; see the warning in Library.';
+  return msg + (notes && notes.length ? ' ' + notes.join(' ') : '');
+}
 async function handleFiles(files) {
   if (typeof _protectedStoreNames === 'function' && _protectedStoreNames('docs').length) {
     toast('Documents are protected until Studium reloads, so an import would not be kept — see the notice at the top.'); return;
   }
-  var warnings = [];
+  var warnings = [], poorPages = [];
   var results = await Promise.all(Array.from(files).map(async function(f) {
     var text = '';
     var fingerprint = /\.pdf$/i.test(f.name) ? await _fileFingerprint(f) : '';
@@ -11584,15 +11610,15 @@ async function handleFiles(files) {
             warnings.push(f.name + ': vision OCR applied to ' + Object.keys(ocrResults).length + ' page(s).');
             } finally { if (pdf2.destroy) await pdf2.destroy(); }
           } else {
-            text = be.clean;
+            text = be.clean; poorPages.push({ file: f.name, pages: be.badPages.length });
             warnings.push(f.name + ': pages ' + be.badPages.join(', ') + ' of ' + be.total + ' could not be read by vision OCR either — paste the text manually for best results.');
           }
         } catch(ocrErr) {
-          text = be.clean;
+          text = be.clean; poorPages.push({ file: f.name, pages: be.badPages.length });
           warnings.push(f.name + ': vision OCR failed (' + ocrErr.message + ') — paste text manually for best results.');
         }
       } else {
-        text = be.clean;
+        text = be.clean; poorPages.push({ file: f.name, pages: be.badPages.length });
         warnings.push(f.name + ': pages ' + be.badPages.join(', ') + ' of ' + be.total + ' read poorly (scanned/image PDF?). OCR requires this exact file to be imported into an AI-allowed course first: review its course in Library, then re-import the same file with vision OCR enabled, or paste text manually.');
       }
     }
@@ -11601,13 +11627,10 @@ async function handleFiles(files) {
   var applied = _applyDocImports(S.docs, results);
   setDocs(applied.docs);
   var importSaved=await saveDocs();
-  if (importSaved && importSaved.ok) _weekBeginIntake(applied.imported);
-  else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.');
-  if (applied.notes.length) toast(applied.notes.join(' '));
-  if (warnings.length) {
-    S.extractWarnings = (S.extractWarnings || []).concat(warnings);
-    lsSet('sd_extractWarnings', S.extractWarnings);
-  }
+  _recordExtractWarnings(warnings);
+  // One toast, so a later one cannot hide an earlier one: a storage failure outranks the summary.
+  if (importSaved && importSaved.ok) { _weekBeginIntake(applied.imported); toast(_importSummary(applied.imported.length, poorPages, applied.notes)); }
+  else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.' + (applied.notes.length ? ' ' + applied.notes.join(' ') : ''));
   render();
 }
 
@@ -12153,6 +12176,29 @@ function _requireObjectItems(data, field, identityField) {
   });
 }
 
+// C23-T1 (B1): extraction warnings are stored as objects { text }. Until cycle 23 the import path
+// stored bare strings while restore demanded objects, so a backup taken after any import with
+// poorly read pages was refused. Strings are the legacy shape: accepted at boot and on restore and
+// normalised to { text }. Anything that is neither a string nor a plain object is still refused.
+function _normalizeExtractWarnings(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(function(w) { return typeof w === 'string' ? { text: w } : w; }).filter(_isPlainObject);
+}
+function _extractWarningText(w) {
+  if (typeof w === 'string') return w;
+  return w && typeof w.text === 'string' ? w.text : '';
+}
+function _requireExtractWarnings(data) {
+  data.extractWarnings.forEach(function(item) {
+    if (typeof item !== 'string' && !_isPlainObject(item)) throw new Error('Backup field "extractWarnings" must contain objects');
+  });
+}
+function _recordExtractWarnings(warnings) {
+  if (!warnings || !warnings.length) return;
+  S.extractWarnings = _normalizeExtractWarnings(S.extractWarnings).concat(_normalizeExtractWarnings(warnings));
+  lsSet('sd_extractWarnings', S.extractWarnings);
+}
+
 function _makeBackupData() {
   if (typeof _activityTick === 'function') _activityTick();
   return {
@@ -12201,7 +12247,7 @@ function _normalizeBackupData(data) {
       throw new Error('Backup identity fields must be strings');
     }
     _requireObjectItems(data, 'subjects');
-    _requireObjectItems(data, 'extractWarnings');
+    _requireExtractWarnings(data);
     _requireObjectItems(data, 'quantBanks');
     _requireObjectItems(data, 'quantLog');
     _requireObjectItems(data, 'speedLog');
@@ -12258,7 +12304,7 @@ function _normalizeBackupData(data) {
     docs: data.docs, cards: data.cards, cmap: data.cmap || null, hist: hist,
     subjects: Array.isArray(data.subjects) ? data.subjects : [],
     subjectDocKey: typeof data.subjectDocKey === 'string' ? data.subjectDocKey : '',
-    extractWarnings: Array.isArray(data.extractWarnings) ? data.extractWarnings : [],
+    extractWarnings: _normalizeExtractWarnings(data.extractWarnings),
     coverage: _isPlainObject(data.coverage) ? data.coverage : {},
     quantBanks: Array.isArray(data.quantBanks) ? data.quantBanks : [],
     quantBankFile: typeof data.quantBankFile === 'string' ? data.quantBankFile : 'problems.json',
@@ -12455,8 +12501,9 @@ function _cardsProtectedToast() {
   toast('Cards are protected until Studium reloads, so a new card would not be kept — see the notice at the top.');
   return true;
 }
-function openNewCard() {
+function openNewCard(returnWeek) {
   if (_cardsProtectedToast()) return;
+  S.newCardReturnWeek = typeof returnWeek === 'string' ? returnWeek : '';
   if (S.newCardDraft && !S.newCardDraft.dirty && !S.newCardDraft.saving) S.newCardDraft=null;
   else if (S.newCardDraft && S.newCardDraft.dirty) toast('Resuming your unfinished card draft. Save or discard it before starting another.');
   S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus();
@@ -12464,7 +12511,15 @@ function openNewCard() {
 function closeNewCard(discard) {
   if (S.newCardDraft && S.newCardDraft.saving) return;
   if (discard) { if (!confirm('Discard this unsaved card draft?')) return; S.newCardDraft=null; }
-  S.newCardOpen = false; if (S.weekView) S.sectionScope='all'; render();
+  S.newCardOpen = false; if (S.weekView) S.sectionScope='all';
+  _returnToWeekAfterCard(); render();
+}
+// C23-T1 (B4): a card started from a week view returns the user to that week, not the Flashcards list.
+function _returnToWeekAfterCard() {
+  var week = S.newCardReturnWeek; S.newCardReturnWeek = '';
+  if (!week) return false;
+  S.weekView = week; S.readingDoc = ''; S.sectionScope = 'all'; S.tab = 'library'; S.librarySection = 'docs';
+  return true;
 }
 function renderNewCardForm() {
   var scope = _scopeInfo(), scopedCourse = scope.type === 'subject' ? scope.scope.slice(5) : scope.courseId || '';
@@ -12624,6 +12679,8 @@ async function saveNewCard() {
   }
   // Keep any edits made while the durable save was in flight.
   if (S.newCardDraft===draft && JSON.stringify(draft)===submitted) S.newCardDraft=null;
+  // From a week view, a saved card (with no edits left pending) closes the form and returns to the week.
+  if (S.newCardReturnWeek && !S.newCardDraft) { S.newCardOpen=false; _returnToWeekAfterCard(); render(); toast(draft.weekScope ? 'Card added to this week\'s practice — it is due for review now.' : 'Card added — it is due for review now.'); return; }
   render(); toast('Card added — it is due for review now.');
   var f = document.getElementById('new-front'); if (f) f.focus();
 }

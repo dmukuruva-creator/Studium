@@ -82,6 +82,7 @@ node tests/c20-audit.test.js     # cycle 20 regression pins
 node tests/c21-audit.test.js     # cycle 21 regression pins
 node tests/c21-presentation.test.js # guide headings, scope picker, Settings
 node tests/c22-navigation.test.js # Today, archive, keyboard controls, PDF lease retirement
+node tests/c23-daily.test.js     # daily-use blockers: backup restore after poor pages, focus length, week return, import confirmation — 19
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
