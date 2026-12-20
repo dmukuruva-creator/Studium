@@ -106,6 +106,10 @@ the local proxy. Scripts still need `'unsafe-inline'` because the app's handlers
 PDF.js decoders for scanned pages (JBIG2, JPEG 2000) are WebAssembly and run in the PDF.js
 worker, so the policy needs no `'wasm-unsafe-eval'` (checked in a browser on 2026-12-20).
 
+**Theme capture.** Writes to `Quant_Themes.tex` happen one at a time and replace the file
+atomically, so concurrent captures are all kept and a crash cannot leave a truncated file. A
+theme name is written on one line.
+
 ### Which surface am I looking at?
 
 The source launcher and a generated app bundle run different copies of the code; each says

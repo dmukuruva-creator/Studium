@@ -19,7 +19,9 @@ import re
 import secrets
 import socket
 import ssl
+import stat
 import subprocess
+import tempfile
 import threading
 from datetime import date, datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -479,6 +481,44 @@ def _latex_escape(s: str) -> str:
         "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
     }
     return "".join(repl.get(c, c) for c in s if c == "\n" or ord(c) >= 32)
+
+
+def _single_line(s: str) -> str:
+    """Collapse every run of whitespace (CR, LF, tabs, Unicode line separators) to one space (C24-T5, F5).
+
+    A theme name goes inside \\section{...}; a line break there ends the paragraph inside the
+    macro argument and the refresher stops compiling."""
+    return " ".join(s.split())
+
+
+def _atomic_replace_text(path: str, text: str) -> None:
+    """Write text to a temporary file beside the target, fsync it, then os.replace (C24-T5, F4).
+
+    A reader sees the old file or the new one, never a truncated one, and a crash or full disk
+    leaves the old file intact. A symlinked target is resolved so the link itself survives."""
+    target = os.path.realpath(path)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".studium-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        try:
+            os.chmod(tmp, stat.S_IMODE(os.stat(target).st_mode))
+        except OSError:
+            pass
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+# One writer at a time: the read-modify-write of Quant_Themes.tex lost acknowledged stubs
+# under concurrent POSTs (threat review F4).
+_THEMES_LOCK = threading.Lock()
 
 
 def _theme_stub(name: str, note: str, today: str) -> str:
@@ -995,13 +1035,15 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         raw = self._read_body_capped()
         if raw is None:
             return  # 413 already sent
-        try:
-            payload = json.loads(raw or b"{}")
-        except json.JSONDecodeError:
-            self._send_json(400, {"error": "Invalid JSON"})
+        payload = self._json_object(raw)
+        if payload is None:
+            return  # 400 already sent
+        name, note = payload.get("name"), payload.get("note")
+        if not all(v is None or isinstance(v, str) for v in (name, note)):
+            self._send_json(400, {"error": "Theme name and note must be strings"})
             return
-        name = (payload.get("name") or "").strip()
-        note = (payload.get("note") or "").strip()
+        name = _single_line(name or "")
+        note = (note or "").strip()
         if not name:
             self._send_json(400, {"error": "Missing theme name"})
             return
@@ -1009,6 +1051,11 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {"error": "Theme name or note too long"})
             return
 
+        with _THEMES_LOCK:
+            self._insert_theme(name, note, datetime.date.today().isoformat())
+
+    def _insert_theme(self, name: str, note: str, today: str):
+        """Read, check and atomically rewrite the themes file; the caller holds _THEMES_LOCK."""
         path = QUANT_THEMES_PATH
         if not os.path.exists(path) or not os.path.isfile(path):
             self._send_json(404, {"error": "Themes file not found", "path": path})
@@ -1030,11 +1077,10 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if idx < 0:
             self._send_json(422, {"error": "Themes file has no \\end{document} to insert before"})
             return
-        stub = _theme_stub(name, note, datetime.date.today().isoformat())
+        stub = _theme_stub(name, note, today)
         new_text = text[:idx] + stub + text[idx:]
         try:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(new_text)
+            _atomic_replace_text(path, new_text)
         except Exception as exc:  # noqa: BLE001
             self._send_json(500, {"error": str(exc)})
             return
@@ -1101,12 +1147,9 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         raw = self._read_body_capped()
         if raw is None:
             return  # 413 already sent
-        body = raw.decode("utf-8")
-        try:
-            payload = json.loads(body or "{}")
-        except json.JSONDecodeError:
-            self._send_json(400, {"error": "Invalid JSON"})
-            return
+        payload = self._json_object(raw)
+        if payload is None:
+            return  # 400 already sent
 
         value = payload.get("value", "")
         if value is None:
@@ -1219,6 +1262,21 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
+    def _json_object(self, raw: bytes):
+        """Parse a request body that must be a JSON object; on anything else send 400 and return None.
+
+        A list, a string, invalid UTF-8 or pathologically nested JSON used to raise inside the
+        handler and drop the connection with no reply (threat review F6)."""
+        try:
+            payload = json.loads(raw or b"{}")
+        except (ValueError, RecursionError):  # JSONDecodeError and UnicodeDecodeError are ValueErrors
+            self._send_json(400, {"error": "Invalid JSON"})
+            return None
+        if not isinstance(payload, dict):
+            self._send_json(400, {"error": "Request body must be a JSON object"})
+            return None
+        return payload
+
     def _handle_proxy(self):
         parts = self.path.split("/", 2)
         if len(parts) < 3 or not parts[2]:
@@ -1229,11 +1287,9 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         raw_body = self._read_body_capped()
         if raw_body is None:
             return  # 413 already sent
-        try:
-            payload = json.loads(raw_body or b"{}")
-        except json.JSONDecodeError:
-            self._send_json(400, {"error": "Invalid JSON"})
-            return
+        payload = self._json_object(raw_body)
+        if payload is None:
+            return  # 400 already sent
 
         try:
             target_url, target_headers, fwd_body = self._build_target(provider, payload)
@@ -1278,6 +1334,8 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             if not key:
                 raise LookupError("No Google API key configured — add it in Settings")
             model_id = payload.pop("_model", "")
+            if not isinstance(model_id, str):
+                raise ValueError("_model must be a string")
             if not model_id:
                 raise ValueError("Missing _model field for Google provider")
             url = (
@@ -1288,7 +1346,10 @@ class StudiumHandler(SimpleHTTPRequestHandler):
 
         if provider == "openai-compatible":
             key = keychain_get("openaiCompatibleKey")
-            base_url = payload.pop("_base_url", "").rstrip("/")
+            base_url = payload.pop("_base_url", "")
+            if not isinstance(base_url, str):
+                raise ValueError("_base_url must be a string")
+            base_url = base_url.rstrip("/")
             if not base_url:
                 raise ValueError("Missing _base_url in request body for openai-compatible provider")
             if not base_url.endswith("/chat/completions"):

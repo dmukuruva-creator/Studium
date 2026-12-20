@@ -172,6 +172,9 @@ bundle) and regular files whose real path is inside `vendor/`. Everything else i
 is listed, and any dot-segment path (`.git`, `.cycle`, `.claude`) is refused. A new asset the page
 loads must live under `vendor/`. Every response carries `nosniff` and `X-Frame-Options: DENY`; HTML
 carries the CSP in `CONTENT_SECURITY_POLICY` (`connect-src 'self'`, `frame-ancestors 'none'`).
+`POST /quant/themes` writes under one lock with a temp file and `os.replace`, so a reader never sees a
+partial file; theme names are reduced to one line. A JSON body that is not an object, or has a
+wrongly typed field, gets a 400 JSON reply on `/quant/themes`, `/proxy/*` and `/keychain/*` (C24-T5).
 Every API route above needs the per-launch `studium_token` cookie, which the page response
 (`studium.html` or the bundle's `index.html`, 200 or 304) sets; without it the answer is 403
 (C24-T3). `/health` stays open for the launcher. Python tests get the cookie with

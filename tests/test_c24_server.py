@@ -94,7 +94,14 @@ app.run_security = fake_security
 app.subprocess = types.SimpleNamespace(Popen=FakePopen, run=None, CompletedProcess=subprocess.CompletedProcess)
 app.StudiumHandler._forward = fake_forward
 
-server = app.ThreadingHTTPServer(("127.0.0.1", PORT), app.StudiumHandler)
+class PinServer(app.ThreadingHTTPServer):
+    # The production backlog is the stdlib default of 5 (threat review F9, deferred to BACKLOG): eleven
+    # simultaneous connects can be reset before the handler runs. The F4 pins test the themes
+    # write path, not the backlog, so the test server takes a deeper queue.
+    request_queue_size = 64
+
+
+server = PinServer(("127.0.0.1", PORT), app.StudiumHandler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 HOST = "127.0.0.1:%d" % PORT
 ORIGIN = "http://" + HOST
@@ -335,6 +342,102 @@ try:
             bad_assets[ref] = (st, hh.get("content-type"))
     control("T4 every asset the page loads (%d: scripts, modules, CSS, fonts, Wasm) is served with its type" % len(refs),
             not bad_assets and len(refs) > 20, bad_assets)
+
+    # ══ T5 (F4, F5, F6): themes writes and payload types ════════════════════
+    post_hdrs = {"Cookie": COOKIE, "Origin": ORIGIN}
+    THEMES.write_text(THEMES_BASE)
+    inode = THEMES.stat().st_ino
+    s, _, b = request("POST", "/quant/themes", {"name": "Atomic probe"}, post_hdrs)
+    pin("T5/F4 a themes write is an atomic replace (new inode), not an in-place truncate",
+        s == 200 and THEMES.stat().st_ino != inode and "Atomic probe" in THEMES.read_text(), (s, b[:120]))
+
+    partial, results = [], []
+    for round_no in range(3):
+        stop = threading.Event()
+
+        def reader():
+            while not stop.is_set():
+                st, _, body = request("GET", "/quant/themes", headers={"Cookie": COOKIE})
+                text = json.loads(body).get("text", "") if st == 200 else ""
+                if not (text.startswith("\\documentclass") and text.rstrip().endswith("\\end{document}")):
+                    partial.append((st, len(text)))
+
+        readers = [threading.Thread(target=reader) for _ in range(3)]
+        for t in readers:
+            t.start()
+        names = ["Race%d_%d" % (round_no, i) for i in range(8)]
+        out = {}
+
+        def post(n):
+            out[n] = request("POST", "/quant/themes", {"name": n}, post_hdrs)
+
+        writers = [threading.Thread(target=post, args=(n,)) for n in names]
+        for t in writers:
+            t.start()
+        for t in writers:
+            t.join()
+        stop.set()
+        for t in readers:
+            t.join()
+        text = THEMES.read_text()
+        results.append({"statuses": sorted(str(out[n][0]) for n in names),
+            "acked": sum(1 for n in names if out[n][0] == 200 and json.loads(out[n][2] or b"{}").get("added") is True),
+            "stubs": sum(1 for n in names if "\\section{Theme --- %s}" % n.replace("_", "\\_") in text),
+        })
+    pin("T5/F4 8 concurrent POSTs give 8 acknowledged writes and 8 stubs (3 rounds)",
+        all(r["acked"] == 8 and r["stubs"] == 8 for r in results), results)
+    pin("T5/F4 a concurrent GET never sees a partial themes file", not partial, partial[:5])
+
+    THEMES.write_text(THEMES_BASE)  # a clean file: the F5 stub is the only one
+    s, _, b = request("POST", "/quant/themes", {"name": "Break\n\nOut\r\nNow", "note": "Line one.\n\nLine two."}, post_hdrs)
+    text = THEMES.read_text()
+    pin("T5/F5 a name with CR/LF becomes one line inside \\section{}",
+        s == 200 and "\\section{Theme --- Break Out Now}" in text and "Break\n" not in text, (s, b[:120]))
+    pdflatex = shutil.which("pdflatex") or ("/Library/TeX/texbin/pdflatex" if os.path.exists("/Library/TeX/texbin/pdflatex") else None)
+    if pdflatex:
+        small = SCRATCH / "compile"
+        small.mkdir()
+        doc = THEMES.read_text()
+        start = doc.index("% ===== Theme captured")
+        preamble = doc[:doc.index("\\begin{document}") + len("\\begin{document}\n")]
+        (small / "t.tex").write_text(preamble + doc[start:] if "Break" in doc[start:] else preamble)
+        res = subprocess.run([pdflatex, "-interaction=nonstopmode", "-halt-on-error", "t.tex"], cwd=small,
+                             capture_output=True, text=True, timeout=120)
+        pin("T5/F5 the themes file with the newline stub compiles with pdflatex", res.returncode == 0, res.stdout[-400:])
+    else:
+        print("note: pdflatex not found; the compile pin was skipped")
+    control("T5/F5 LaTeX escaping is kept for names",
+            request("POST", "/quant/themes", {"name": "P&L 100% {x}_1"}, post_hdrs)[0] == 200
+            and "\\section{Theme --- P\\&L 100\\% \\{x\\}\\_1}" in THEMES.read_text())
+
+    bad_bodies = [
+        ("/quant/themes", b"[1]"), ("/quant/themes", b'"x"'), ("/quant/themes", b"null"), ("/quant/themes", b"5"),
+        ("/quant/themes", b'{"name":5}'), ("/quant/themes", b'{"name":"ok","note":["x"]}'),
+        ("/quant/themes", b"\xff\xfe"), ("/quant/themes", b"[" * 100000),
+        ("/proxy/openai-compatible", b"[]"), ("/proxy/openai-compatible", b'{"_base_url":5}'),
+        ("/proxy/anthropic", b"[]"), ("/proxy/openai", b'"x"'), ("/proxy/google", b"[1]"),
+        ("/proxy/anthropic", b"\xff"), ("/keychain/anthropicKey", b"[]"),
+    ]
+    forwarded = len(SIDE["forward"])
+    replies = {}
+    for path, body in bad_bodies:
+        st, hh, payload = request("POST", path, headers=post_hdrs, raw=body)
+        is_json = (hh.get("content-type") or "").startswith("application/json") and "error" in json.loads(payload or b"{}")
+        replies[path + " " + body[:20].decode("latin-1")] = (st, is_json)
+    pin("T5/F6 a non-object or wrongly typed JSON body gets a 400 JSON reply, not a dropped connection",
+        all(v == (400, True) for v in replies.values()), {k: v for k, v in replies.items() if v != (400, True)})
+    real_get = app.keychain_get
+    app.keychain_get = lambda field: "test-key-not-real"
+    try:
+        st, _, payload = request("POST", "/proxy/google", {"_model": 5, "contents": []}, post_hdrs)
+    finally:
+        app.keychain_get = real_get
+    pin("T5/F6 /proxy/google with a non-string _model gets 400", st == 400, (st, payload[:120]))
+    pin("T5/F6 no malformed body reached the upstream forward", len(SIDE["forward"]) == forwarded, SIDE["forward"])
+    forwarded = len(SIDE["forward"])
+    control("T5/F6 a well-formed proxy body still reaches the forward",
+            request("POST", "/proxy/openai-compatible", {"_base_url": "https://127.0.0.1:9/v1", "messages": []},
+                    post_hdrs)[0] == 200 and len(SIDE["forward"]) == forwarded + 1)
 
 finally:
     server.shutdown()
