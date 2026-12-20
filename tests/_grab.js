@@ -57,4 +57,13 @@ function economySource(src = SRC) {
     + ECONOMY_HELPERS.map((n) => grab(n, src)).join('');
 }
 
-module.exports = { SRC, grab, economySource };
+// C23-T2: the card task-metadata vocabulary and helpers that the card editor, the new-card
+// form and _newSelfCard call. Fixtures that load those functions load these with them.
+const CARD_TASK_HELPERS = ['_cardKind', '_cardKindLabel', '_applyCardTaskFields', '_cardKindOptions'];
+function cardTaskSource(src = SRC) {
+  const m = /\nvar CARD_KINDS = [^\n]*\n/.exec(src);
+  if (!m) throw new Error('Could not find CARD_KINDS in studium.html');
+  return m[0] + CARD_TASK_HELPERS.map((n) => grab(n, src)).join('');
+}
+
+module.exports = { SRC, grab, economySource, cardTaskSource };

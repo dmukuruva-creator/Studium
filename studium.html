@@ -5439,6 +5439,12 @@ function renderCards() {
       + '<textarea class="inp ta-m" id="edit-back">' + esc(fc.back) + '</textarea>'
       + '<label class="field-label" for="edit-note">Note (optional)</label>'
       + '<textarea class="inp ta-s" id="edit-note">' + esc(fc.note || '') + '</textarea>'
+      + '<label class="field-label" for="edit-kind">Task kind</label>'
+      + '<select class="inp" id="edit-kind">' + _cardKindOptions(_cardKind(fc)) + '</select>'
+      + '<label class="field-label" for="edit-locator">Where in the source (optional)</label>'
+      + '<input class="inp" id="edit-locator" maxlength="120" value="' + esc(fc.sourceLocator || '') + '" placeholder="e.g. Notebook p. 12">'
+      + '<label class="field-label" for="edit-rubric">Rubric (optional; shown only after an attempt)</label>'
+      + '<textarea class="inp ta-s" id="edit-rubric">' + esc(fc.rubric || '') + '</textarea>'
       + '<div class="row tight">'
       + '<button class="btn bp" onclick="saveCardEdit(' + fc.id + ')">Save</button>'
       + '<button class="btn bg" onclick="cancelCardEdit()">Cancel</button>'
@@ -12380,7 +12386,7 @@ function closeNewCard(discard) {
 function renderNewCardForm() {
   var scope = _scopeInfo(), scopedCourse = scope.type === 'subject' ? scope.scope.slice(5) : scope.courseId || '';
   if (!scopedCourse && scope.docNames.length===1) scopedCourse=(_docCourse(scope.docNames[0])||{}).id||'';
-  if (!S.newCardDraft) S.newCardDraft={dirty:false,front:'',back:'',note:'',doc:scope.type !== 'all' && scope.docNames.length===1 ? scope.docNames[0] : '',course:scopedCourse,locator:scope.section ? scope.section.path : '',section:scope.section ? scope.section.id : '',weekScope:scope.type==='week' ? scope.scope : S.weekView && scope.type==='section' && _scopeInfo(S.weekView).docNames.includes(scope.docNames[0]) ? S.weekView : ''};
+  if (!S.newCardDraft) S.newCardDraft={dirty:false,front:'',back:'',note:'',kind:'',rubric:'',doc:scope.type !== 'all' && scope.docNames.length===1 ? scope.docNames[0] : '',course:scopedCourse,locator:scope.section ? scope.section.path : '',section:scope.section ? scope.section.id : '',weekScope:scope.type==='week' ? scope.scope : S.weekView && scope.type==='section' && _scopeInfo(S.weekView).docNames.includes(scope.docNames[0]) ? S.weekView : ''};
   var draft=S.newCardDraft, week=draft.weekScope ? _scopeInfo(draft.weekScope) : null;
   var docs=S.docs.filter(function(d){return !week || week.docNames.includes(d.name);});
   var docOpts = '<option value="">' + (week ? 'Choose a document for this week' : 'No document') + '</option>' + docs.map(function(d) { return '<option value="' + esc(d.name) + '"' + (draft.doc === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('');
@@ -12396,25 +12402,54 @@ function renderNewCardForm() {
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:10px">'
     + '<label class="study-label">Source document<select class="inp" id="new-doc" onchange="updateNewCardPreview()">' + docOpts + '</select></label>'
     + '<label class="study-label">Course<select class="inp" id="new-course" onchange="updateNewCardPreview()">' + courseOpts + '</select></label>'
-    + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" oninput="updateNewCardPreview()" value="' + esc(draft.locator) + '" placeholder="e.g. D&amp;F §1.4, p. 34"></label></div>'
+    + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" oninput="updateNewCardPreview()" value="' + esc(draft.locator) + '" placeholder="e.g. D&amp;F §1.4, p. 34"></label>'
+    + '<label class="study-label">Task kind<select class="inp" id="new-kind" onchange="updateNewCardPreview()">' + _cardKindOptions(draft.kind || '') + '</select></label></div>'
+    + label('Rubric (optional; shown only after your attempt)') + '<textarea class="inp" id="new-rubric" style="height:56px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. States every hypothesis; quantifiers in the right order.">' + esc(draft.rubric || '') + '</textarea>'
     + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--hairline);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--text-2)">' + (draft.front || draft.back ? '<p><strong>Front:</strong> ' + _mathNormalize(draft.front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(draft.back) + '</p>' : 'Preview appears here.') + '</div>'
     + '<div class="row gap-8"><button class="btn bp" onclick="saveNewCard()"' + (draft.saving ? ' disabled' : '') + '>Add card</button><button class="btn bg" onclick="closeNewCard()">Done · keep draft</button><button class="btn bg" onclick="closeNewCard(true)">Discard draft</button></div></div>';
 }
 function updateNewCardPreview() {
-  if (S.newCardDraft) ['front','back','note','doc','course','locator'].forEach(function(key){var field=document.getElementById('new-'+key);if(field && S.newCardDraft[key]!==field.value) { S.newCardDraft.dirty=true; S.newCardDraft[key]=field.value; }});
+  if (S.newCardDraft) ['front','back','note','doc','course','locator','kind','rubric'].forEach(function(key){var field=document.getElementById('new-'+key);if(field && S.newCardDraft[key]!==field.value) { S.newCardDraft.dirty=true; S.newCardDraft[key]=field.value; }});
   var el = document.getElementById('new-preview'); if (!el) return;
   var front = (document.getElementById('new-front') || {}).value || '', back = (document.getElementById('new-back') || {}).value || '';
   el.innerHTML = '<p><strong>Front:</strong> ' + _mathNormalize(front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(back) + '</p>';
   if (window.renderMathInElement) { try { renderStudyMath(el); } catch (e) {} }
+}
+// C23-T2: optional task metadata on any card. Absent fields mean an untyped card, so every
+// earlier card stays valid unchanged; FSRS state is never touched by these fields.
+var CARD_KINDS = [['definition', 'Definition'], ['proof', 'Proof'], ['example', 'Example or counterexample'], ['application', 'Application']];
+function _cardKind(card) {
+  var k = card && card.kind;
+  return CARD_KINDS.some(function(x) { return x[0] === k; }) ? k : '';
+}
+function _cardKindLabel(kind) {
+  var hit = CARD_KINDS.find(function(x) { return x[0] === kind; });
+  return hit ? hit[1] : 'Untyped';
+}
+// Returns a new card with kind, sourceLocator and rubric set from fields. Empty values are
+// removed only if the card had the key already; an untouched legacy card gains no keys.
+function _applyCardTaskFields(card, fields) {
+  var out = Object.assign({}, card);
+  var kind = CARD_KINDS.some(function(x) { return x[0] === fields.kind; }) ? fields.kind : '';
+  if (kind) out.kind = kind; else delete out.kind;
+  ['sourceLocator', 'rubric'].forEach(function(key) {
+    var value = String(fields[key] == null ? '' : fields[key]).trim();
+    if (value || Object.prototype.hasOwnProperty.call(card, key)) out[key] = value;
+  });
+  return out;
+}
+function _cardKindOptions(selected) {
+  return '<option value="">Untyped</option>' + CARD_KINDS.map(function(x) { return '<option value="' + x[0] + '"' + (x[0] === selected ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('');
 }
 function _newSelfCard(fields, now) {
   var doc = fields.doc || '', course = doc ? _docCourse(doc) : null;
   var lib = typeof fsrsLib === 'function' ? fsrsLib() : null;
   var candidates=typeof studySections==='function' ? studySections().filter(function(s){return s.doc===doc && (s.path===fields.locator || s.title===fields.locator);}) : [];
   var sec=candidates.find(function(s){return s.id===fields.section;}) || (candidates.length===1?candidates[0]:null);
-  return { id: now, authored: 'self', front: fields.front.trim(), back: fields.back.trim(), note: (fields.note || '').trim(),
+  var card = { id: now, authored: 'self', front: fields.front.trim(), back: fields.back.trim(), note: (fields.note || '').trim(),
     sourceDoc: doc, sourceSection: sec?sec.title:'', sourceSectionId:sec?sec.id:'', sourceLocator: (fields.locator || '').trim(),
     courseId: course ? course.id : (fields.course || ''), typed: false, fsrs: lib ? lib.createEmptyCard() : null };
+  return _applyCardTaskFields(card, { kind: fields.kind, sourceLocator: card.sourceLocator, rubric: fields.rubric });
 }
 function _selfCardDuplicate(cards, front) {
   // Exact text, whitespace- and case-insensitive: maths and Greek letters are content ($f'(x)$ ≠ $f(x)$).
@@ -12477,9 +12512,12 @@ function saveCardEdit(id) {
   var front = (document.getElementById('edit-front') || {}).value || '';
   var back  = (document.getElementById('edit-back')  || {}).value || '';
   var note  = (document.getElementById('edit-note')  || {}).value || '';
+  var task = { kind: (document.getElementById('edit-kind') || {}).value || '',
+    sourceLocator: (document.getElementById('edit-locator') || {}).value || '',
+    rubric: (document.getElementById('edit-rubric') || {}).value || '' };
   if (!front.trim() || !back.trim()) { toast('Front and back are required.'); return; }
   S.cards = S.cards.map(function(c) {
-    return c.id === id ? Object.assign({}, c, { front: front.trim(), back: back.trim(), note: note.trim() }, _isQuantCard(c) ? { origin: 'quant' } : {}) : c;
+    return c.id === id ? _applyCardTaskFields(Object.assign({}, c, { front: front.trim(), back: back.trim(), note: note.trim() }, _isQuantCard(c) ? { origin: 'quant' } : {}), task) : c;
   });
   S.editingCardId = null;
   saveCards(); render();

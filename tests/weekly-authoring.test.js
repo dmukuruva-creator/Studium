@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert'),vm=require('vm');
-const {grab}=require('./_grab');
+const {grab,cardTaskSource}=require('./_grab');
 function setup(){
  const fields={},messages=[];
  const c={S:{docs:[{name:'a',weeks:['3']},{name:'b',weeks:['3']},{name:'other',weeks:['4']}],subjects:[{id:'m',name:'Math',docNames:['a','b','other']}],cards:[],sectionScope:'wk:m:3',weekView:'wk:m:3'},
@@ -9,6 +9,7 @@ function setup(){
   studySections:()=>[],activeSubjects:()=>c.S.subjects,_sectionForSource:()=>null,_cardsProtectedToast:()=>false,
   saveCards:async()=>({ok:true})};
  vm.createContext(c);
+ vm.runInContext(cardTaskSource(),c);
  ['_weekLabels','_weekName','_weekScopeInfo','_scopeInfo','_docCourse','_cardInScope','_newSelfCard','_selfCardDuplicate','renderNewCardForm','openNewCard','updateNewCardPreview','saveNewCard','closeNewCard'].forEach(n=>vm.runInContext(grab(n),c));
  return c;
 }

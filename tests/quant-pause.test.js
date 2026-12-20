@@ -3,7 +3,7 @@
 // C16 — Quant pause. Quant-derived cards leave every review path while paused, and pausing
 // never touches their FSRS state, suspensions, banks or logs (David, 2026-09-27).
 const assert = require('assert'), vm = require('vm'), fs = require('fs'), path = require('path');
-const { grab } = require('./_grab');
+const { grab, cardTaskSource } = require('./_grab');
 const html = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
 
 const TODAY = new Date().toISOString();
@@ -116,6 +116,7 @@ function extra(c) {
   c.saveCards = () => {}; c._stampSourceIdentity = (d) => d; c.fsrsLib = () => null;
   c._normalizeFront = (f) => String(f).trim().toLowerCase();
   c.document = { getElementById: (id) => ({ 'edit-front': { value: 'Front' }, 'edit-back': { value: 'Back' }, 'edit-note': { value: 'my own note now' } })[id] || null };
+  vm.runInContext(cardTaskSource(), c);
   ['rateLibraryCard', 'saveCardEdit', '_upsertReviewCard'].forEach((n) => vm.runInContext(grab(n), c));
   return c;
 }

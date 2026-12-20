@@ -3,13 +3,14 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const src = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-const { grab } = require('./_grab');
+const { grab, cardTaskSource } = require('./_grab');
 let passed = 0; const ok = (c, m) => { assert(c, m); passed++; console.log('  PASS ' + m); };
 const S = { docs: [{ name: 'topology.md' }], subjects: [{ id: 'm54', name: 'MATH 54', docNames: ['topology.md'], ai: 'manual' }, { id: 'socy', name: 'SOCY 2', docNames: [], ai: 'manual' }], cards: [], sectionScope: 'all' };
 const ctx = { S, fsrsLib: () => ({ createEmptyCard: () => ({ reps: 0, state: 0 }) }),
   _sectionForSource: () => null,
   _scopeInfo: scope => scope === 'subj:socy' ? { type: 'subject', scope, docNames: [] } : scope === 'subj:m54' ? { type: 'subject', scope, docNames: ['topology.md'] } : { type: 'all', scope: 'all', docNames: ['topology.md'] } };
 vm.createContext(ctx);
+vm.runInContext(cardTaskSource(), ctx);
 ['_docCourse', '_newSelfCard', '_cardInScope', '_selfCardDuplicate'].forEach(n => vm.runInContext(grab(n), ctx));
 
 const fromDoc = ctx._newSelfCard({ front: ' State the tube lemma. ', back: 'For compact $Y$…', doc: 'topology.md', locator: 'Munkres §26' }, 1);
