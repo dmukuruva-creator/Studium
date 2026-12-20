@@ -69,6 +69,24 @@ to run. The server binds `127.0.0.1`, keys stay in macOS Keychain, and study dat
 in your browser. Optional AI requests send the permitted input to the configured provider.
 No Docker or background daemon is required.
 
+### Server security notes
+
+The server listens on `127.0.0.1` only and refuses requests whose `Host` or `Origin` is not its
+own address.
+
+**Session token.** Each launch draws a new random token. The app page (`studium.html`, or
+`index.html` in the bundle) sets it as a cookie (`studium_token`, `HttpOnly`,
+`SameSite=Strict`), and every API route (`/proxy/`, `/keychain/`, `/models/`, `/quant/`, `/gre/`,
+`/tasks/`, `/worklog/`, `/open-…`) answers 403 without it. Only `/health` stays open, for the
+launcher's readiness check. After a restart, reload the page to pick up the new token.
+
+What the token does and does not stop:
+
+- It stops other macOS accounts, sandboxed apps that cannot read the page, and blind requests
+  (for example `curl` with no cookie) from using the API.
+- It does not stop a program running as you. Such a program can fetch the page, read the
+  cookie and then call the API like the app does.
+
 ### Which surface am I looking at?
 
 The source launcher and a generated app bundle run different copies of the code; each says

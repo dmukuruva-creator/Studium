@@ -11,10 +11,12 @@ The AI proxy (POST /proxy/<provider>) forwards model calls server-side so:
 import http.client
 import csv
 import fcntl
+import hmac
 import ipaddress
 import json
 import os
 import re
+import secrets
 import socket
 import ssl
 import subprocess
@@ -34,6 +36,27 @@ if not 1 <= PORT <= 65535:
 ORIGIN = f"http://{HOST}:{PORT}"
 CANONICAL_HOST = f"{HOST}:{PORT}"
 SERVICE = "Studium"
+
+# C24-T3 (threat review F3): a per-launch token. The page response sets it as an
+# HttpOnly, SameSite=Strict cookie; every API route refuses a request without it.
+# Limit, stated plainly: a process running as the same user can fetch the page and
+# read the cookie. The token stops other accounts, sandboxed apps that cannot read
+# the page, and blind requests; it does not stop same-user malware.
+SESSION_TOKEN = secrets.token_urlsafe(32)
+TOKEN_COOKIE = "studium_token"
+APP_PAGES = ("/studium.html", "/index.html")  # source page, bundle page
+API_PREFIXES = ("/proxy", "/keychain", "/models", "/quant", "/gre", "/tasks", "/worklog", "/open")
+
+
+def cookie_token_valid(cookie_header: str) -> bool:
+    """True when any studium_token cookie in the header equals this launch's token."""
+    expected = SESSION_TOKEN.encode()
+    found = False
+    for part in (cookie_header or "").split(";"):
+        name, sep, value = part.strip().partition("=")
+        if sep and name == TOKEN_COOKIE:
+            found = hmac.compare_digest(value.strip().strip('"').encode("utf-8", "replace"), expected) or found
+    return found
 
 # Frozen Weeks 1–5 accountability workbook. Canonical weekly actuals now live in
 # System/metrics; this path remains only for an explicitly labeled historical action.
@@ -603,6 +626,16 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             return False
         return True
 
+    def _check_token(self) -> bool:
+        """API routes need this launch's token cookie (C24-T3); static routes do not."""
+        path = unquote(urlparse(self.path).path)
+        if not path.startswith(API_PREFIXES):
+            return True
+        if cookie_token_valid(self.headers.get("Cookie", "")):
+            return True
+        self._send_json(403, {"error": "Forbidden: missing or wrong session token; reload the Studium page"})
+        return False
+
     # ── Helpers ───────────────────────────────────────────────────────────────
 
     def _send_json(self, status_code: int, payload):
@@ -635,6 +668,7 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             self.send_error(405)
             return
         self._static = True
+        self._mark_page(path)
         return super().do_HEAD()
 
     def do_GET(self):
@@ -642,6 +676,8 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             return
         if self.path == "/health":
             self._send_json(200, {"ok": True})
+            return
+        if not self._check_token():
             return
         if self.path == "/keychain/status":
             self._send_json(200, {"ok": True})
@@ -677,7 +713,12 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             self.send_error(404)  # never serve .git, .claude, .cycle or other dot paths
             return
         self._static = True
+        self._mark_page(unquote(urlparse(self.path).path))
         return super().do_GET()
+
+    def _mark_page(self, path: str):
+        """The app page (200 or 304) carries this launch's token cookie (C24-T3)."""
+        self._page = path in APP_PAGES and os.path.isfile(self.translate_path(path))
 
     def end_headers(self):
         # Static files revalidate on every load (304 when unchanged). Without this the
@@ -686,6 +727,10 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if getattr(self, "_static", False):
             self.send_header("Cache-Control", "no-cache")
             self._static = False
+        if getattr(self, "_page", False):
+            # No Secure attribute: the server is plain http on loopback.
+            self.send_header("Set-Cookie", f"{TOKEN_COOKIE}={SESSION_TOKEN}; Path=/; HttpOnly; SameSite=Strict")
+            self._page = False
         super().end_headers()
 
     def _handle_today_tasks(self):
@@ -954,6 +999,8 @@ class StudiumHandler(SimpleHTTPRequestHandler):
 
         if self.path == "/health":
             self._send_json(200, {"ok": True})
+            return
+        if not self._check_token():
             return
 
         if self.path.startswith("/proxy/"):

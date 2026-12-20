@@ -17,8 +17,11 @@ with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))
     port = sock.getsockname()[1]
 os.environ['STUDIUM_PORT'] = str(port)
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)  # the page (and its token cookie) is served from the project root
 import studium_server as app  # noqa: E402
+from _studium_http import page_cookie  # noqa: E402
 
 checks = 0
 
@@ -60,11 +63,13 @@ app.GRE_EXPOSURE_LOG = str(exposure)
 server = app.ThreadingHTTPServer(('127.0.0.1', port), app.StudiumHandler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 ORIGIN = 'http://127.0.0.1:%d' % port
+COOKIE = page_cookie(port)
+assert COOKIE, 'page response sets the session token cookie'
 
 
 def req(method, path, body=None):
     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-    headers = {'Origin': ORIGIN}
+    headers = {'Origin': ORIGIN, 'Cookie': COOKIE}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
@@ -150,7 +155,7 @@ try:
     # Audit F7: non-object and short bodies are refused cleanly.
     for body in (b'[1]', b'"x"'):
         conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-        conn.request('POST', '/gre/exposure', body=body, headers={'Origin': ORIGIN, 'Content-Type': 'application/json'})
+        conn.request('POST', '/gre/exposure', body=body, headers={'Origin': ORIGIN, 'Cookie': COOKIE, 'Content-Type': 'application/json'})
         r = conn.getresponse()
         r.read()
         conn.close()
@@ -158,6 +163,7 @@ try:
     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
     conn.putrequest('POST', '/gre/exposure')
     conn.putheader('Origin', ORIGIN)
+    conn.putheader('Cookie', COOKIE)
     conn.putheader('Content-Length', '500')
     conn.endheaders()
     conn.send(b'{"set_id":')

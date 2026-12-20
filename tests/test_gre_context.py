@@ -14,15 +14,23 @@ with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))
     port = sock.getsockname()[1]
 os.environ['STUDIUM_PORT'] = str(port)
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import studium_server as app
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)  # the page (and its token cookie) is served from the project root
+import studium_server as app  # noqa: E402
+from _studium_http import page_cookie  # noqa: E402
 
 server = app.ThreadingHTTPServer(('127.0.0.1', port), app.StudiumHandler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
+COOKIE = page_cookie(port)
+assert COOKIE, 'page response sets the session token cookie'
 
 def get(topic, origin=None):
     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-    conn.request('GET', '/gre/context?topic=' + quote(topic), headers={'Origin': origin} if origin else {})
+    headers = {'Cookie': COOKIE}
+    if origin:
+        headers['Origin'] = origin
+    conn.request('GET', '/gre/context?topic=' + quote(topic), headers=headers)
     res = conn.getresponse()
     body = res.read()
     conn.close()

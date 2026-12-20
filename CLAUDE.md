@@ -96,6 +96,7 @@ python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), AP
 python3 tests/test_gre_context.py       # bounded GRE refresher excerpt for the coach
 python3 tests/test_gre_resources.py     # GRE materials allowlist; reserved forms refused on both routes — 26
 python3 tests/test_server_containment.py # bank roots, dot paths, POST-only tracker, exposure log — 49
+python3 tests/test_c24_server.py       # C24 pins: session token, app-only static serving and headers, themes writes, payload types
 ruff check .                     # Python lint
 ./install_studium.sh --here --check   # verify the project-folder bundle without changing it
 ```
@@ -167,6 +168,11 @@ GRE materials allowlist), `/gre/context` (one bounded topic excerpt from the fix
 `/tasks/today`, `POST /worklog/export`, `POST /open-tracker` and
 `POST /open-historical-tracker` (GET → 405), `/proxy/*` (SSRF-guarded AI proxy).
 Static serving refuses any dot-segment path (`.git`, `.cycle`, `.claude`).
+Every API route above needs the per-launch `studium_token` cookie, which the page response
+(`studium.html` or the bundle's `index.html`, 200 or 304) sets; without it the answer is 403
+(C24-T3). `/health` stays open for the launcher. Python tests get the cookie with
+`tests/_studium_http.page_cookie(port)`. Limit: a process running as David can fetch the page and
+read the cookie; the token stops other accounts, sandboxed apps and blind requests.
 
 ### Paths it reads/writes (override via env)
 - `STUDIUM_QUANT_PREP_BANK_DIR` → `~/Academics/Professional Materials/Quant Prep/Problem Bank` (a bare

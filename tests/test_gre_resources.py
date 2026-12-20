@@ -10,13 +10,20 @@ with socket.socket() as sock:
     sock.bind(('127.0.0.1', 0))
     port = sock.getsockname()[1]
 os.environ['STUDIUM_PORT'] = str(port)
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import studium_server as app
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.chdir(ROOT)  # the page (and its token cookie) is served from the project root
+import studium_server as app  # noqa: E402
+from _studium_http import page_cookie  # noqa: E402
 server = app.ThreadingHTTPServer(('127.0.0.1', port), app.StudiumHandler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
+COOKIE = page_cookie(port)
+assert COOKIE, 'page response sets the session token cookie'
 def get(name, origin=None):
     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-    headers = {'Origin': origin} if origin else {}
+    headers = {'Cookie': COOKIE}
+    if origin:
+        headers['Origin'] = origin
     conn.request('GET', '/gre/resource?name='+name, headers=headers)
     res = conn.getresponse()
     body = res.read()
@@ -40,7 +47,8 @@ try:
         assert get(name)[0].status == 404, name
     for fname in ['gre_ets_reserved.jsonl', 'GRE_ETS_RESERVED.jsonl']:
         conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
-        conn.request('GET', '/quant/problem-bank?file=' + quote('Academics/Academic Work/Graduate School Meditation/GRE Math Subject/06 Problem Bank/' + fname))
+        conn.request('GET', '/quant/problem-bank?file=' + quote('Academics/Academic Work/Graduate School Meditation/GRE Math Subject/06 Problem Bank/' + fname),
+                     headers={'Cookie': COOKIE})
         res = conn.getresponse()
         res.read()
         conn.close()
