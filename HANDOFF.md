@@ -1,6 +1,6 @@
 # Studium — handoff
 
-Updated 2026-12-19. The direction is in `GOALS.md`, and the live gate state is in
+Updated 2026-12-20. The direction is in `GOALS.md`, and the live gate state is in
 `.cycle/STATE.md`. History is in `.cycle/CYCLE_LOG.md` and in each cycle's `REPORT.md`. The
 previous edition of this file is in git, before commit `C20-T6`.
 
@@ -19,7 +19,10 @@ previous edition of this file is in git, before commit `C20-T6`.
 - Cycle 20 passed Gate 2 on 2026-12-18. Its presentation and Worklog evidence is in `.cycle/cycles/cycle-20/REPORT.md`.
 - Cycle 21 passed Gate 2 on 2026-12-19 through `/gate2`, with a recorded prediction (`.cycle/cycles/cycle-21/REPORT.md`).
 - Cycle 22 passed Gate 2 on 2026-12-19 (`.cycle/cycles/cycle-22/REPORT.md`).
-- Cycle 23 (daily-use readiness, card kind and rubric, attempt before feedback, evidence by course, threat review) is produced and audited through `4de3a93` and waits at Gate 2 (`.cycle/cycles/cycle-23/REPORT.md`). Its threat review (`THREAT_REVIEW.md`) found a high-severity stored XSS through restored card and bank ids (F1); until cycle 24 fixes it, restore only backups you made yourself.
+- Cycle 23 (daily-use readiness, card kind and rubric, attempt before feedback, evidence by course, threat review) passed Gate 2 on 2026-12-20 (`.cycle/cycles/cycle-23/REPORT.md`); additions 1, 3, 4 and 5 kept, addition 2 reverted in cycle 24.
+- Cycle 24 (threat-review fixes: session token, app-only static serving and headers, no data in inline handlers, themes write safety, restore keeps AI routing, erase all data) is produced and audited, with the audit fixes committed, and waits at Gate 2. Commits `0e0db30`..HEAD on `cycles/gre-coach-2026-10-30`.
+- **Restore caution, as of cycle 24 (still to be gated):** a restore now refuses hostile card, bank, course and review ids before writing anything, and no longer changes AI routing (base URL, model, routing mode, automatic fallback, vision OCR); differences are listed in the restore summary in Settings. Course AI permissions are restored as saved in the backup, and the summary counts the courses that allow AI. Until Gate 2 approves cycle 24, still restore only backups you made yourself.
+- **Token limit (decision pending for David):** the session token stops blind and cross-site requests, not other local programs (same user, other macOS accounts, sandboxed apps with network access), and the cookie is not port-isolated. See README, Server security notes.
 - **Cycle 19** was closed on 2026-12-18. Its real-study pilot was not run and is now System task
   `T-0282` (window 2027-01-05 to 2027-01-31).
 
@@ -31,7 +34,7 @@ cockpit (`System/cockpit/derive.py`) adds them to the week file through
 Studium accepts every System lane (including `wellbeing`), and the Worklog section sits beside the
 cockpit's own block on repeated runs.
 
-As of 2026-12-18 the file does not exist, so no real week has been measured.
+As of 2026-12-20 the file still does not exist, so no real week has been measured.
 
 ## PDF reader
 

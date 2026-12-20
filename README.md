@@ -82,13 +82,22 @@ launcher's readiness check. After a restart, reload the page to pick up the new 
 
 What the token does and does not stop:
 
-- It stops other macOS accounts, sandboxed apps that cannot read the page, and blind requests
-  (for example `curl` with no cookie) from using the API.
-- It does not stop a program running as you. Such a program can fetch the page, read the
-  cookie and then call the API like the app does.
+- It stops blind requests (for example `curl` with no cookie) and cross-site requests from web
+  pages open in the browser.
+- It does not stop other local programs. The page, and with it the cookie, is handed to any
+  request for `/studium.html` with `Host: 127.0.0.1:58743` and no `Origin`. That includes
+  programs run by you, programs run by other macOS accounts on this Mac, and sandboxed apps that
+  have network access: any of them can fetch the page, read the cookie and call the API like the
+  app does.
+- Cookies are not isolated by port, so the browser also sends the token to any other service on
+  `127.0.0.1` that it visits, whatever the port.
 
-**Only the app is served.** Static serving is an allowlist: the app page and the files under
-`vendor/` that it loads. Everything else in the folder (`TASK.md`, `HANDOFF.md`, the server
+A stronger way to deliver the token is a decision pending for David (Gate 2); it has not been
+designed.
+
+**Only the app is served.** Static serving is an allowlist: the app page and every regular file
+under `vendor/` (not only the files the page loads). The path is decoded once, and the file checked
+is the file served. Everything else in the folder (`TASK.md`, `HANDOFF.md`, the server
 source, `tests/`, `docs/`, `Studium.app/`) answers 404, no directory is ever listed, dot paths
 are refused, and a symlink cannot lead out of `vendor/`.
 
@@ -98,7 +107,7 @@ are refused, and a symlink cannot lead out of `vendor/`.
 ```
 default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:;
-object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
 ```
 
 `connect-src 'self'` means page script cannot send data to any other host; AI calls go through
@@ -179,6 +188,24 @@ it on a different Mac:
    paste them again (see [Use AI models](#use-ai-models) below).
 5. Your uploaded notes, flashcards, and concept maps are stored in the **browser** on
    each machine (IndexedDB), so they also stay local and don't travel with the folder.
+
+### Erase all data
+
+**Settings → Erase all data** (the last section) removes everything Studium keeps in this
+browser: the documents, cards, concept map, answer history and review journal (IndexedDB), and
+every `sd_` localStorage key (courses, settings, drill and focus logs, Worklog drafts, activity
+records). Type `ERASE` in capital letters and press **Erase all data**; any other text erases
+nothing. It cannot be undone.
+
+- The section offers **Download backup** first, but does not require it: you can erase without
+  a backup.
+- Nothing on the local server is touched: API keys stay in the Keychain, and the files the
+  helper writes (`Quant_Themes.tex`, the GRE exposure log, `worklog.jsonl`) are unchanged.
+- The page reloads afterwards. Any other open Studium tab stops saving and reloads too, so it
+  cannot write its old data back.
+- If part of the browser storage cannot be cleared, the page still reloads and a notice names
+  what may still hold data until an erase succeeds. Clearing the site's data in the browser
+  settings also removes it.
 
 > **Windows / Linux:** not currently supported. Studium stores API keys in macOS
 > Keychain through the `security` command, which only exists on macOS. The static

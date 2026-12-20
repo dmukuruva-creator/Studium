@@ -57,7 +57,7 @@ SECURITY_HEADERS = (("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; "
-    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 )
 
 
@@ -718,11 +718,11 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if path.startswith(("/quant", "/gre", "/open", "/keychain", "/models", "/proxy", "/tasks", "/worklog", "/health")):
             self.send_error(405)
             return
-        if not self._static_allowed(path):
+        if not self._static_allowed(urlparse(self.path).path):
             self.send_error(404)
             return
         self._static = True
-        self._mark_page(path)
+        self._mark_page(urlparse(self.path).path)
         return super().do_HEAD()
 
     def do_GET(self):
@@ -763,25 +763,29 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if self.path in ("/open-tracker", "/open-historical-tracker"):
             self._send_json(405, {"error": "Use POST"})
             return
-        path = unquote(urlparse(self.path).path)
-        if not self._static_allowed(path):
+        raw_path = urlparse(self.path).path
+        if not self._static_allowed(raw_path):
             self.send_error(404)  # not the app page or a vendored asset (C24-T4)
             return
         self._static = True
-        self._mark_page(path)
+        self._mark_page(raw_path)
         return super().do_GET()
 
-    def _static_allowed(self, path: str) -> bool:
+    def _static_allowed(self, raw_path: str) -> bool:
         """True only for the app page or a regular file inside vendor/ (C24-T4, F8).
 
-        Dot segments are refused first (.git, .claude, .cycle). The real path must stay
-        inside the serving folder (page) or inside vendor/ (assets), so a symlink cannot
-        lead out, and a directory is never a match, so nothing is ever listed.
+        raw_path is the URL path as received (still percent-encoded). It is decoded once here,
+        exactly as translate_path decodes it for serving, so the file checked is the file served
+        (C24 audit A4: checking a twice-decoded path let /vendor/a%2520b.js pass on vendor/a b.js
+        and then serve vendor/a%20b.js). Dot segments are refused first (.git, .claude, .cycle).
+        The real path must stay inside the serving folder (page) or inside vendor/ (assets), so a
+        symlink cannot lead out, and a directory is never a match, so nothing is ever listed.
         """
+        path = unquote(raw_path)
         if "\\" in path or "\x00" in path or any(seg.startswith(".") for seg in path.split("/") if seg):
             return False
         root = os.path.realpath(self.directory)
-        real = os.path.realpath(self.translate_path(path))
+        real = os.path.realpath(self.translate_path(raw_path))
         if path in APP_PAGES:
             return os.path.dirname(real) == root and os.path.isfile(real)
         if path.startswith("/" + STATIC_TREE + "/"):
@@ -799,9 +803,9 @@ class StudiumHandler(SimpleHTTPRequestHandler):
             self._content_type = str(value)
         super().send_header(keyword, value)
 
-    def _mark_page(self, path: str):
+    def _mark_page(self, raw_path: str):
         """The app page (200 or 304) carries this launch's token cookie (C24-T3)."""
-        self._page = path in APP_PAGES and os.path.isfile(self.translate_path(path))
+        self._page = unquote(raw_path) in APP_PAGES and os.path.isfile(self.translate_path(raw_path))
 
     def end_headers(self):
         # Static files revalidate on every load (304 when unchanged). Without this the
@@ -1042,6 +1046,12 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         if not all(v is None or isinstance(v, str) for v in (name, note)):
             self._send_json(400, {"error": "Theme name and note must be strings"})
             return
+        try:  # C24 audit B3: a lone surrogate ("\ud800") cannot be written as UTF-8
+            (name or "").encode("utf-8")
+            (note or "").encode("utf-8")
+        except UnicodeEncodeError:
+            self._send_json(400, {"error": "Theme name and note must be valid Unicode text"})
+            return
         name = _single_line(name or "")
         note = (note or "").strip()
         if not name:
@@ -1175,12 +1185,12 @@ class StudiumHandler(SimpleHTTPRequestHandler):
         raw = self._read_body_capped()
         if raw is None:
             return
+        payload = self._json_object(raw)  # C24 audit B2: deep nesting or a non-object is a 400
+        if payload is None:
+            return
         try:
-            payload = json.loads(raw or b"{}")
             added = append_worklog_record(WORKLOG_PATH, payload)
             self._send_json(200, {"ok": True, "added": added, "id": payload.get("id")})
-        except json.JSONDecodeError:
-            self._send_json(400, {"error": "Invalid JSON"})
         except ValueError as exc:
             self._send_json(422, {"error": str(exc)})
         except OSError as exc:

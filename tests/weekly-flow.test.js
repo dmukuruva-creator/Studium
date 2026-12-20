@@ -14,7 +14,7 @@ function setup() {
   localStorage:{getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}},
   lsGet:k=>store[k]?JSON.parse(store[k]):null,_protectedStoreNames:()=>[],_localRestoreProtected:()=>false,
   navigator:{locks:{request:async(_n,_o,fn)=>fn({})}},
-  pj:JSON.parse,saveQbank:()=>{store.sd_qbank=JSON.stringify(c.S.qbank);return true;},
+  _lsSetOrThrow:(k,v)=>{store[k]=JSON.stringify(v);},pj:JSON.parse,saveQbank:()=>{store.sd_qbank=JSON.stringify(c.S.qbank);return true;},
   callAI:async(...args)=>{calls.push(args);let s=sections[0];return JSON.stringify([{question:'Define a group and state its axioms.',answer:'Associativity, identity, inverses.',sourceDoc:s.doc,sourceSection:s.title,sourceSectionId:s.id}]);},
   activityStart(){},activityEnd:s=>events.push(s),_activityContext:()=>({}),_activityRecord:(_c,_q,d)=>events.push(d)};
  store.sd_subjects=JSON.stringify(c.S.subjects);store.sd_docs=JSON.stringify(c.S.docs);

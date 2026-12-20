@@ -1,5 +1,6 @@
 """Cycle 24 server pins: session token (T3, F3), app-only static serving and headers (T4, F8/F11),
-themes write safety and payload typing (T5, F4/F5/F6).
+themes write safety and payload typing (T5, F4/F5/F6). The "C24 audit" pins (A4, B1, B2, B3) were
+added by the cycle 24 audit fixes and fail on 70b40b0.
 
 Run with `python3 tests/test_c24_server.py` (assertion script, not pytest). Every pin is recorded
 and the script exits 1 listing each failed pin, so a run against an older server shows all of them.
@@ -278,6 +279,11 @@ try:
     os.symlink(SCRATCH / "outside-secret.txt", bundle / "vendor" / "leak.css")
     os.symlink(SCRATCH / "outside-secret.txt", bundle / "notes.txt")
     (bundle / "TASK.md").write_text("private triage")
+    # C24 audit A4: the check decoded the path twice, the server once. A request for
+    # /vendor/a%2520b.js was checked as vendor/a b.js (a real vendor file) and served as
+    # vendor/a%20b.js, here a symlink out of vendor/.
+    (bundle / "vendor" / "a b.js").write_text("// inside vendor")
+    os.symlink(SCRATCH / "outside-secret.txt", bundle / "vendor" / "a%20b.js")
     port = free_port()
     proc = subprocess.Popen([sys.executable, str(bundle / "studium_server.py")], cwd=bundle,
                             env={**os.environ, **ENV, "STUDIUM_PORT": str(port)},
@@ -290,6 +296,12 @@ try:
         got = {p: request("GET", p, port=port)[0] for p in ("/vendor/leak.css", "/notes.txt", "/TASK.md", "/studium_server.py")}
         pin("T4 bundle layout: symlink out of vendor/, planted files and the server source are 404",
             all(v == 404 for v in got.values()), got)
+        s, _, body = request("GET", "/vendor/a%2520b.js", port=port)
+        hs = request("HEAD", "/vendor/a%2520b.js", port=port)[0]
+        pin("C24 audit A4: /vendor/a%2520b.js is checked as the file it serves (404, nothing outside vendor/)",
+            s == 404 and hs == 404 and b"private" not in body, (s, hs, body[:60]))
+        s, _, body = request("GET", "/vendor/a%20b.js", port=port)
+        control("C24 audit A4: /vendor/a%20b.js still serves vendor/a b.js", s == 200 and body == b"// inside vendor", (s, body[:60]))
         control("T4 bundle layout: a real vendor file and index.html are served",
                 request("GET", "/vendor/ok.css", port=port)[0] == 200 and request("GET", "/index.html", port=port)[0] == 200)
     finally:
@@ -299,10 +311,12 @@ try:
     # Headers.
     csp_expected = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
                     "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; "
-                    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+                    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
     _, ph, _ = request("GET", "/studium.html")
     pin("T4 page: Content-Security-Policy is the cycle-24 policy", ph.get("content-security-policy") == csp_expected,
         ph.get("content-security-policy"))
+    pin("C24 audit B1: the page CSP carries form-action 'self'",
+        "form-action 'self'" in (ph.get("content-security-policy") or "").split("; "), ph.get("content-security-policy"))
     pin("T4 page: X-Content-Type-Options nosniff and X-Frame-Options DENY",
         ph.get("x-content-type-options") == "nosniff" and ph.get("x-frame-options") == "DENY", ph)
     samples = {
@@ -426,6 +440,28 @@ try:
         replies[path + " " + body[:20].decode("latin-1")] = (st, is_json)
     pin("T5/F6 a non-object or wrongly typed JSON body gets a 400 JSON reply, not a dropped connection",
         all(v == (400, True) for v in replies.values()), {k: v for k, v in replies.items() if v != (400, True)})
+    # C24 audit B2: /worklog/export parsed with json.loads and caught only JSONDecodeError, so deep
+    # nesting raised RecursionError and dropped the connection. B3: a lone surrogate in a theme name
+    # raised on the UTF-8 write and came back as a raw 500.
+    METRICS.joinpath("worklog.jsonl").touch()
+    worklog_before = METRICS.joinpath("worklog.jsonl").read_bytes()
+    deep = {}
+    for label, body in (("[ x100000", b"[" * 100000), ('{"a": x100000', b'{"a":' * 100000), ("[]", b"[]")):
+        st, hh, payload = request("POST", "/worklog/export", headers=post_hdrs, raw=body)
+        try:
+            is_json = (hh.get("content-type") or "").startswith("application/json") and "error" in json.loads(payload or b"{}")
+        except ValueError:
+            is_json = False
+        deep[label] = (st, is_json)
+    pin("C24 audit B2: /worklog/export answers deeply nested or non-object JSON with a 400 JSON reply",
+        all(v == (400, True) for v in deep.values()) and METRICS.joinpath("worklog.jsonl").read_bytes() == worklog_before, deep)
+    THEMES.write_text(THEMES_BASE)
+    st, hh, payload = request("POST", "/quant/themes", headers=post_hdrs, raw=b'{"name":"\\ud800"}')
+    st2, _, _ = request("POST", "/quant/themes", headers=post_hdrs, raw=b'{"name":"ok","note":"\\udfff tail"}')
+    pin("C24 audit B3: a lone surrogate in a theme name or note is a 400 JSON reply and nothing is written",
+        st == 400 and st2 == 400 and (hh.get("content-type") or "").startswith("application/json")
+        and THEMES.read_text() == THEMES_BASE, (st, st2, payload[:120]))
+
     real_get = app.keychain_get
     app.keychain_get = lambda field: "test-key-not-real"
     try:

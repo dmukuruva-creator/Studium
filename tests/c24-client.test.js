@@ -349,7 +349,8 @@ function assertInert(views, ids) {
     await w.run('loadState()');
     await restore(w, backup({ cards: [{ id: 5, front: 'f', back: 'b' }], reviews: [{ id: 'r1', cardId: 5, rating: 3, ts: '2026-12-01T00:00:00.000Z', courseId: 7 }] }));
     assert(/^Imported: /.test(w.log.toasts[w.log.toasts.length - 1]), 'validator still types courseId: ' + w.log.toasts.join(' | '));
-    assert(!/courseId/.test(w.run('_normalizeBackupData.toString()')), 'the validator still names courseId');
+    // C24 audit A6: the restore now drops a review-row courseId (of any type) instead of keeping it.
+    assert(![...w.stores.reviews.values()].some((r) => 'courseId' in r), 'a review-row courseId was stored');
   });
   await t('lint fails on an S.<key> that is assigned but not declared in the const S literal', () => {
     const planted = lintCopy((s) => s.replace('function closeReader() {', 'function closeReader() { S.plantedUndeclared = 1;'));

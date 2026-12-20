@@ -13,7 +13,7 @@ async function run(response, numeric = null) {
   await c._scoreExam(me);
   Object.assign(c, {esc:String, _mathNormalize:String, badge:()=>'', _sourceTextForQuestion:()=>''});
   // C20-T4: the report renders through the shared content-component helpers.
-  for (const n of ['_verdict','verdictHTML','_strengthWord','metaHTML','_mdHeadings','_richText','richHTML','promptHTML','attemptHTML','referenceHTML','answerPairHTML','noteHTML','_stmtSplit','_cardBodyHTML']) vm.runInContext(grab(n),c);
+  for (const n of ['_verdict','verdictHTML','_strengthWord','metaHTML','_mdHeadings','_richText','promptHTML','attemptHTML','referenceHTML','answerPairHTML','noteHTML','_stmtSplit','_cardBodyHTML']) vm.runInContext(grab(n),c);
   c.S.mockExam=me; c.S.examExpandedIdx=0;
   vm.runInContext(uiActionSource() + grab('renderExamReport'),c);
   const rendered=c.renderExamReport();

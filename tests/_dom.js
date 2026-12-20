@@ -73,4 +73,4 @@ function dispatch(ctx, action, fields = {}) {
   const ran = require('vm').runInContext('_uiDispatch(__ev)', ctx);
   return { ran, ev, el };
 }
-module.exports = { decode, tags, actions, dispatch };
+module.exports = { tags, actions, dispatch };

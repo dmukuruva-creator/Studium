@@ -836,7 +836,7 @@ const S = {
   qretired: {},           // C18: Vague/Wrong decisions by question id — outlive the bank; in backups
   usageLog: [],            // C17: per-call token ledger, last 500 calls
   quantPaused: true,       // C16: quant-derived cards leave review while paused (device setting, default paused)
-  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', restoreRouteNote: '', newCardOpen: false, newCardDraft: null, newCardReturnWeek: '', readingDoc: '', coursesPanelOpen: false,
+  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', restoreRouteNote: '', restoreAiNote: '', restoreNotice: '', newCardOpen: false, newCardDraft: null, newCardReturnWeek: '', readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
@@ -978,7 +978,7 @@ function _activityRead() {
 }
 
 function _activityPersist(record) {
-  if (typeof _studiumErased !== 'undefined' && _studiumErased) return false;
+  if (typeof _erasedGuard === 'function' && _erasedGuard()) return false;
   record.updatedAt = Math.max(record.updatedAt, Date.now());
   var index = S.activityLog.findIndex(function(r) { return r.id === record.id; });
   if (index < 0) S.activityLog.push(record); else S.activityLog[index] = record;
@@ -1158,7 +1158,10 @@ function pruneActivityGenerations() {
 function toggleActivityTracking() {
   activityEnd('interrupted');
   var paused = !S.activityPaused;
-  try { localStorage.setItem('sd_activity_paused', JSON.stringify(paused)); S.activityPaused = paused; }
+  try {
+    if (typeof _erasedGuard === 'function' && _erasedGuard()) throw new Error('Studium data was erased; reloading');
+    localStorage.setItem('sd_activity_paused', JSON.stringify(paused)); S.activityPaused = paused;
+  }
   catch(e) { _activity.writeError = 'Could not save tracking preference.'; _activitySyncError(); toast(_activity.writeError); }
   render();
 }
@@ -1249,8 +1252,29 @@ function _localRestoreProtected(k) {
 }
 // C24-T6: set by eraseAllData; from then until the reload nothing is written back.
 var _studiumErased = false;
+// C24 audit A1: an erase in any tab writes ERASE_MARKER last. A tab that loaded before it holds
+// stale data in memory; every write path compares the marker with the value seen at load and
+// refuses once it changed, so a stale tab (a pagehide flush included) cannot write data back even
+// if the storage event has not reached it yet. The event itself makes such a tab reload.
+// Not sd_ keys: they describe the erase itself, hold no study data, and must outlive it.
+var ERASE_MARKER = 'studium_erase_epoch';
+var ERASE_INCOMPLETE = 'studium_erase_incomplete';
+var _eraseEpoch = (function() { try { return localStorage.getItem(ERASE_MARKER); } catch (e) { return null; } })();
+function _erasedGuard() {
+  if (_studiumErased) return true;
+  if (_eraseEpoch === undefined) return false; // not yet initialised: this script is still loading
+  var now;
+  try { now = localStorage.getItem(ERASE_MARKER); } catch (e) { return false; }
+  if (now !== _eraseEpoch) { _studiumErased = true; return true; }
+  return false;
+}
+// For callers that expect a throw on failure (week preparation's counters and lease).
+function _lsSetOrThrow(k, v) {
+  if (_erasedGuard()) throw new Error('Studium data was erased; reloading');
+  localStorage.setItem(k, JSON.stringify(v));
+}
 function lsSet(k, v) {
-  if (_studiumErased || _localRestoreProtected(k)) return false;
+  if (_erasedGuard() || _localRestoreProtected(k)) return false;
   try { localStorage.setItem(k, JSON.stringify(v)); return true; }
   catch (e) {
     // Surface storage-quota failures instead of silently losing data.
@@ -1293,7 +1317,7 @@ function _idbError(tx, fallback) {
 }
 
 function _dbWrite(store, writer) {
-  if (typeof _studiumErased !== 'undefined' && _studiumErased) return Promise.reject(new Error('Studium data was erased; reloading'));
+  if (typeof _erasedGuard === 'function' && _erasedGuard()) return Promise.reject(new Error('Studium data was erased; reloading'));
   if (!_db) return Promise.reject(new Error('IndexedDB unavailable'));
   return new Promise(function(resolve, reject) {
     var tx;
@@ -1439,6 +1463,8 @@ function _protectedStoreNames(only) {
 }
 function _storageNoticeSync() {
   var parts = [];
+  var eraseNote = typeof _eraseIncompleteNote === 'function' ? _eraseIncompleteNote() : '';
+  if (eraseNote) parts.push(eraseNote);
   var bad = Object.keys(_idbUnavailable).filter(function(k) { return _idbUnavailable[k] === 'read'; }).map(function(k) { return STORE_LABELS[k] || k; });
   if (bad.length) parts.push('Some saved data could not be read from the browser database: ' + bad.join(', ')
     + '. It is not shown here and nothing is saved over it; changes to it in this session are not kept, and backup export is paused. Reload Studium to try again.');
@@ -1455,6 +1481,14 @@ function _storageNoticeSync() {
 // protect every store here until reload (a save would revert the restore). Returns true
 // when the event was handled, so the caller re-renders.
 function _onStorageEvent(e) {
+  // C24 audit A1: another tab erased Studium. Stop every write here, then reload.
+  if (e && e.key === ERASE_MARKER && e.newValue !== _eraseEpoch) {
+    _studiumErased = true;
+    if (typeof _activity !== 'undefined') _activity.current = null;
+    if (S.quant) S.quant.logged = true;
+    location.reload();
+    return false;
+  }
   if (!e || e.key !== RESTORE_MARKER) return false;
   if (e.newValue) ['docs', 'cards', 'cmap', 'hist'].forEach(function(k) { if (!_idbUnavailable[k]) _idbUnavailable[k] = 'other-tab'; });
   _storageNoticeSync();
@@ -2188,19 +2222,19 @@ async function prepareWeek() {
       var model=MODELS.find(function(m){return m.id===preview.model;});
       if (!model || !hasKey(model.prov) || isModelDead(model)) throw new Error('The previewed model is unavailable. Configure it in Settings.');
       var lease={owner:Date.now()+'-'+Math.random(),expires:Date.now()+120000};
-      localStorage.setItem('sd_weekprep_lease',JSON.stringify(lease));
+      _lsSetOrThrow('sd_weekprep_lease',lease);
       try {
         for (var row of current.rows) {
           var sec=row.section;
-          if (preview.retryExhausted && _weekPrepAttempts(sec)>=2) localStorage.setItem(_weekPrepKey(sec),JSON.stringify({attempts:0,at:Date.now()}));
+          if (preview.retryExhausted && _weekPrepAttempts(sec)>=2) _lsSetOrThrow(_weekPrepKey(sec),{attempts:0,at:Date.now()});
           for (var retry=0; retry<row.remaining; retry++) {
             var live=_sectionsForScope(preview.scope).find(function(s){return s.id===sec.id;});
             if (!(await _weekSourceCurrent(sec,preview.scope)) || _protectedStoreNames('docs').length || _localRestoreProtected('sd_subjects') || !live || _hashText(live.content)!==row.hash || !_aiAllowedForScope(preview.scope)) throw new Error('Source or permission changed; preparation stopped.');
             if (_weekMaterial(preview.scope).some(function(r){return r.section.id===sec.id && r.questions.length;})) break;
             var attempts=_weekPrepAttempts(sec), key=_weekPrepKey(sec);
             if (attempts>=2) break;
-            localStorage.setItem(key,JSON.stringify({attempts:attempts+1,at:Date.now()}));
-            lease.expires=Date.now()+120000;localStorage.setItem('sd_weekprep_lease',JSON.stringify(lease));
+            _lsSetOrThrow(key,{attempts:attempts+1,at:Date.now()});
+            lease.expires=Date.now()+120000;_lsSetOrThrow('sd_weekprep_lease',lease);
             try {
               var p=_weekPrepPrompt(sec);
               var raw=await callAI(p.sys,p.user,p.max,0.3,null,'question-gen',{singleAttempt:true,modelId:preview.model,beforeSend:async function(){if (!(await _weekSourceCurrent(sec,preview.scope))) throw new Error('Source or permission changed; preparation stopped.');}});
@@ -2216,7 +2250,7 @@ async function prepareWeek() {
                 if (saveQbank()===false) throw new Error('Question bank could not be saved. Resolve the storage issue.');
               } catch(saveError) { S.qbank=previousBank; throw saveError; }
             } catch(e) {
-              if (e.capReached) { localStorage.setItem(key,JSON.stringify({attempts:attempts,at:Date.now()})); throw e; }
+              if (e.capReached) { _lsSetOrThrow(key,{attempts:attempts,at:Date.now()}); throw e; }
               S.weekPrepNote=sec.doc+' / '+sec.path+': '+e.message;
               if (/Source or permission|could not be saved/.test(e.message)) throw e;
             }
@@ -4978,7 +5012,6 @@ function _mdHeadings(h) {
 // guide Markdown, which uses ATX headings, goes through _mdHeadings (C20 audit F5).
 function _richText(text) { return _mathNormalize(text == null ? '' : text); }
 function _aiRichText(text) { return _mathNormalize(text == null ? '' : text, _mdHeadings); }
-function richHTML(text, cls) { return '<div class="math-rich ' + (cls || 'rich') + '">' + _richText(text) + '</div>'; }
 function promptHTML(metaParts, bodyHtml, cls) {
   return '<div class="prompt' + (cls ? ' ' + cls : '') + '">' + metaHTML(metaParts) + '<div class="prompt-q math-rich">' + bodyHtml + '</div></div>';
 }
@@ -6743,7 +6776,10 @@ function renderSettings() {
     + '<div class="row tight">'
     + '<button class="btn bg" onclick="exportBackup()">Export backup</button>'
     + '<label class="btn bg">Import backup<input type="file" accept=".json" hidden onchange="importBackup(this.files[0])"></label>'
-    + '</div></div>'
+    + '</div>'
+    + (S.restoreNotice ? '<div class="row tight" id="restore-notice"><p class="help" role="status">' + esc(S.restoreNotice) + '</p>'
+      + '<button class="btn bg btn-sm" onclick="dismissRestoreNotice()">Dismiss</button></div>' : '')
+    + '</div>'
 
     + '<div class="card">'
     + '<div class="list-head"><p class="sh">Diagnostics</p>'
@@ -12476,7 +12512,8 @@ function _normalizeBackupData(data) {
         throw new Error('Backup contains a review record with invalid attempt provenance');
       }
     });
-    reviews = data.reviews;
+    // C24 audit A6: nothing reads a review-row courseId since C24-T5, so it is dropped, whatever its type.
+    reviews = data.reviews.map(function(r) { var o = Object.assign({}, r); delete o.courseId; return o; });
   }
   var hist = data.hist.map(function(h, i) {
     if (!_isPlainObject(h)) throw new Error('History entries must be objects');
@@ -12533,10 +12570,20 @@ function _writeLocalBatch(entries) {
 
 // C24-T2: the AI routing settings in a backup that differ from the current ones, as one sentence
 // for the restore summary ('' when none differ). Values are shown as text, cut to 120 characters.
+// C24 audit A2/B5: automatic fallback and vision OCR (both decide which provider receives data) are
+// kept too. They must be true or false in a backup; any other value is named as ignored.
 var RESTORE_ROUTE_FIELDS = [['openaiCompatibleBaseUrl', 'OpenAI-compatible base URL'], ['activeModel', 'model'], ['routingMode', 'fallback routing']];
+var RESTORE_ROUTE_FLAGS = [['autoFallback', 'automatic fallback'], ['visionOcr', 'vision OCR']];
 function _restoreRouteDiffs(backupCfg, currentCfg) {
   var shown = function(v) { v = String(v == null || v === '' ? '(none)' : v); return v.length > 120 ? v.slice(0, 119) + '…' : v; };
+  var onOff = function(v) { return v ? 'on' : 'off'; };
   var diffs = [];
+  RESTORE_ROUTE_FLAGS.forEach(function(f) {
+    var from = backupCfg ? backupCfg[f[0]] : undefined, cur = currentCfg ? currentCfg[f[0]] : undefined;
+    if (from === undefined || from === null) return;
+    if (typeof from !== 'boolean') diffs.push(f[1] + ' ' + shown(typeof from === 'string' ? JSON.stringify(from) : typeof from) + ', which is not true or false, so it was ignored (kept ' + onOff(cur) + ')');
+    else if (from !== !!cur) diffs.push(f[1] + ' ' + onOff(from) + ' (kept ' + onOff(cur) + ')');
+  });
   RESTORE_ROUTE_FIELDS.forEach(function(f) {
     var from = backupCfg ? backupCfg[f[0]] : undefined, cur = currentCfg ? currentCfg[f[0]] : undefined;
     if (typeof from !== 'string' || !from) return;
@@ -12549,6 +12596,7 @@ function _restoreRouteDiffs(backupCfg, currentCfg) {
 async function _applyBackupData(rawData) {
   // Validation is deliberately complete before the first durable or in-memory mutation.
   var data = _normalizeBackupData(rawData);
+  if (typeof _erasedGuard === 'function' && _erasedGuard()) throw new Error('Studium data was erased in another tab. Reload Studium, then restore. Nothing was restored.');
   // The database and localStorage phases cannot commit as one transaction. Mark the restore
   // before the first durable write and clear it after the last, so an interruption between
   // them is reported on the next load instead of passing as a clean state.
@@ -12568,14 +12616,14 @@ async function _applyBackupData(rawData) {
     if (idbResults.some(function(result) { return !result.ok; })) {
       throw new Error('Could not persist the complete backup');
     }
-    // C24-T2 (F2): a restore never changes where AI calls go. The base URL, the model and the
-    // routing mode stay as configured here; differences are named in the restore summary so
-    // they can be set by hand in Settings.
+    // C24-T2 (F2): a restore never changes where AI calls go. The base URL, the model, the
+    // routing mode, automatic fallback and vision OCR (C24 audit A2, B5) stay as configured here;
+    // differences are named in the restore summary so they can be set by hand in Settings.
     var routeNote = _restoreRouteDiffs(data.cfg, S.cfg);
     var safeCfg = {
       activeModel: S.cfg.activeModel,
-      autoFallback: data.cfg.autoFallback != null ? data.cfg.autoFallback : S.cfg.autoFallback,
-      visionOcr: data.cfg.visionOcr != null ? data.cfg.visionOcr : S.cfg.visionOcr,
+      autoFallback: S.cfg.autoFallback,
+      visionOcr: S.cfg.visionOcr,
       routingMode: S.cfg.routingMode,
       genEconomy: data.cfg.genEconomy != null ? data.cfg.genEconomy !== false : S.cfg.genEconomy !== false,
       dailyTokenCap: Math.max(0, Number(data.cfg.dailyTokenCap != null ? data.cfg.dailyTokenCap : S.cfg.dailyTokenCap) || 0),
@@ -12641,6 +12689,10 @@ async function _applyBackupData(rawData) {
   S.profile = { level: data.profile.level || '', goal: data.profile.goal || '' };
   Object.assign(S.cfg, safeCfg);
   S.restoreRouteNote = routeNote;
+  // C24 audit B5: course AI permissions are user data and are restored; say how many allow AI.
+  var aiCourses = (data.subjects || []).filter(function(c) { return c && c.ai === 'allowed'; }).length;
+  S.restoreAiNote = aiCourses + ' of ' + (data.subjects || []).length + ' restored course' + ((data.subjects || []).length === 1 ? '' : 's')
+    + ' allow AI (permission as saved in the backup; change it per course in Library)';
   S.analytics = normalizeAnalytics(data.analytics);
   if (typeof _storageNoticeSync === 'function') _storageNoticeSync();
   return data;
@@ -12669,6 +12721,13 @@ async function exportBackup() {
 // The typed word must be exactly ERASE. No server call is made, so the Keychain and the files the
 // local helper writes are untouched. Recorders are stopped first and every write path refuses
 // once _studiumErased is set, so nothing in memory is written back before the reload.
+// C24 audit A1: ERASE_MARKER is written last, so every other open tab stops writing and reloads.
+// C24 audit A3: the page reloads whatever happens once clearing has begun (memory is stale either
+// way). If any part could not be cleared, ERASE_INCOMPLETE names it and the reloaded page says so
+// until an erase succeeds; success is never reported while IndexedDB data may remain. When the
+// database is not open here (IndexedDB unavailable or the open failed), the whole database is
+// deleted by name instead; a refused or blocked deletion counts as not cleared.
+var STUDIUM_IDB_NAME = 'studium';
 var STUDIUM_IDB_STORES = ['docs', 'cards', 'cmap', 'hist', 'reviews'];
 var STUDIUM_LOCAL_PREFIX = 'sd_';
 function _studiumLocalKeys() {
@@ -12689,6 +12748,26 @@ function _dbClearStore(store) {
     } catch (e) { reject(e); }
   });
 }
+// Resolves when the database is gone (or the browser has no IndexedDB, so nothing can be stored
+// there); rejects on error or when another connection blocks the deletion.
+function _dbDeleteStudium() {
+  return new Promise(function(resolve, reject) {
+    if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.deleteDatabase !== 'function') { resolve(); return; }
+    try {
+      var req = indexedDB.deleteDatabase(STUDIUM_IDB_NAME);
+      req.onsuccess = function() { resolve(); };
+      req.onerror = function() { reject(req.error || new Error('deleteDatabase failed')); };
+      req.onblocked = function() { reject(new Error('deleteDatabase blocked by another open connection')); };
+    } catch (e) { reject(e); }
+  });
+}
+function _eraseIncompleteNote() {
+  var v = lsGet(ERASE_INCOMPLETE);
+  if (!v || !Array.isArray(v.failed) || !v.failed.length) return '';
+  return 'Erase all data did not finish' + (v.at ? ' (' + new Date(v.at).toLocaleString() + ')' : '') + ': '
+    + v.failed.map(String).join(', ') + ' could not be cleared and may still hold Studium data. Everything else was cleared. '
+    + 'Erase again from Settings, or clear this site’s data in the browser settings.';
+}
 async function eraseAllData() {
   var field = document.getElementById('erase-confirm');
   if (!field || field.value !== 'ERASE') { toast('Type ERASE in capital letters to confirm. Nothing was erased.'); return false; }
@@ -12698,22 +12777,32 @@ async function eraseAllData() {
   var failed = [];
   if (_db) {
     for (var i = 0; i < STUDIUM_IDB_STORES.length; i++) {
-      try { await _dbClearStore(STUDIUM_IDB_STORES[i]); } catch (e) { failed.push(STUDIUM_IDB_STORES[i]); }
+      try { await _dbClearStore(STUDIUM_IDB_STORES[i]); } catch (e) { failed.push(STORE_LABELS[STUDIUM_IDB_STORES[i]] || STUDIUM_IDB_STORES[i]); }
     }
+  } else {
+    try { await _dbDeleteStudium(); } catch (e) { failed.push('the browser database (IndexedDB)'); }
   }
   try { _studiumLocalKeys().forEach(function(k) { localStorage.removeItem(k); }); } catch (e) { failed.push('browser storage'); }
-  if (failed.length) { toast('Could not clear ' + failed.join(', ') + '. Reload Studium and erase again.'); return false; }
+  try {
+    if (failed.length) localStorage.setItem(ERASE_INCOMPLETE, JSON.stringify({ at: Date.now(), failed: failed }));
+    else localStorage.removeItem(ERASE_INCOMPLETE);
+    localStorage.setItem(ERASE_MARKER, JSON.stringify(Date.now() + '-' + Math.random().toString(36).slice(2)));
+  } catch (e) {}
+  if (failed.length) toast('Could not clear ' + failed.join(', ') + '. Reloading; erase again from Settings.');
   location.reload();
-  return true;
+  return !failed.length;
 }
 
+// C24 audit B5: the last restore's summary stays in Settings until dismissed (or the page reloads).
+function dismissRestoreNotice() { S.restoreNotice = ''; render(); }
 async function importBackup(file) {
   if (!file) return;
   try {
     var text = await file.text();
     var data = JSON.parse(text);
     await _applyBackupData(data);
-    toast('Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries · ' + (S.activityImportNote || '') + (S.restoreRouteNote ? ' · ' + S.restoreRouteNote : ''));
+    S.restoreNotice = 'Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries · ' + (S.activityImportNote || '') + ' · ' + S.restoreAiNote + (S.restoreRouteNote ? ' · ' + S.restoreRouteNote : '');
+    toast(S.restoreNotice + ' (also shown in Settings)');
     render();
   } catch(e) {
     toast('Import failed: ' + e.message);

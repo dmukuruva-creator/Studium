@@ -12,7 +12,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 
 | File | What it is |
 |------|------------|
-| `studium.html` | The **entire app** — one ~770 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js, Atkinson Hyperlegible and (since 2026-12-18) Charis SIL are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
+| `studium.html` | The **entire app** — one ~810 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js, Atkinson Hyperlegible and (since 2026-12-18) Charis SIL are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
 | `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
 | `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the launcher quits (browser handoff must not stop it). |
 | `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
@@ -85,6 +85,8 @@ node tests/c22-navigation.test.js # Today, archive, keyboard controls, PDF lease
 node tests/c23-daily.test.js     # daily-use blockers: backup restore after poor pages, focus length, week return, import confirmation — 19
 node tests/c23-features.test.js  # card task kind, rubric and source; attempt before reveal; evidence by course — 27
 node tests/c23-audit.test.js     # cycle 23 audit pins: pomoCfg bounds and escaping, attempt ids, week reveal, review journal — 15
+node tests/c24-client.test.js    # cycle 24 client pins: hostile ids refused, restore keeps AI routing, state keys, erase all data — 18
+node tests/c24-audit.test.js     # cycle 24 audit pins: cross-tab erase, failed erase, restore keeps fallback/OCR, review courseId, lint holes — 21
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
@@ -96,7 +98,7 @@ python3 tests/test_static_cache.py      # page/scripts revalidate (no-cache), AP
 python3 tests/test_gre_context.py       # bounded GRE refresher excerpt for the coach
 python3 tests/test_gre_resources.py     # GRE materials allowlist; reserved forms refused on both routes — 26
 python3 tests/test_server_containment.py # bank roots, dot paths, POST-only tracker, exposure log — 49
-python3 tests/test_c24_server.py       # C24 pins: session token, app-only static serving and headers, themes writes, payload types
+python3 tests/test_c24_server.py       # C24 pins: session token, app-only static serving and headers, themes writes, payload types; audit A4, B1–B3 — 31 pins, 18 controls
 ruff check .                     # Python lint
 ./install_studium.sh --here --check   # verify the project-folder bundle without changing it
 ```
@@ -106,11 +108,29 @@ assertion scripts with no `test_*` functions that assert at import time, so
 `python3 -m pytest tests/ -q` verifies nothing: on 2026-08-29 it reported `no tests
 collected`; on 2026-12-18 collection errored on three scripts. Recorded as F29.
 
-**`tests/lint.js` is a hard gate.** It statically checks `studium.html` and fails
-if: an inline `onclick=` handler names a function that isn't defined; a
-`getElementById('x')` has no matching `id="x"`; or a `S.<field>` is read but never
-declared in the state object. So when you add UI: declare every state key, give
-every element you query a matching `id`, and define every handler you reference.
+**`tests/lint.js` is a hard gate.** It statically checks `studium.html` (or the copy named as its
+argument) and fails if:
+
+1. any inline `<script>` block does not compile;
+2. a top-level function is defined twice;
+3. an inline `on*="…"` handler calls a function that is not defined;
+4. a `getElementById('x')` has no matching `id="x"`;
+5. an `S.<key>` or `S['key']` is used but is not a top-level key of the `const S = {` literal (an
+   assignment elsewhere, or a nested key such as `cfg.activeModel`, does not declare it);
+6. an `on*=` attribute carries data: a double-quoted value that concatenates anything but a string
+   or number literal, a `${…}` interpolation, a `\"`-delimited value that closes its JS string, any
+   single-quoted or unquoted `on*=` value, or an event-attribute name assembled by concatenation
+   (`'on' + 'click="…'`); names match in any case (`onClick`);
+7. an `_act('name', …)` names no entry of `UI_ACTIONS`, or a `UI_ACTIONS` entry is referenced by no
+   literal `_act()` and is not in the lint's `DYNAMIC_ACTIONS` list (today `overrideScore` and
+   `todayOverrideScore`, which `_overrideHTML` passes through a variable).
+
+So when you add UI: declare every state key at the top level of `S`, give every element you query a
+matching `id`, and define every handler you reference. **An element that acts on data uses
+`_act(name, args)`**: it renders `data-act="name" data-args="[…]"` (escaped JSON), the delegated
+dispatcher parses the arguments and calls `UI_ACTIONS[name]`, and nothing from the data is ever
+evaluated. Add the action to `UI_ACTIONS` in the same change. **Never write an `on*=` attribute
+that contains data**; constant handlers such as `onclick="exportBackup()"` remain fine.
 
 ## Conventions (follow them — they're load-bearing)
 
@@ -165,21 +185,29 @@ unless noted:
 reader confined by realpath to the Quant Prep bank folder + the two named GRE banks),
 `/quant/themes` (GET reads / POST appends `Quant_Themes.tex`), `/gre/resource` (fixed
 GRE materials allowlist), `/gre/context` (one bounded topic excerpt from the fixed refresher TeX file), `POST /gre/exposure` (append-only GRE exposure log),
+`POST /keychain/<field>` (store or clear one provider key in the Keychain),
 `/tasks/today`, `POST /worklog/export`, `POST /open-tracker` and
 `POST /open-historical-tracker` (GET → 405), `/proxy/*` (SSRF-guarded AI proxy).
 Static serving is an allowlist (C24-T4): the app page (`/studium.html`, or `/index.html` in the
-bundle) and regular files whose real path is inside `vendor/`. Everything else is 404, no directory
+bundle) and every regular file whose real path is inside `vendor/`, whether or not the page loads
+it. The URL path is decoded once, and the file checked is the file served (C24 audit A4). Everything else is 404, no directory
 is listed, and any dot-segment path (`.git`, `.cycle`, `.claude`) is refused. A new asset the page
 loads must live under `vendor/`. Every response carries `nosniff` and `X-Frame-Options: DENY`; HTML
-carries the CSP in `CONTENT_SECURITY_POLICY` (`connect-src 'self'`, `frame-ancestors 'none'`).
+carries the CSP in `CONTENT_SECURITY_POLICY` (`connect-src 'self'`, `frame-ancestors 'none'`,
+`form-action 'self'`).
 `POST /quant/themes` writes under one lock with a temp file and `os.replace`, so a reader never sees a
 partial file; theme names are reduced to one line. A JSON body that is not an object, or has a
-wrongly typed field, gets a 400 JSON reply on `/quant/themes`, `/proxy/*` and `/keychain/*` (C24-T5).
+wrongly typed field, gets a 400 JSON reply on `/quant/themes`, `/proxy/*`, `/keychain/*` and (C24 audit
+B2) `/worklog/export`; a theme name or note that is not valid Unicode (a lone surrogate) is a 400 too.
 Every API route above needs the per-launch `studium_token` cookie, which the page response
 (`studium.html` or the bundle's `index.html`, 200 or 304) sets; without it the answer is 403
 (C24-T3). `/health` stays open for the launcher. Python tests get the cookie with
-`tests/_studium_http.page_cookie(port)`. Limit: a process running as David can fetch the page and
-read the cookie; the token stops other accounts, sandboxed apps and blind requests.
+`tests/_studium_http.page_cookie(port)`. Limit: the token stops blind requests and cross-site
+browser requests only. The page, and so the cookie, goes to any request for it with
+`Host: 127.0.0.1:58743` and no `Origin`, which includes same-user processes, other macOS accounts and
+sandboxed apps with network access; and cookies are not port-isolated, so the browser sends the
+token to any other loopback port it visits. A stronger delivery channel is a decision pending for
+David (Gate 2); do not redesign the token outside a cycle.
 
 ### Paths it reads/writes (override via env)
 - `STUDIUM_QUANT_PREP_BANK_DIR` → `~/Academics/Professional Materials/Quant Prep/Problem Bank` (a bare

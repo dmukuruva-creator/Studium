@@ -59,16 +59,42 @@ function bad(label, lines) { failures++; console.error('  FAIL ' + label); (line
                  : ok('getElementById integrity (' + refs.size + ' ids)');
 })();
 
-// 5) State-field integrity — every S.<field> must be a key of the `const S = {` literal
-//    (catches typos like S.quantBnaks). C24-T5: an assignment elsewhere no longer declares a
-//    field; before, any `S.x = …` counted, so fields could appear without a declared default.
+// 5) State-field integrity — every S.<field> (and S['field']) must be a top-level key of the
+//    `const S = {` literal (catches typos like S.quantBnaks). C24-T5: an assignment elsewhere no
+//    longer declares a field. C24 audit A5: only top-level keys count (a nested key such as
+//    mapSize.w or cfg.activeModel no longer declares S.w or S.activeModel); B4: bracket access with
+//    a literal name is checked the same way.
+function topLevelKeys(body) {
+  const keys = new Set();
+  let depth = 0, i = 0, expectKey = true;
+  while (i < body.length) {
+    const ch = body[i], two = body.slice(i, i + 2);
+    if (two === '//') { const e = body.indexOf('\n', i); i = e < 0 ? body.length : e; continue; }
+    if (two === '/*') { const e = body.indexOf('*/', i + 2); i = e < 0 ? body.length : e + 2; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      let j = i + 1;
+      while (j < body.length && body[j] !== ch) j += body[j] === '\\' ? 2 : 1;
+      i = j + 1; expectKey = false; continue;
+    }
+    if ('{[('.includes(ch)) { depth++; i++; continue; }
+    if ('}])'.includes(ch)) { depth--; i++; continue; }
+    if (depth === 0 && ch === ',') { expectKey = true; i++; continue; }
+    if (depth === 0 && expectKey) {
+      const m = /^([a-zA-Z_$][\w$]*)\s*:/.exec(body.slice(i));
+      if (m) { keys.add(m[1]); expectKey = false; i += m[0].length; continue; }
+      if (!/\s/.test(ch)) expectKey = false;
+    }
+    i++;
+  }
+  return keys;
+}
 (function () {
   const lit = SRC.match(/const S = \{([\s\S]*?)\n\};/);
-  const keys = new Set();
-  if (lit) { [...lit[1].matchAll(/(?:^|[\n,{])\s*([a-zA-Z_$][\w$]*)\s*:/g)].forEach(function (m) { keys.add(m[1]); }); }
+  const keys = lit ? topLevelKeys(lit[1]) : new Set();
   const reads = new Set([...SRC.matchAll(/\bS\.([a-zA-Z_$][\w$]*)/g)].map(function (m) { return m[1]; }));
+  [...SRC.matchAll(/\bS\[\s*(['"`])([^'"`]+)\1\s*\]/g)].forEach(function (m) { reads.add(m[2]); });
   const undef = [...reads].filter(function (k) { return !keys.has(k); });
-  undef.length ? bad('S.<field> used but not declared in the const S literal', undef.map(function (k) { return 'S.' + k; }))
+  undef.length ? bad('S.<field> used but not declared in the const S literal (top level)', undef.map(function (k) { return 'S.' + k; }))
               : ok('state-field integrity (' + keys.size + ' keys, ' + reads.size + ' accessed)');
 })();
 
@@ -77,33 +103,66 @@ function bad(label, lines) { failures++; console.error('  FAIL ' + label); (line
 //    through _act() (UI_ACTIONS). The attribute value runs from `="` to the next `"`: the app's JS
 //    strings are single-quoted, so that `"` closes the HTML attribute. Each stretch between an
 //    unescaped `'` that closes the string and the `'` that reopens it is a concatenated expression.
+//    C24 audit A5/B4: names match in any case (onClick); a `${` inside the value is template
+//    interpolation; a value delimited by \" (inside a double-quoted JS string) may not contain an
+//    unescaped " (the string closing for a concatenation); single-quoted and unquoted on*= values
+//    are refused outright (write on*="…"); and an event-attribute name assembled by concatenation
+//    ('on' + 'click="…') is refused.
 (function () {
   const sinks = [];
-  for (const m of SRC.matchAll(/\bon[a-z]+="/g)) {
-    const start = m.index + m[0].length, end = SRC.indexOf('"', start);
+  const where = function (idx, text) { return 'line ' + (SRC.slice(0, idx).split('\n').length) + ': ' + text.slice(0, 100); };
+  const ATTR = /(?<![.\w$-])on[a-zA-Z]+=(\\?["'])?/g;
+  let count = 0;
+  for (const m of SRC.matchAll(ATTR)) {
+    count++;
+    const q = m[1] || '', start = m.index + m[0].length;
+    if (q === '') {
+      const next = SRC[start];
+      if (next === undefined || /[\s=>]/.test(next)) { count--; continue; }
+      sinks.push(where(m.index, 'unquoted ' + SRC.slice(m.index, m.index + 80)));
+      continue;
+    }
+    if (q === "'" || q === "\\'") { sinks.push(where(m.index, 'single-quoted ' + SRC.slice(m.index, m.index + 80))); continue; }
+    if (q === '\\"') {
+      const end = SRC.indexOf('\\"', start);
+      const span = SRC.slice(start, end < 0 ? SRC.length : end);
+      if (/(?<!\\)"/.test(span) || span.includes('${')) sinks.push(where(m.index, m[0] + span));
+      continue;
+    }
+    const end = SRC.indexOf('"', start);
     const span = SRC.slice(start, end < 0 ? SRC.length : end);
+    if (span.includes('${')) { sinks.push(where(m.index, m[0] + span)); continue; }
     const parts = span.split(/(?<!\\)'/);
     // parts[0] is inside the string literal that holds on*=; odd parts are outside it.
     for (let i = 1; i < parts.length; i += 2) {
       const expr = parts[i].trim().replace(/^\+/, '').replace(/\+$/, '').trim();
       if (expr === '' || /^-?\d+(\.\d+)?$/.test(expr)) continue;
-      sinks.push('line ' + (SRC.slice(0, m.index).split('\n').length) + ': ' + m[0] + span.slice(0, 80));
+      sinks.push(where(m.index, m[0] + span));
       break;
     }
   }
-  sinks.length ? bad('inline handler concatenates a non-constant (use _act and data-args)', sinks)
-               : ok('no data in inline handlers (' + [...SRC.matchAll(/\bon[a-z]+="/g)].length + ' on*= attributes)');
+  for (const m of SRC.matchAll(/(?<![\w$])on(['"`])\s*\+/g)) sinks.push(where(m.index, 'assembled event attribute ' + SRC.slice(m.index, m.index + 60)));
+  sinks.length ? bad('inline handler concatenates a non-constant or is not on*="…" (use _act and data-args)', sinks)
+               : ok('no data in inline handlers (' + count + ' on*= attributes)');
 })();
 
-// 7) C24-T1: every literal data action names an entry of UI_ACTIONS.
+// 7) C24-T1: every literal data action names an entry of UI_ACTIONS, and (C24 audit A5) every
+//    entry is used: by a literal _act('name', …) or, for the few routed by a variable, by its name
+//    in DYNAMIC_ACTIONS, which must itself appear as a string literal outside the table.
+//    _overrideHTML(score, fn) passes 'overrideScore' and 'todayOverrideScore' to _act(fn, …).
+const DYNAMIC_ACTIONS = ['overrideScore', 'todayOverrideScore'];
 (function () {
   const lit = SRC.match(/\nvar UI_ACTIONS = \{([\s\S]*?)\n\};/);
   if (!lit) { bad('UI_ACTIONS table not found'); return; }
   const keys = new Set([...lit[1].matchAll(/\n\s*([A-Za-z_$][\w$]*)\s*:\s*function/g)].map(function (m) { return m[1]; }));
   const used = new Set([...SRC.matchAll(/\b_act\(\s*'([^']+)'/g)].map(function (m) { return m[1]; }));
   const missing = [...used].filter(function (n) { return !keys.has(n); });
-  missing.length ? bad('_act() names an action missing from UI_ACTIONS', missing)
-                 : ok('data actions (' + used.size + ' used, ' + keys.size + ' declared)');
+  const outside = SRC.replace(lit[0], '');
+  const dynamic = DYNAMIC_ACTIONS.filter(function (n) { return outside.includes("'" + n + "'"); });
+  const unused = [...keys].filter(function (n) { return !used.has(n) && dynamic.indexOf(n) < 0; });
+  if (missing.length) bad('_act() names an action missing from UI_ACTIONS', missing);
+  if (unused.length) bad('UI_ACTIONS entry never referenced by _act() or a known dynamic route', unused);
+  if (!missing.length && !unused.length) ok('data actions (' + used.size + ' used literally, ' + dynamic.length + ' dynamically, ' + keys.size + ' declared)');
 })();
 
 console.log('\nlint.js: ' + (failures ? failures + ' check(s) FAILED' : 'all checks passed'));
