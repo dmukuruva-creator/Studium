@@ -13,7 +13,7 @@ const path = require('path');
 const vm = require('vm');
 const { webcrypto } = require('crypto');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-const { grab, cardTaskSource } = require('./_grab');
+const { grab, cardTaskSource, uiActionSource } = require('./_grab');
 function between(from, to) {
   const a = SRC.indexOf(from), b = SRC.indexOf(to, a);
   if (a < 0 || b < 0) throw new Error('Could not extract ' + from);
@@ -246,6 +246,7 @@ const BASE = {
       document: { getElementById: id => id === 'topbar-pomo' ? topbar : null }, Date, Math,
       POMO_MODES: { focus: 'Focus', short: 'Short break', long: 'Long break' }, WORK_LANES: ['math'], esc: v => String(v == null ? '' : v) };
     vm.createContext(c);
+    vm.runInContext(uiActionSource(), c);
     ['_pomoDuration', '_pomoFormat', '_pomoStats', '_pomoRemaining', '_pomoColor', '_pomoRing', 'renderPomo'].forEach(n => vm.runInContext(grab(n), c));
     c.renderPomo();
     const h = topbar.innerHTML;

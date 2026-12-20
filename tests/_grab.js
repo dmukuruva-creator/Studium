@@ -67,4 +67,12 @@ function cardTaskSource(src = SRC) {
   return m[0] + CARD_TASK_HELPERS.map((n) => grab(n, src)).join('');
 }
 
-module.exports = { SRC, grab, economySource, cardTaskSource };
+// C24-T1: the data-action helper and its table. Fixtures that render a control which acts on data
+// (an id, a topic, a tab) load these, since such controls carry data-act and data-args, not code.
+function uiActionSource(src = SRC) {
+  const attrs = /\nvar UI_ACT_ATTRS = [^\n]*\n/.exec(src), table = /\nvar UI_ACTIONS = \{[\s\S]*?\n\};\n/.exec(src);
+  if (!attrs || !table) throw new Error('Could not find UI_ACT_ATTRS / UI_ACTIONS in studium.html');
+  return attrs[0] + grab('_act', src) + table[0];
+}
+
+module.exports = { SRC, grab, economySource, cardTaskSource, uiActionSource };

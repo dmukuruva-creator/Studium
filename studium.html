@@ -1964,7 +1964,7 @@ function _courseWeeks(c) {
 function _weekLinks(c) {
   return '<div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0 16px">' + _courseWeeks(c).map(function(label) {
     var scope = _weekScope(c.id, label);
-    return '<button class="btn bg btn-sm" onclick="openWeek(\'' + esc(jsEsc(scope)) + '\')">' + esc(_weekName(label)) + '</button>';
+    return '<button class="btn bg btn-sm"' + _act('openWeek', [scope]) + '>' + esc(_weekName(label)) + '</button>';
   }).join('') + '</div>';
 }
 function openWeek(scope) {
@@ -1985,9 +1985,9 @@ function renderWeekIntake() {
   return '<section class="card" style="margin-bottom:18px" aria-label="Confirm course and week"><h2 class="sh">Organize imported notes</h2><p class="mode-meta">Notes are already saved. Confirm the suggestions; blank means unassigned. Use comma-separated weeks or unit labels. This makes no AI call.</p>'
     + S.weekIntake.map(function(row,i) {
       return '<div style="margin:12px 0"><p style="overflow-wrap:anywhere">' + esc(row.name) + '</p><div class="row gap-8 wrap">'
-      + '<label>Course <select class="inp" aria-label="Course for imported ' + esc(row.name) + '" onchange="S.weekIntake[' + i + '].course=this.value"><option value="">No course</option>'
+      + '<label>Course <select class="inp" aria-label="Course for imported ' + esc(row.name) + '"' + _act('weekIntakeCourse', [i], 'change') + '><option value="">No course</option>'
       + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === row.course ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>'
-      + '<label>Weeks / units <input class="inp" value="' + esc(row.weeks) + '" placeholder="3, 4 or Unit 2" oninput="S.weekIntake[' + i + '].weeks=this.value"></label></div></div>';
+      + '<label>Weeks / units <input class="inp" value="' + esc(row.weeks) + '" placeholder="3, 4 or Unit 2"' + _act('weekIntakeWeeks', [i], 'input') + '></label></div></div>';
     }).join('') + '<div class="row gap-8"><button class="btn bp" onclick="confirmWeekIntake()">Confirm organization</button><button class="btn bg" onclick="S.weekIntake=[];render()">Later · keep imports</button></div></section>';
 }
 async function confirmWeekIntake() {
@@ -2044,7 +2044,7 @@ function renderWeekView() {
   var allowed = _aiAllowedForDocs(info.docNames);
   return '<button class="btn bg btn-sm" onclick="S.weekView=\'\';render()">← Courses</button><h1 class="ph mt-16">' + esc(info.label) + '</h1>'
     + '<p class="mode-meta">' + (rows.length-gaps.length) + ' of ' + rows.length + ' sections have practice · ' + gaps.length + ' gaps. Saved material is not a measure of mastery.</p>'
-    + (gaps.length ? '<p class="mode-meta">Needs material: ' + gaps.map(function(r) { return esc(r.section.doc+' / '+r.section.path) + ' <button class="btn bg btn-sm" onclick="writeWeekCard(\''+esc(jsEsc(r.section.id))+'\')">Write card</button>'; }).join(' · ') + '</p>' : '')
+    + (gaps.length ? '<p class="mode-meta">Needs material: ' + gaps.map(function(r) { return esc(r.section.doc+' / '+r.section.path) + ' <button class="btn bg btn-sm"' + _act('writeWeekCard', [r.section.id]) + '>Write card</button>'; }).join(' · ') + '</p>' : '')
     + '<div class="row" style="gap:8px;flex-wrap:wrap;margin:14px 0"><button class="btn bp" onclick="startWeekPractice()"' + (count ? '' : ' disabled') + '>Practice saved material (' + count + ')</button>'
     + (allowed && gaps.length ? '<button class="btn bg" onclick="previewWeekPreparation()">Prepare week with AI…</button>' : '')
     + '<button class="btn bg" onclick="writeWeekCard()"' + (info.docNames.length ? '' : ' disabled title="Add notes to this week first"') + '>Write a recall card</button></div>'
@@ -3527,6 +3527,107 @@ async function streamGenerate(sys, user, max, onChunk, schema, task) {
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function jsEsc(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
 
+// ── C24-T1 (F1): data never enters inline handler code ──
+// An element that acts on data names an action from UI_ACTIONS and carries its arguments as a
+// JSON array in data-args. Delegated listeners on the document parse the arguments and call the
+// action; a stored id is only ever escaped into an attribute and read back by JSON.parse, never
+// evaluated. Before cycle 24 ids were concatenated into onclick code, so a card or bank id from a
+// crafted backup ran as script (THREAT_REVIEW F1). tests/lint.js refuses any on*= attribute that
+// concatenates a non-constant, and any data action not listed here.
+//   kind: 'click' (default), 'change' and 'input' (the action reads the element), 'enter' (keydown Enter).
+var UI_ACT_ATTRS = { click: 'data-act', change: 'data-act-change', input: 'data-act-input', enter: 'data-act-enter' };
+function _act(name, args, kind) {
+  var attr = UI_ACT_ATTRS[kind || 'click'];
+  if (!attr || !Object.prototype.hasOwnProperty.call(UI_ACTIONS, name)) throw new Error('Unknown UI action ' + name);
+  return ' ' + attr + '="' + name + '" data-args="' + esc(JSON.stringify(args || [])) + '"';
+}
+var UI_ACTIONS = {
+  openWeek: function(a) { openWeek(a[0]); },
+  weekIntakeCourse: function(a, el) { if (S.weekIntake[a[0]]) S.weekIntake[a[0]].course = el.value; },
+  weekIntakeWeeks: function(a, el) { if (S.weekIntake[a[0]]) S.weekIntake[a[0]].weeks = el.value; },
+  writeWeekCard: function(a) { writeWeekCard(a[0]); },
+  overrideScore: function(a) { overrideScore(a[0]); },
+  todayOverrideScore: function(a) { todayOverrideScore(a[0]); },
+  assignDocCourse: function(a, el) { assignDocCourse(a[0], el.value); },
+  setDocWeeks: function(a, el) { setDocWeeks(a[0], el.value); },
+  openReader: function(a) { openReader(a[0]); },
+  // Inside a card face: the click must not also flip the card.
+  openSourceDoc: function(a, el, ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); openReader(a[0]); },
+  removeDoc: function(a) { removeDoc(a[0]); },
+  scrollToSection: function(a) { var e = document.getElementById('sec-' + a[0]); if (e) e.scrollIntoView({ block: 'start' }); },
+  setCourseAi: function(a, el) { setCourseAi(a[0], el.value); },
+  renameCourse: function(a) { renameCourse(a[0]); },
+  deleteCourse: function(a) { deleteCourse(a[0]); },
+  setSubjectExamDate: function(a, el) { setSubjectExamDate(a[0], el.value || null); },
+  setFcFilt: function(a) { setFcFilt(a[0]); },
+  saveCardEdit: function(a) { saveCardEdit(a[0]); },
+  deleteCard: function(a) { if (confirm('Delete this card?')) deleteCard(a[0]); },
+  editCardStart: function(a) { editCardStart(a[0]); },
+  unsuspendCard: function(a) { unsuspendCard(a[0]); },
+  rephraseLeechCard: function(a) { rephraseLeechCard(a[0]); },
+  suspendCard: function(a) { suspendCard(a[0]); },
+  openCardEditor: function(a) { openCardEditor(a[0]); },
+  selectNode: function(a) { selectNode(a[0]); },
+  rateCard: function(a) { rateCard(a[0], a[1]); },
+  submitTypedCard: function(a) { submitTypedCard(a[0]); },
+  practiceWeakTopic: function(a) { practiceWeakTopic(a[0]); },
+  selectModel: function(a) { selectModel(a[0]); },
+  startEditKey: function(a) { startEditKey(a[0]); },
+  clearApiKey: function(a) { clearApiKey(a[0]); },
+  setApiKey: function(a, el) { setApiKey(a[0], el.value); },
+  toggleKeyVis: function(a) { toggleKeyVis('key-' + a[0]); },
+  setPersona: function(a) { if (PERSONAS[a[0]]) { S.cfg.persona = a[0]; saveCfg(); render(); } },
+  studyIntent: function(a) { _studyIntentGo(a[0]); },
+  greLaunch: function(a) {
+    var topic = (document.getElementById('gre-topic') || {}).value;
+    if (a[0] === 'repair' || a[0] === 'learn') startGREDrill(a[0], { topic: topic });
+    else if (a[0] === 'hard' || a[0] === 'pacing') startGREDrill(a[0]);
+  },
+  greRepairTopic: function(a) { startGREDrill('repair', { topic: a[0] }); },
+  noteQuantTheme: function(a) { noteQuantTheme(a[0]); },
+  dismissQuantTheme: function(a) { dismissQuantTheme(a[0]); },
+  startQuantWeakTopic: function(a) { startQuantWeakTopic(a[0]); },
+  setQuantFilter: function(a, el) { setQuantFilter(a[0], a[1], el.value); },
+  clearQuantFilter: function(a) { clearQuantFilter(a[0]); },
+  deleteQuantBank: function(a) { deleteQuantBank(a[0]); },
+  startQuantDrill: function(a) { startQuantDrill(a[0], a[1], a[2]); },
+  setQuantConfidence: function(a) { setQuantConfidence(a[0]); },
+  selectGRELetter: function(a) { selectGRELetter(a[0]); },
+  quantSummaryDrill: function(a) { exitQuant(); if (a[0] === 'gre') startGREDrill('repair', { topic: a[1] }); else startQuantWeakTopic(a[1]); },
+  setLibrarySection: function(a) { setLibrarySection(a[0]); },
+  setProgressView: function(a) { setProgressView(a[0]); },
+  setExamSize: function(a) { setExamConfig('size', a[0]); },
+  navMockExam: function(a) { navMockExam(a[0]); },
+  toggleExamItem: function(a) { toggleExamItem(a[0]); },
+  setConfidence: function(a) { setConfidence(a[0]); },
+  pomoSetMode: function(a) { pomoSetMode(a[0]); },
+  setTab: function(a) { setTab(a[0]); },
+  attnNavTo: function(a) { attnNavTo(a[0]); },
+  attnAct: function(a) { attnAct(a[0]); },
+  setCardAttemptText: function(a, el) { setCardAttemptText(a[0], el.value); },
+  setCardAttemptFlag: function(a, el) { setCardAttemptFlag(a[0], a[1], el.checked); },
+  submitCardAttempt: function(a) { submitCardAttempt(a[0], a[1]); },
+  jumpToSection: function(a) { jumpToSection(a[0]); },
+};
+// Returns true when an action ran. Capture phase, so an action runs before any inline handler on
+// an ancestor (the card face flips on click; openSourceDoc stops that).
+function _uiDispatch(ev) {
+  var kind = ev.type === 'keydown' ? 'enter' : ev.type;
+  var attr = UI_ACT_ATTRS[kind];
+  if (!attr || (kind === 'enter' && ev.key !== 'Enter')) return false;
+  var el = ev.target && ev.target.closest ? ev.target.closest('[' + attr + ']') : null;
+  if (!el || el.disabled) return false;
+  var name = el.getAttribute(attr);
+  if (!Object.prototype.hasOwnProperty.call(UI_ACTIONS, name)) return false;
+  var args;
+  try { args = JSON.parse(el.getAttribute('data-args') || '[]'); } catch (e) { return false; }
+  if (!Array.isArray(args)) return false;
+  if (kind === 'enter' && ev.preventDefault) ev.preventDefault();
+  UI_ACTIONS[name](args, el, ev);
+  return true;
+}
+['click', 'change', 'input', 'keydown'].forEach(function(type) { document.addEventListener(type, _uiDispatch, true); });
+
 function pj(t) {
   if (t && typeof t !== 'string') return t;
   function clean(s) { return s.trim().replace(/^```(?:json)?[\r\n]*/i, '').replace(/[\r\n]*```\s*$/i, '').trim(); }
@@ -4919,7 +5020,7 @@ function _explainToMarkdown(text) {
 function _overrideHTML(score, fn) {
   return '<span class="override" role="group" aria-label="Override the score"><span class="meta">Override</span>'
     + [0, 1, 2, 3].map(function(s) {
-        return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + (score === s) + '" onclick="' + fn + '(' + s + ')" title="Override score to ' + s + ' of 3">' + s + '</button>';
+        return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + (score === s) + '"' + _act(fn, [s]) + ' title="Override score to ' + s + ' of 3">' + s + '</button>';
       }).join('') + '</span>';
 }
 
@@ -5199,11 +5300,11 @@ function docRow(d) {
        + '<p class="row-title clip">' + esc(d.name) + '</p>'
        + metaHTML([d.content.length.toLocaleString() + ' characters'])
        + '</div>'
-       + (S.subjects && S.subjects.length ? '<select class="inp inp-compact doc-course" aria-label="Course for ' + esc(d.name) + '" onchange="assignDocCourse(\'' + esc(jsEsc(d.name)) + '\', this.value)"><option value="">No course</option>'
+       + (S.subjects && S.subjects.length ? '<select class="inp inp-compact doc-course" aria-label="Course for ' + esc(d.name) + '"' + _act('assignDocCourse', [d.name], 'change') + '><option value="">No course</option>'
          + S.subjects.map(function(c) { return '<option value="' + esc(c.id) + '"' + (_docCourse(d.name) && _docCourse(d.name).id === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' : '')
-       + '<label class="doc-weeks">Weeks / units<input class="inp" aria-label="Weeks for ' + esc(d.name) + '" value="' + esc(_weekLabels(d.weeks).join(', ')) + '" placeholder="Unassigned" onchange="setDocWeeks(\'' + esc(jsEsc(d.name)) + '\',this.value)"></label>'
-       + '<button class="btn bg btn-sm" onclick="openReader(\'' + esc(jsEsc(d.name)) + '\')">Read</button>'
-       + '<button class="btn bg btn-sm btn-danger" onclick="removeDoc(\'' + esc(jsEsc(d.name)) + '\')">Remove</button>'
+       + '<label class="doc-weeks">Weeks / units<input class="inp" aria-label="Weeks for ' + esc(d.name) + '" value="' + esc(_weekLabels(d.weeks).join(', ')) + '" placeholder="Unassigned"' + _act('setDocWeeks', [d.name], 'change') + '></label>'
+       + '<button class="btn bg btn-sm"' + _act('openReader', [d.name]) + '>Read</button>'
+       + '<button class="btn bg btn-sm btn-danger"' + _act('removeDoc', [d.name]) + '>Remove</button>'
        + '</div>';
 }
 // ── Read-only note reader (C08-T5): no AI, no editing; the target of every source link ──
@@ -5218,7 +5319,7 @@ function renderReader(doc) {
   var course = _docCourse(doc.name);
   // The section indent is data (heading depth), so it stays a computed inline margin.
   var toc = secs.length > 1 ? '<nav aria-label="Sections" class="card reader-toc"><p class="sh">Sections</p>'
-    + secs.map(function(x) { return '<button class="btn bg btn-sm"' + (x.level > 1 ? ' style="margin-left:' + ((x.level - 1) * 12) + 'px"' : '') + ' onclick="var e=document.getElementById(\'sec-' + esc(jsEsc(x.id)) + '\');if(e)e.scrollIntoView({block:\'start\'})">' + esc(x.title) + '</button>'; }).join('') + '</nav>' : '';
+    + secs.map(function(x) { return '<button class="btn bg btn-sm"' + (x.level > 1 ? ' style="margin-left:' + ((x.level - 1) * 12) + 'px"' : '') + _act('scrollToSection', [x.id]) + '>' + esc(x.title) + '</button>'; }).join('') + '</nav>' : '';
   var body = secs.map(function(x) {
     return '<section id="sec-' + esc(x.id) + '" class="reader-sec"><h3 class="reader-h' + (x.level <= 1 ? ' is-top' : '') + ' math-rich">' + _mathNormalize(x.title) + '</h3>'
       + '<div class="rich math-rich">' + _mathNormalize(x.content) + '</div></section>';
@@ -5232,10 +5333,10 @@ function renderCoursesPanel() {
   var rows = (S.subjects || []).map(function(c) {
     return '<div class="list-row wrap">'
       + '<span class="row-title">' + esc(c.name) + ' <span class="row-num">' + (c.docNames || []).length + ' docs</span></span>'
-      + '<span class="row tight"><select class="inp inp-compact" aria-label="AI permission for ' + esc(c.name) + '" onchange="setCourseAi(\'' + esc(jsEsc(c.id)) + '\', this.value)">'
+      + '<span class="row tight"><select class="inp inp-compact" aria-label="AI permission for ' + esc(c.name) + '"' + _act('setCourseAi', [c.id], 'change') + '>'
       + '<option value="manual"' + (c.ai === 'allowed' ? '' : ' selected') + '>AI: manual only</option><option value="allowed"' + (c.ai === 'allowed' ? ' selected' : '') + '>AI: allowed</option></select>'
-      + '<button class="btn bg btn-sm" onclick="renameCourse(\'' + esc(jsEsc(c.id)) + '\')">Rename</button>'
-      + '<button class="btn bno btn-sm" onclick="deleteCourse(\'' + esc(jsEsc(c.id)) + '\')">Delete</button></span></div>';
+      + '<button class="btn bg btn-sm"' + _act('renameCourse', [c.id]) + '>Rename</button>'
+      + '<button class="btn bno btn-sm"' + _act('deleteCourse', [c.id]) + '>Delete</button></span></div>';
   }).join('');
   return '<details class="card" id="courses-panel" ontoggle="S.coursesPanelOpen=this.open"' + ((S.subjects || []).length && !S.coursesPanelOpen ? '' : ' open') + '><summary>Courses · AI permission</summary>'
     + '<p class="help block-top">Each course is <strong>manual only</strong> until you allow AI. Manual-only notes and cards are never sent to an AI provider; documents in no course are manual only. Allow AI only where the course policy permits it.</p>'
@@ -5257,7 +5358,7 @@ function renderUpload() {
       docListHTML += '<div class="course-head"><p class="sh">' + esc(subj.name) + '</p>'
                   + metaHTML([subj.ai === 'allowed' ? 'AI allowed' : 'manual only', subj.examDate ? esc(examDaysLeftForSubject(subj)) + ' days to exam' : ''])
                   + '<input type="date" class="inp inp-compact" aria-label="Exam date for ' + esc(subj.name) + '"'
-                  + ' value="' + esc(subj.examDate || '') + '" onchange="setSubjectExamDate(\'' + esc(jsEsc(subj.id)) + '\', this.value || null)">'
+                  + ' value="' + esc(subj.examDate || '') + '"' + _act('setSubjectExamDate', [subj.id], 'change') + '>'
                   + '</div>';
       docListHTML += _weekLinks(subj);
       subj.docNames.forEach(function(dn) {
@@ -5432,7 +5533,7 @@ function renderCards() {
 
   function fBtn(f, lbl, n) {
     var active = S.fcFilt === f;
-    return '<button class="btn btn-sm ' + (active ? 'bp' : 'bg') + '" onclick="setFcFilt(\'' + f + '\')">' + lbl + ' ' + n + '</button>';
+    return '<button class="btn btn-sm ' + (active ? 'bp' : 'bg') + '"' + _act('setFcFilt', [f]) + '>' + lbl + ' ' + n + '</button>';
   }
 
   var header = '<div class="surface-head card-heading"><h1 class="ph">Flashcards</h1>'
@@ -5479,9 +5580,9 @@ function renderCards() {
       + '<label class="field-label" for="edit-rubric">Rubric (optional; shown only after an attempt)</label>'
       + '<textarea class="inp ta-s" id="edit-rubric">' + esc(fc.rubric || '') + '</textarea>'
       + '<div class="row tight">'
-      + '<button class="btn bp" onclick="saveCardEdit(' + fc.id + ')">Save</button>'
+      + '<button class="btn bp"' + _act('saveCardEdit', [fc.id]) + '>Save</button>'
       + '<button class="btn bg" onclick="cancelCardEdit()">Cancel</button>'
-      + '<button class="btn bno btn-sm push-right" onclick="if(confirm(\'Delete this card?\'))deleteCard(' + fc.id + ')">Delete</button>'
+      + '<button class="btn bno btn-sm push-right"' + _act('deleteCard', [fc.id]) + '>Delete</button>'
       + '</div></div>';
   } else if (_cardNeedsAttempt(fc)) {
     if (!_cardRevealAllowed(fc, _cardAttemptState(fc.id))) S.fcFlipped = false;
@@ -5499,7 +5600,7 @@ function renderCards() {
       + '</div>'
       + '<div class="fc-back"' + (!S.fcFlipped ? ' inert aria-hidden="true"' : '') + '>'
       + (fc.sourceSection ? '<div class="fc-src">' + _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId) + '</div>' : '')
-      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<p class="meta fc-src">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-link" onclick="event.stopPropagation();openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</button>' : '') + '</p>' : '')
+      + (fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc) ? '<p class="meta fc-src">Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-link"' + _act('openSourceDoc', [fc.sourceDoc]) + '>' + esc(fc.sourceDoc) + '</button>' : '') + '</p>' : '')
       + '<p class="math-rich fc-a">' + _mathNormalize(fc.back) + '</p>'
       + (fc.note ? '<p class="math-rich fc-note">' + _mathNormalize(fc.note) + '</p>' : '')
       + '</div>'
@@ -5514,8 +5615,8 @@ function renderCards() {
     + '<button class="rating-btn rb-good"' + dis + ' title="Good (3)" onclick="rateLibraryCard(3)"><span class="rb-label">Good</span></button>'
     + '<button class="rating-btn rb-easy"' + dis + ' title="Easy (4)" onclick="rateLibraryCard(4)"><span class="rb-label">Easy</span></button></div>'
     + '<button class="btn bg fc-nav-btn fc-next" aria-label="Next card" title="Next (→)" onclick="fcGo(1)">&rarr;</button>'
-    + '<div class="fc-extra"><button class="btn bg btn-sm" id="library-reveal" onclick="flipCard();document.getElementById(\'library-reveal\').focus()">' + (S.fcFlipped ? 'Show question' : 'Reveal answer') + '</button><button class="btn bg btn-sm" title="Edit this card" onclick="editCardStart(' + fc.id + ')">Edit</button>'
-    + (_cardPaused(fc) ? '<span class="mode-meta inline-meta">Quant is paused · read only</span>' : isCardSuspended(fc) ? '<button class="btn bg btn-sm" onclick="unsuspendCard(' + fc.id + ')">Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button><button class="btn bg btn-sm" onclick="suspendCard(' + fc.id + ')">Suspend</button>' : ''))
+    + '<div class="fc-extra"><button class="btn bg btn-sm" id="library-reveal" onclick="flipCard();document.getElementById(\'library-reveal\').focus()">' + (S.fcFlipped ? 'Show question' : 'Reveal answer') + '</button><button class="btn bg btn-sm" title="Edit this card"' + _act('editCardStart', [fc.id]) + '>Edit</button>'
+    + (_cardPaused(fc) ? '<span class="mode-meta inline-meta">Quant is paused · read only</span>' : isCardSuspended(fc) ? '<button class="btn bg btn-sm"' + _act('unsuspendCard', [fc.id]) + '>Unsuspend</button>' : (isLeechCard(fc) ? '<button class="btn bg btn-sm"' + _act('rephraseLeechCard', [fc.id]) + '>Rephrase</button><button class="btn bg btn-sm"' + _act('suspendCard', [fc.id]) + '>Suspend</button>' : ''))
     + '</div></div>' : '')
     + (!S.editingCardId ? '<p class="meta fc-count">' + (S.fcIdx+1) + ' / ' + filtered.length + '</p>' : '')
     + (!S.editingCardId ? '<div class="kh"><span class="key">Space</span><span class="kh-sep">flip</span>'
@@ -5601,7 +5702,7 @@ function renderMapDetail() {
     + nbrs.map(function(nb) {
         var nc = CAT_COL[nb.node.category]||'#888';
         var arrow = nb.out ? '→' : '←';
-        return '<button onclick="selectNode(\'' + esc(jsEsc(nb.node.id)) + '\')" '
+        return '<button' + _act('selectNode', [nb.node.id]) + ' '
              + 'style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;border-radius:20px;'
              + 'border:1px solid ' + _tint(nc, 19) + ';background:' + _tint(nc, 5) + ';cursor:pointer;font-family:var(--sans);'
              + 'font-size:13px;color:var(--text);transition:background .15s">'
@@ -5625,7 +5726,7 @@ function renderMapDetail() {
     + '</div>'
     + descHtml + nbHtml
     + '</div>'
-    + '<button onclick="selectNode(\'' + esc(jsEsc(selId)) + '\')" '
+    + '<button' + _act('selectNode', [selId]) + ' '
     + 'style="background:none;border:none;cursor:pointer;color:var(--text-2);font-size:20px;line-height:1;flex-shrink:0;padding:2px 4px;border-radius:4px" title="Deselect">&times;</button>'
     + '</div></div>';
 }
@@ -6169,9 +6270,9 @@ function renderToday() {
     + '<span class="kind">Leech card</span>'
     + '<p class="meta mb-12">' + _leechLapses(fc) + ' lapses' + (fc.leechAckLapses ? ' since it was last rephrased' : '') + '. It keeps slipping: rephrase it, edit it, or suspend it.</p>'
     + '<div class="row gap-8 wrap">'
-    + '<button class="btn bg btn-sm" onclick="rephraseLeechCard(' + fc.id + ')">Rephrase</button>'
-    + '<button class="btn bg btn-sm" onclick="openCardEditor(' + fc.id + ')">Edit</button>'
-    + '<button class="btn bg btn-sm" onclick="suspendCard(' + fc.id + ')">Suspend</button>'
+    + '<button class="btn bg btn-sm"' + _act('rephraseLeechCard', [fc.id]) + '>Rephrase</button>'
+    + '<button class="btn bg btn-sm"' + _act('openCardEditor', [fc.id]) + '>Edit</button>'
+    + '<button class="btn bg btn-sm"' + _act('suspendCard', [fc.id]) + '>Suspend</button>'
     + '</div></div>' : '';
 
   var isNew = !fc.fsrs || !fc.fsrs.reps;
@@ -6181,7 +6282,7 @@ function renderToday() {
     + '</div>';
 
   var srcMeta = fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc)
-    ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-doc" onclick="openReader(\'' + esc(jsEsc(fc.sourceDoc)) + '\')">' + esc(fc.sourceDoc) + '</button>' : '')
+    ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-doc"' + _act('openReader', [fc.sourceDoc]) + '>' + esc(fc.sourceDoc) + '</button>' : '')
     : '';
   var cardMeta = [fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId).replace('class="src-cite"', 'class="src-cite" style="margin:0"') : '', srcMeta];
 
@@ -6214,7 +6315,7 @@ function renderToday() {
           { r:3, cls:'rb-good',  lbl:'Good'  },
           { r:4, cls:'rb-easy',  lbl:'Easy'  },
         ].map(function(btn) {
-          return '<button class="rating-btn ' + btn.cls + '" onclick="rateCard(' + fc.id + ',' + btn.r + ')"' + (duePreviews[btn.r] ? ' aria-label="' + btn.lbl + ', next review ' + esc(duePreviews[btn.r]) + '"' : '') + '>'
+          return '<button class="rating-btn ' + btn.cls + '"' + _act('rateCard', [fc.id, btn.r]) + (duePreviews[btn.r] ? ' aria-label="' + btn.lbl + ', next review ' + esc(duePreviews[btn.r]) + '"' : '') + '>'
             + '<span class="rb-label">' + btn.lbl + '</span>'
             + (duePreviews[btn.r] ? '<span class="rb-due">' + esc(duePreviews[btn.r]) + '</span>' : '')
             + '</button>';
@@ -6227,8 +6328,8 @@ function renderToday() {
     cardHTML = '<section class="card-face" aria-label="Card">'
       + promptHTML(cardMeta, _richText(fc.front))
       + '<label class="field-label" for="typed-card-ans">Your attempt</label>'
-      + '<input class="inp mb-12" id="typed-card-ans" placeholder="Type your attempt…" autocomplete="off" onkeydown="if(event.key===\'Enter\')submitTypedCard(' + fc.id + ')">'
-      + '<div class="actions mt-0"><button class="btn bp" onclick="submitTypedCard(' + fc.id + ')">Check</button>'
+      + '<input class="inp mb-12" id="typed-card-ans" placeholder="Type your attempt…" autocomplete="off"' + _act('submitTypedCard', [fc.id], 'enter') + '>'
+      + '<div class="actions mt-0"><button class="btn bp"' + _act('submitTypedCard', [fc.id]) + '>Check</button>'
       + '<button class="btn bg btn-sm" onclick="S.todayFlipped=true;render()">Reveal instead</button></div>'
       + '</section>';
   } else {
@@ -6331,7 +6432,7 @@ function renderStats() {
       + insights.weakTopics.slice(0, 3).map(function(item) {
           return '<div class="list-row">'
             + '<p class="row-title">' + esc(item.topic) + ' <span class="row-num">' + item.accuracy + '%</span></p>'
-            + '<button class="btn bp btn-sm" onclick="practiceWeakTopic(\'' + esc(jsEsc(item.topic)) + '\')">Practice</button>'
+            + '<button class="btn bp btn-sm"' + _act('practiceWeakTopic', [item.topic]) + '>Practice</button>'
             + '</div>';
         }).join('')
       + '</div>';
@@ -6457,7 +6558,7 @@ function renderSettings() {
         var isAct = m.id === S.cfg.activeModel;
         var usage = (S.cfg.usage[m.id] || 0);
         return '<div class="mc' + (isAct?' is-active':'') + (!avail?' locked':'') + '"'
-             + (avail ? ' role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}" onclick="selectModel(\'' + m.id + '\')"' : '') + '>'
+             + (avail ? ' role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}"' + _act('selectModel', [m.id]) : '') + '>'
              + (isAct ? '<span class="mc-state">Selected</span>' : '')
              + (!avail && !isDead ? '<span class="mc-lock" title="Needs an API key for this provider">' + SVG_ICONS.lock + '</span>' : '')
              + '<p class="mc-name">' + esc(m.name) + '</p>'
@@ -6479,17 +6580,17 @@ function renderSettings() {
         + '<p class="field-label">' + label + '</p>'
         + '<div class="row tight">'
         + '<div class="key-saved">•••••• saved in Keychain</div>'
-        + '<button class="btn bg btn-sm" onclick="startEditKey(\'' + field + '\')">Replace</button>'
-        + '<button class="btn bg btn-sm" onclick="clearApiKey(\'' + field + '\')">Clear</button>'
+        + '<button class="btn bg btn-sm"' + _act('startEditKey', [field]) + '>Replace</button>'
+        + '<button class="btn bg btn-sm"' + _act('clearApiKey', [field]) + '>Clear</button>'
         + '</div></div>';
     }
     return '<div class="key-row">'
          + '<label class="field-label" for="key-' + field + '">' + label + '</label>'
          + '<div class="row tight">'
          + '<input class="inp grow" type="' + inputType + '" id="key-' + field + '" value="' + esc(val) + '" placeholder="' + ph + '"'
-         + ' oninput="setApiKey(\'' + field + '\', this.value)">'
-         + (inputType === 'password' ? '<button class="btn bg btn-sm" onclick="toggleKeyVis(\'key-' + field + '\')">Show</button>' : '')
-         + (val ? '<button class="btn bg btn-sm" onclick="clearApiKey(\'' + field + '\')">Clear</button>' : '')
+         + _act('setApiKey', [field], 'input') + '>'
+         + (inputType === 'password' ? '<button class="btn bg btn-sm"' + _act('toggleKeyVis', [field]) + '>Show</button>' : '')
+         + (val ? '<button class="btn bg btn-sm"' + _act('clearApiKey', [field]) + '>Clear</button>' : '')
          + '</div></div>';
   }
 
@@ -6579,7 +6680,7 @@ function renderSettings() {
           + '<div class="row tight block-gap">'
           + order.map(function(id) {
               var p = PERSONAS[id]; var active = cur === id;
-              return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + active + '" onclick="S.cfg.persona=\'' + id + '\';saveCfg();render()">' + esc(p.name) + '</button>';
+              return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + active + '"' + _act('setPersona', [id]) + '>' + esc(p.name) + '</button>';
             }).join('')
           + '</div>'
           + '<p class="help">' + esc((PERSONAS[cur] || PERSONAS.tutor).sys) + '</p>'
@@ -6778,10 +6879,12 @@ function renderStudy() {
   return renderStudyHome();
 }
 
-function _intentOnclick(id) {
-  if (id === 'library') return "setTab('library')";
-  if (id === 'reload') return 'reloadStudium()';
-  return id === 'review' ? "startTodaySession(S.studySize || 'standard')" : "goStudyIntent('" + id + "')";
+// C24-T1: the study-mode buttons name their intent in data-args (see UI_ACTIONS.studyIntent)
+// instead of carrying generated handler code.
+function _studyIntentGo(id) {
+  if (id === 'library') return setTab('library');
+  if (id === 'reload') return reloadStudium();
+  return id === 'review' ? startTodaySession(S.studySize || 'standard') : goStudyIntent(id);
 }
 function studyModeDefinitions() {
   return [
@@ -6849,14 +6952,14 @@ function renderStudyHome() {
   var shown = defs.filter(function(d) { return d[0] !== 'quant' && d[0] !== 'gre'; });
   function modeCard(d) {
     var available = studyModeAvailable(d[0]);
-    return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><p class="mode-meta">' + d[3] + '</p><button class="btn bg"' + (available ? ' onclick="' + _intentOnclick(d[0]) + '"' : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : studyModeUnavailableReason(d[0])) + '</button></article>';
+    return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><p class="mode-meta">' + d[3] + '</p><button class="btn bg"' + (available ? _act('studyIntent', [d[0]]) : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : studyModeUnavailableReason(d[0])) + '</button></article>';
   }
   var modes = shown.map(modeCard).join('');
   var archived = defs.filter(function(d) { return d[0] === 'quant' || d[0] === 'gre'; }).map(modeCard).join('');
   return '<div class="study-heading"><h1 class="ph">Today</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
     + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
     + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : rec.id === 'reload' ? 'Reload Studium first' : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
-    + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + rec.cta + '</button></section>'
+    + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp"' + _act('studyIntent', [rec.id]) + '>' + rec.cta + '</button></section>'
     + '<details class="mode-chooser"><summary>Choose a different mode · ' + shown.length + ' options</summary><div class="mode-grid">' + modes + '</div></details>'
     + '<details class="mode-chooser"><summary>Archived practice</summary>'
     + (typeof _greHomeBanner === 'function' ? _greHomeBanner() : '')
@@ -7659,18 +7762,16 @@ function renderGREHome() {
   var sel = S.greTopic && topics.indexOf(S.greTopic) >= 0 ? S.greTopic : '';
   var topicSelect = '<select class="inp" id="gre-topic" onchange="S.greTopic=this.value" style="max-width:280px"><option value="">Choose a topic…</option>'
     + (topics.length ? topics : GRE_TOPIC_ORDER).map(function(tp) { return '<option' + (tp === sel ? ' selected' : '') + '>' + esc(tp) + '</option>'; }).join('') + '</select>';
-  var launch = function(kind, detail, extraHtml, onclick) {
+  var launch = function(kind, detail, extraHtml) {
     return '<article class="card mode-card"><h3>' + GRE_KINDS[kind].label + '</h3><p>' + detail + '</p>' + (extraHtml || '')
-      + '<button class="btn bp" onclick="' + onclick + '">Start</button></article>';
+      + '<button class="btn bp"' + _act('greLaunch', [kind]) + '>Start</button></article>';
   };
   var launchers = '<p class="sh section-spacing">Practice</p><div class="mode-grid">'
-    + launch('repair', 'Up to 6 items on one topic in 15 minutes, freshest items first. Then review the misses for at most 15 minutes.', topicSelect,
-        "startGREDrill('repair',{topic:(document.getElementById('gre-topic')||{}).value})")
+    + launch('repair', 'Up to 6 items on one topic in 15 minutes, freshest items first. Then review the misses for at most 15 minutes.', topicSelect)
     + launch('hard', 'Up to 8 Hard items in 20 minutes: ETS items with P+ under 40 (most test takers missed them)'
-        + (_greAuthoredOptIn() && au ? ', plus authored items rated Hard by estimate.' : '.'), '', "startGREDrill('hard')")
-    + launch('pacing', '10 items in 26 minutes — the real test’s 2.6 minutes per question, weighted 5 Calculus / 2 Algebra / 2 Additional + 1 of either (50/25/25 on average).', '', "startGREDrill('pacing')")
-    + launch('learn', 'No clock. Check each answer before moving on; uses the topic above if one is chosen.', '',
-        "startGREDrill('learn',{topic:(document.getElementById('gre-topic')||{}).value})")
+        + (_greAuthoredOptIn() && au ? ', plus authored items rated Hard by estimate.' : '.'), '')
+    + launch('pacing', '10 items in 26 minutes — the real test’s 2.6 minutes per question, weighted 5 Calculus / 2 Algebra / 2 Additional + 1 of either (50/25/25 on average).', '')
+    + launch('learn', 'No clock. Check each answer before moving on; uses the topic above if one is chosen.', '')
     + '</div><p class="mode-meta">Open each question in its practice book (button under the question), work it on paper, then choose A–E. Answer every question: the test has no guessing penalty.</p>';
   var materials = '<p class="sh section-spacing">Study materials</p><div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">'
     + GRE_MATERIALS.map(function(m) {
@@ -7702,7 +7803,7 @@ function renderGREProgress() {
   }).join('');
   var weak = a.topics.filter(function(r) { return r.topic !== '(untagged)' && r.seen; }).slice(0, 5).map(function(r) {
     return '<div class="rowsb" style="padding:6px 0;border-top:1px solid var(--hairline);font-family:var(--sans);font-size:var(--fs-label)"><span>' + esc(r.topic) + ' · ' + r.correct + '/' + r.seen + ' (' + r.acc + '%)</span>'
-      + '<button class="btn bg btn-sm" onclick="startGREDrill(\'repair\',{topic:' + esc(JSON.stringify(r.topic)) + '})">Repair</button></div>';
+      + '<button class="btn bg btn-sm"' + _act('greRepairTopic', [r.topic]) + '>Repair</button></div>';
   }).join('');
   return head + '<div class="card"><p class="mode-meta">' + log.length + ' set' + (log.length === 1 ? '' : 's') + ' · ' + items + ' items answered · '
     + recent.length + ' set' + (recent.length === 1 ? '' : 's') + ' in the last 7 days</p>'
@@ -8339,7 +8440,7 @@ function renderQuantNewTheme() {
   if (S.quantThemesText == null) { loadQuantThemes(); return ''; }   // lazy first load
   var news = _quantNewThemes(_quantBankTopics(), S.quantThemesText, S.quantThemeAcks);
   if (!news.length) return '';
-  var t = news[0], arg = esc(JSON.stringify(t)), reading = _quantReadingFor(t);
+  var t = news[0], reading = _quantReadingFor(t);
   return '<div class="card mb-16 accent-edge">'
     + '<p class="sh mb-6">New theme in your bank</p>'
     + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text);line-height:1.55">'
@@ -8347,10 +8448,10 @@ function renderQuantNewTheme() {
     + '<code>Quant_Themes.tex</code> refresher'
     + (news.length > 1 ? ' <span class="ink-secondary">(+' + (news.length - 1) + ' more after this)</span>' : '') + '.</p>'
     + (reading ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin-top:6px;line-height:1.5"><b class="ink-primary">Read:</b> ' + esc(reading) + '</p>' : '')
-    + '<input class="inp" id="quant-theme-note" placeholder="One-line note: the trigger/cue that signals this theme (optional)" style="margin:10px 0 8px;font-size:var(--fs-label)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();noteQuantTheme(' + arg + ');}">'
+    + '<input class="inp" id="quant-theme-note" placeholder="One-line note: the trigger/cue that signals this theme (optional)" style="margin:10px 0 8px;font-size:var(--fs-label)"' + _act('noteQuantTheme', [t], 'enter') + '>'
     + '<div class="row gap-8">'
-    + '<button class="btn bp btn-sm" onclick="noteQuantTheme(' + arg + ')">Note it down →</button>'
-    + '<button class="btn bg btn-sm" onclick="dismissQuantTheme(' + arg + ')">Skip</button>'
+    + '<button class="btn bp btn-sm"' + _act('noteQuantTheme', [t]) + '>Note it down →</button>'
+    + '<button class="btn bg btn-sm"' + _act('dismissQuantTheme', [t]) + '>Skip</button>'
     + '</div></div>';
 }
 // Turn schedule position + drill performance into recommendations and pivots.
@@ -9166,7 +9267,6 @@ function renderQuantDashboard() {
     var col = r.skill >= 80 ? 'var(--ok)' : r.skill >= 62 ? 'var(--warn)' : 'var(--bad)';
     // Non-color skill cue: the band is words + a number, not just button tint.
     var band = r.skill >= 80 ? 'strong' : r.skill >= 62 ? 'fair' : 'weak';
-    var topicArg = esc(JSON.stringify(r.topic));
     var trend = '';
     if (r.trend != null && Math.abs(r.trend) >= 8) {
       var up = r.trend > 0;
@@ -9178,7 +9278,7 @@ function renderQuantDashboard() {
       + '<span style="color:' + (r.acc >= 75 ? 'var(--ok)' : r.acc >= 60 ? 'var(--warn)' : 'var(--bad)') + ';font-weight:700">' + r.acc + '%' + trend + '</span>'
       + '<span style="color:' + col + ';font-weight:600" title="Skill 0–100 — blends accuracy, pace, confidence, and recency">' + r.skill + ' · ' + band + '</span>'
       + '<span class="ink-secondary">' + r.avgSec + 's</span>'
-      + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--hairline)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')" onclick="startQuantWeakTopic(' + topicArg + ')">Repair</button>'
+      + '<button class="btn bg btn-sm" style="padding:4px 9px;color:' + col + ';border-color:var(--hairline)" title="Drill this topic in Learn mode (skill ' + r.skill + '/100 — ' + band + ')"' + _act('startQuantWeakTopic', [r.topic]) + '>Repair</button>'
       + '</div>';
     var why = r.priorityReason
       ? '<p style="font-family:var(--sans);font-size:var(--fs-label);color:' + (r.urgent ? 'var(--bad)' : 'var(--text-3)') + ';margin:1px 0 0;line-height:1.4">' + (r.urgent ? '<b>Warning:</b> ' : '') + esc(r.priorityReason) + '</p>'
@@ -9195,7 +9295,7 @@ function renderQuantDashboard() {
   var covLine = '';
   if (cov.untouched.length) {
     var chips = cov.untouched.slice(0, 8).map(function(t) {
-      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--text-2);border-color:var(--hairline)" onclick="startQuantWeakTopic(' + esc(JSON.stringify(t)) + ')">' + esc(t) + '</button>';
+      return '<button class="btn bg btn-sm" style="padding:3px 9px;font-size:var(--fs-label);color:var(--text-2);border-color:var(--hairline)"' + _act('startQuantWeakTopic', [t]) + '>' + esc(t) + '</button>';
     }).join(' ');
     covLine = '<div class="divided-section">'
       + '<p class="small-label mb-7">Never drilled — get a baseline'
@@ -9360,29 +9460,29 @@ function renderQuantHome() {
           if (!vals.length) return '';
           var opts = '<option value="">' + f.label + ': any</option>'
             + vals.map(function(v) { return '<option value="' + esc(v) + '"' + (flt[f.key] === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
-          return '<select class="inp compact-control" onchange="setQuantFilter(' + b.id + ',\'' + f.key + '\',this.value)">' + opts + '</select>';
+          return '<select class="inp compact-control"' + _act('setQuantFilter', [b.id, f.key], 'change') + '>' + opts + '</select>';
         }).join('');
         var matchN = _filterBankItems(b).length;
         var anyActive = QUANT_FACETS.some(function(f) { return flt[f.key]; });
         filterRow = '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">'
           + selects
           + '<span style="font-family:var(--sans);font-size:var(--fs-label);color:' + (matchN ? 'var(--text-2)' : 'var(--bad)') + ';font-weight:600">' + matchN + ' match' + (matchN === 1 ? '' : 'es') + '</span>'
-          + (anyActive ? '<button class="btn bg btn-sm compact-label-button" onclick="clearQuantFilter(' + b.id + ')">Clear</button>' : '')
+          + (anyActive ? '<button class="btn bg btn-sm compact-label-button"' + _act('clearQuantFilter', [b.id]) + '>Clear</button>' : '')
           + '</div>';
       }
       return '<div class="card mb-10">'
         + '<div class="rowsb mb-10">'
         + '<div><p style="font-family:var(--sans);font-size:var(--fs-small);font-weight:700;color:var(--text)">' + esc(b.name) + '</p>'
         + '<p class="small-label">' + b.items.length + ' question' + (b.items.length === 1 ? '' : 's') + '</p></div>'
-        + '<button class="btn bno btn-sm" onclick="deleteQuantBank(' + b.id + ')" title="Delete bank">Delete</button>'
+        + '<button class="btn bno btn-sm"' + _act('deleteQuantBank', [b.id]) + ' title="Delete bank">Delete</button>'
         + '</div>'
         + filterRow
         + '<div class="row gap-8 wrap">'
-        + (_isGREBank(b) ? '<button class="btn bp btn-sm" onclick="startQuantDrill(' + b.id + ',\'timed\',900)">15-min GRE repair</button>' : '')
-        + '<button class="btn bp btn-sm" onclick="startQuantDrill(' + b.id + ',\'practice\')">Practice &rarr;</button>'
-        + '<button class="btn bg btn-sm accent-outline" onclick="startQuantDrill(' + b.id + ',\'learn\')">Learn mode</button>'
-        + '<button class="btn bg btn-sm" style="color:var(--text-2);border-color:var(--text-2)" onclick="startQuantDrill(' + b.id + ',\'timed\',120)">2-min sprint</button>'
-        + '<button class="btn bg btn-sm" onclick="startQuantDrill(' + b.id + ',\'timed\',300)">5-min sprint</button>'
+        + (_isGREBank(b) ? '<button class="btn bp btn-sm"' + _act('startQuantDrill', [b.id, 'timed', 900]) + '>15-min GRE repair</button>' : '')
+        + '<button class="btn bp btn-sm"' + _act('startQuantDrill', [b.id, 'practice']) + '>Practice &rarr;</button>'
+        + '<button class="btn bg btn-sm accent-outline"' + _act('startQuantDrill', [b.id, 'learn']) + '>Learn mode</button>'
+        + '<button class="btn bg btn-sm" style="color:var(--text-2);border-color:var(--text-2)"' + _act('startQuantDrill', [b.id, 'timed', 120]) + '>2-min sprint</button>'
+        + '<button class="btn bg btn-sm"' + _act('startQuantDrill', [b.id, 'timed', 300]) + '>5-min sprint</button>'
         + '</div></div>';
     }).join('');
   } else {
@@ -9464,11 +9564,11 @@ function renderQuantActive() {
     var confBtn = function(v, label) {
       var on = conf === v;
       return '<button type="button" class="btn ' + (on ? 'bp' : 'bg') + ' btn-sm qc-btn" data-conf="' + v + '"'
-        + ' aria-pressed="' + (on ? 'true' : 'false') + '" onclick="setQuantConfidence(\'' + v + '\')">' + label + '</button>';
+        + ' aria-pressed="' + (on ? 'true' : 'false') + '"' + _act('setQuantConfidence', [v]) + '>' + label + '</button>';
     };
     body = '<div class="card">'
       + '<input class="inp qz-input" id="quant-input" aria-label="Your answer" placeholder="' + (isGRE ? 'Answer letter A–E (Enter)' : 'Answer… (Enter)') + '" autocomplete="off" inputmode="' + (isGRE ? 'text' : 'decimal') + '" onkeydown="if(event.key===\'Enter\'){event.preventDefault();quantSubmit();}">'
-      + (isGRE ? '<div class="qz-letters" role="group" aria-label="Answer letter">' + 'ABCDE'.split('').map(function(letter) { return '<button class="btn bg" onclick="selectGRELetter(\'' + letter + '\')">' + letter + '</button>'; }).join('') + '</div>' : '')
+      + (isGRE ? '<div class="qz-letters" role="group" aria-label="Answer letter">' + 'ABCDE'.split('').map(function(letter) { return '<button class="btn bg"' + _act('selectGRELetter', [letter]) + '>' + letter + '</button>'; }).join('') + '</div>' : '')
       + (sess.showHint ? '<div class="qz-hint">' + esc(_quantTopicHint(item)) + '</div>' : '')
       + '<div class="qz-controls">'
       + '<span class="qz-label" title="How sure are you? Confident misses are tracked separately.">Confidence</span>'
@@ -9530,9 +9630,8 @@ function renderQuantSummary() {
       var col = pct >= 75 ? 'var(--ok)' : pct >= 50 ? 'var(--warn)' : 'var(--bad)';
       var bar = '<span style="display:block;height:7px;background:var(--hairline);border-radius:var(--radius-0);overflow:hidden">'
         + '<span style="display:block;height:100%;width:' + pct + '%;background:' + col + '"></span></span>';
-      var drillCall = sess.origin === 'gre' ? "startGREDrill('repair',{topic:" + esc(JSON.stringify(tp)) + "})" : 'startQuantWeakTopic(' + esc(JSON.stringify(tp)) + ')';
       var act = (tp !== '(untagged)')
-        ? '<button class="btn bg btn-sm" style="color:' + col + '" title="Drill this topic" onclick="exitQuant();' + drillCall + '">Drill</button>'
+        ? '<button class="btn bg btn-sm" style="color:' + col + '" title="Drill this topic"' + _act('quantSummaryDrill', [sess.origin === 'gre' ? 'gre' : 'quant', tp]) + '>Drill</button>'
         : '<span></span>';
       return '<div style="display:grid;grid-template-columns:minmax(96px,1.4fr) 54px 1fr 44px 64px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--hairline)" class="qz-row">'
         + '<span style="color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis" title="' + esc(tp) + '">' + esc(tp) + '</span>'
@@ -9571,7 +9670,7 @@ function renderQuantSummary() {
     + '<button class="btn bg" onclick="exitQuant()">GRE home</button></div>'
     + '<p class="mode-meta mt-10">Review the misses for at most 15 minutes. Drill accuracy is practice evidence, not a GRE score.</p>';
   var actions = '<div class="row gap-8 wrap">'
-    + '<button class="btn bp" onclick="startQuantDrill(' + sess.bankId + ',\'' + sess.mode + '\',' + (sess.mode === 'timed' ? Math.round((sess.endTime - sess.startTime) / 1000) : 0) + ')">Drill again</button>'
+    + '<button class="btn bp"' + _act('startQuantDrill', [sess.bankId, sess.mode, sess.mode === 'timed' ? Math.round((sess.endTime - sess.startTime) / 1000) : 0]) + '>Drill again</button>'
     + '<button class="btn bg accent-outline" onclick="exitQuant();startQuantRecommended()">Recommended next</button>'
     + '<button class="btn bg" onclick="exitQuant()">Choose another bank</button>'
     + '</div>';
@@ -9584,7 +9683,7 @@ function renderQuantSummary() {
 function renderLibrary() {
   function sectionTab(id, label) {
     var act = S.librarySection === id;
-    return '<button class="btn ' + (act ? 'bp' : 'bg') + ' btn-sm" onclick="setLibrarySection(\'' + id + '\')">' + label + '</button>';
+    return '<button class="btn ' + (act ? 'bp' : 'bg') + ' btn-sm"' + _act('setLibrarySection', [id]) + '>' + label + '</button>';
   }
   var tabs = '<div class="row seg-tabs" style="gap:8px;margin-bottom:22px;flex-wrap:wrap">'
     + sectionTab('docs', 'Courses')
@@ -9828,7 +9927,7 @@ function renderProgress() {
   var period = S.progressPeriod || 'week';
   var a = activitySummary(period, Date.now());
   var tabs = [['overview','Overview'],['learning','Learning'],['activity','Activity'],['worklog','Worklog']].map(function(x) {
-    return '<button class="btn ' + (view === x[0] ? 'bp' : 'bg') + '" aria-pressed="' + (view === x[0]) + '" onclick="setProgressView(\'' + x[0] + '\')">' + x[1] + '</button>';
+    return '<button class="btn ' + (view === x[0] ? 'bp' : 'bg') + '" aria-pressed="' + (view === x[0]) + '"' + _act('setProgressView', [x[0]]) + '>' + x[1] + '</button>';
   }).join('');
   var filters = view === 'worklog' ? '<p class="mode-meta">Worklog uses its own period and workflow lanes below. It records exported actuals, separately from app activity.</p>' : '<div class="progress-filters"><label class="study-label">Period<select class="inp" onchange="setProgressPeriod(this.value)">' + [['week','This ISO week'],['30d','Last 30 days'],['all','All time']].map(function(x) { return '<option value="' + x[0] + '"' + (period === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' + sectionPicker() + '</div>';
   var dataMenu = '<details class="progress-data"><summary>Data &amp; privacy</summary><div class="study-controls"><button class="btn bg" onclick="toggleActivityTracking()">' + (S.activityPaused ? 'Resume' : 'Pause') + ' usage logging</button><button class="btn bg" onclick="exportActivity()">Export activity JSON</button><button class="btn bg" onclick="exportBackup()">Export full backup</button><button class="btn bg" onclick="if(confirm(\'Reset legacy quiz analytics? Activity and cards are kept.\')){clearAnalyticsData();render()}">Reset legacy analytics</button></div><p class="mode-meta">Local usage records contain no duplicated note or answer text. Manage restore in Settings.</p></details>';
@@ -9840,7 +9939,7 @@ function renderProgress() {
     body = '<div class="progress-tiles">' + _miniStat(Math.round(a.activeMs / 60000) + ' min','Active app time','var(--text)') + _miniStat(String(a.sessions),'Recorded sessions','var(--text)') + _miniStat(String(a.attempts),'Recorded attempts','var(--text)') + _miniStat(pct,'Checked · n=' + a.checked,'var(--text)') + '</div><p class="mode-meta">Active app time excludes idle, hidden and AI-waiting time; paper reasoning may be missed. It is never added to Pomodoro or Worklog time. Historical use before logging is unknown.</p>';
     if (!a.sessions) body += '<p class="card">No usage recorded for this period and scope. Complete a study action to start gathering evidence.</p>';
     var rec = recommendSession();
-    body += '<section class="card next-action"><p class="eyebrow">One next action</p><h2>' + esc(rec.cta) + '</h2><p>' + esc(rec.reason) + '</p><div class="study-controls"><button class="btn bp" onclick="' + _intentOnclick(rec.id) + '">' + esc(rec.cta) + '</button><button class="btn bg" onclick="setTab(\'study\')">All study modes</button></div></section>';
+    body += '<section class="card next-action"><p class="eyebrow">One next action</p><h2>' + esc(rec.cta) + '</h2><p>' + esc(rec.reason) + '</p><div class="study-controls"><button class="btn bp"' + _act('studyIntent', [rec.id]) + '>' + esc(rec.cta) + '</button><button class="btn bg" onclick="setTab(\'study\')">All study modes</button></div></section>';
   } else if (view === 'activity') {
     body = '<p class="mode-meta">Actual recorded sessions in the selected period and scope. Completion describes the session, not mastery.</p>' + renderActivityLog();
   } else if (view === 'learning') {
@@ -9893,7 +9992,7 @@ function renderExamConfig() {
     + sectionPicker + '</section>';
 
   function sizeBtn(n) {
-    return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + (size === n) + '" onclick="setExamConfig(\'size\',' + n + ')" style="min-width:52px">' + n + '</button>';
+    return '<button class="btn bg btn-sm toggle-btn" aria-pressed="' + (size === n) + '"' + _act('setExamSize', [n]) + ' style="min-width:52px">' + n + '</button>';
   }
   var sizeCard = '<section class="config-group"><span class="field-label">Questions</span>'
     + '<div class="row gap-8" role="group" aria-label="Number of questions">' + sizeBtn(5) + sizeBtn(10) + sizeBtn(15) + sizeBtn(20) + '</div>'
@@ -9990,8 +10089,8 @@ function renderMockExam() {
       + '<div class="answer-pair">' + attemptHTML(existingAns.answer || '') + '</div>'
       + '<p class="meta">Locked. Feedback comes after the test.</p>'
       + '<div class="actions">'
-      + (qi > 0 ? '<button class="btn bg btn-sm" onclick="navMockExam(' + (qi - 1) + ')">&#x2190; Back</button>' : '')
-      + '<button class="btn bp" onclick="navMockExam(' + Math.min(qi + 1, n - 1) + ')">Next &rarr;</button>'
+      + (qi > 0 ? '<button class="btn bg btn-sm"' + _act('navMockExam', [qi - 1]) + '>&#x2190; Back</button>' : '')
+      + '<button class="btn bp"' + _act('navMockExam', [Math.min(qi + 1, n - 1)]) + '>Next &rarr;</button>'
       + '<span class="spacer"></span>' + abandon
       + '</div></section>';
   } else {
@@ -10002,7 +10101,7 @@ function renderMockExam() {
       + '<textarea class="inp" id="exam-ans" placeholder="Write your attempt here…" style="height:160px"></textarea>'
       + '<p class="meta" style="margin-top:8px">No feedback until the end of the test.</p>'
       + '<div class="actions">'
-      + (qi > 0 ? '<button class="btn bg btn-sm" onclick="navMockExam(' + (qi - 1) + ')">&#x2190; Back</button>' : '')
+      + (qi > 0 ? '<button class="btn bg btn-sm"' + _act('navMockExam', [qi - 1]) + '>&#x2190; Back</button>' : '')
       + '<button class="btn bp" onclick="submitMockAnswer()">Submit &rarr;</button>'
       + '<button class="btn bg btn-sm" onclick="submitMockAnswer(true)">' + (wasSkipped ? 'Keep skip' : 'Skip') + '</button>'
       + (allTouched ? '<button class="btn bg btn-sm" onclick="finishMockExam()">Finish test</button>' : '')
@@ -10165,7 +10264,7 @@ function renderExamReport() {
       + '<td class="q-cell"><div class="math-rich">' + _mathNormalize(item.q.question) + '</div></td>'
       + '<td class="vcol"><span class="verdict ' + v.cls + '">' + v.word + '</span></td>'
       + '<td class="num">' + (sc === null ? '—' : sc + ' of 3') + '</td>'
-      + '<td class="num"><button class="row-btn" aria-expanded="' + expanded + '" onclick="toggleExamItem(' + i + ')">' + (expanded ? 'Hide' : 'Show') + '</button></td>'
+      + '<td class="num"><button class="row-btn" aria-expanded="' + expanded + '"' + _act('toggleExamItem', [i]) + '>' + (expanded ? 'Hide' : 'Show') + '</button></td>'
       + '</tr>';
     // Collapsed detail rows stay in the document (hidden on screen) so print shows every answer.
     var d = '';
@@ -10437,7 +10536,7 @@ function _confidenceRow() {
   return '<div id="conf-row" class="override mb-16" role="group" aria-label="Confidence before you see the reference"><span class="meta">Confidence</span>'
     + ['sure','unsure','guess'].map(function(c) {
         var lbl = c === 'sure' ? 'Sure' : c === 'unsure' ? 'Unsure' : 'Guessing';
-        return '<button data-conf="' + c + '" class="btn btn-sm bg toggle-btn" aria-pressed="' + (S.confidence === c) + '" onclick="setConfidence(\'' + c + '\')">' + lbl + '</button>';
+        return '<button data-conf="' + c + '" class="btn btn-sm bg toggle-btn" aria-pressed="' + (S.confidence === c) + '"' + _act('setConfidence', [c]) + '>' + lbl + '</button>';
       }).join('')
     + '</div>';
 }
@@ -10959,7 +11058,7 @@ function renderPomo() {
   if (S.pomoOpen) {
     var st = _pomoStats(S.pomoLog, Date.now()), every = S.pomoCfg.longEvery || 4, pos = (S.pomo.round - 1) % every, dots = '';
     for (var i = 0; i < every; i++) dots += '<span class="pomo-dot" style="background:' + (i < pos ? col : 'var(--hairline)') + '"></span>';
-    var modeBtns = ['focus', 'short', 'long'].map(function (m) { return '<button class="pomo-mode' + (S.pomo.mode === m ? ' act' : '') + '" onclick="pomoSetMode(\'' + m + '\')">' + POMO_MODES[m] + '</button>'; }).join('');
+    var modeBtns = ['focus', 'short', 'long'].map(function (m) { return '<button class="pomo-mode' + (S.pomo.mode === m ? ' act' : '') + '"' + _act('pomoSetMode', [m]) + '>' + POMO_MODES[m] + '</button>'; }).join('');
     var workBlock = '', closeout = S.workDraft && S.workDraft.status === 'closeout';
     if (S.pomo.mode === 'focus' && closeout) {
       var quantOutput = S.workDraft.quant_output || { problems: 0, correct: 0, drill_topic: '', quant_session_ids: [] };
@@ -11041,7 +11140,7 @@ function buildNav() {
   _attentionItems(Date.now()).forEach(function (i) { byTab[i.tab] = (byTab[i.tab] || 0) + 1; });
   nav.innerHTML = TABS.concat([{ id: 'settings', label: 'Settings' }]).map(function(t) {
     var n = byTab[t.id], cur = S.tab === t.id;
-    return '<button class="nav-btn" onclick="setTab(\'' + t.id + '\')"' + (cur ? ' aria-current="page"' : '')
+    return '<button class="nav-btn"' + _act('setTab', [t.id]) + (cur ? ' aria-current="page"' : '')
       + ' aria-label="' + esc(t.label + (n ? ' (' + n + ' pending)' : '')) + '">' + t.label
       + (n ? '<span class="nav-count" aria-hidden="true">' + n + '</span>' : '') + '</button>';
   }).join('');
@@ -11065,9 +11164,9 @@ function rebuildTopbar() {
           var c = i.urgency === 'now' ? 'var(--bad)' : i.urgency === 'soon' ? 'var(--warn)' : 'var(--accent)';
           var actLbl = _attnActionLabel(i.key);
           return '<div class="attn-row">'
-            + '<button class="attn-rmain" role="menuitem" onclick="attnNavTo(\'' + i.tab + '\')">'
+            + '<button class="attn-rmain" role="menuitem"' + _act('attnNavTo', [i.tab]) + '>'
             + '<span class="attn-rlabel"' + (i.urgency === 'info' ? '' : ' style="color:' + c + '"') + '>' + esc(i.label) + '</span></button>'
-            + (actLbl ? '<button class="attn-raction" onclick="attnAct(\'' + i.key + '\')">' + actLbl + '</button>' : '')
+            + (actLbl ? '<button class="attn-raction"' + _act('attnAct', [i.key]) + '>' + actLbl + '</button>' : '')
             + '</div>';
         }).join('');
         panel = '<div class="attn-backdrop" onclick="closeAttention()"></div>'
@@ -12215,6 +12314,23 @@ function _pomoCfgNormalize(raw) {
   out.sound = typeof raw.sound === 'boolean' ? raw.sound : true;
   return out;
 }
+// C24-T1 (F1): an id that reaches the page is a finite number or a string of 1–64 letters, digits,
+// "_" or "-". Restore refuses any other card, bank, course or review-card id before the first
+// write, so a crafted backup cannot plant markup or script in an id (THREAT_REVIEW F1).
+var BACKUP_ID_RE = /^[\w-]{1,64}$/;
+var BACKUP_ID_LABELS = { cards: 'card', quantBanks: 'question bank', subjects: 'course', reviews: 'review' };
+function _validBackupId(id) {
+  return (typeof id === 'number' && Number.isFinite(id)) || (typeof id === 'string' && BACKUP_ID_RE.test(id));
+}
+function _requireIdShape(data, field, key) {
+  if (!Array.isArray(data[field])) return;
+  data[field].forEach(function(item, i) {
+    if (_isPlainObject(item) && !_validBackupId(item[key])) {
+      throw new Error((BACKUP_ID_LABELS[field] || field) + ' ' + (i + 1) + ' in this backup has an invalid ' + (key === 'id' ? 'id' : key)
+        + ' (expected a number, or 1–64 letters, digits, "_" or "-"). Nothing was restored.');
+    }
+  });
+}
 function _requireObjectItems(data, field, identityField) {
   data[field].forEach(function(item) {
     if (!_isPlainObject(item)) throw new Error('Backup field "' + field + '" must contain objects');
@@ -12280,6 +12396,7 @@ function _normalizeBackupData(data) {
   _requireObjectItems(data, 'docs', 'name');
   _requireObjectItems(data, 'cards', 'id');
   _requireObjectItems(data, 'hist');
+  _requireIdShape(data, 'cards', 'id');
   if (data.cmap != null && !_isPlainObject(data.cmap)) {
     throw new Error('Backup field "cmap" must be an object or null');
   }
@@ -12297,6 +12414,8 @@ function _normalizeBackupData(data) {
     _requireObjectItems(data, 'subjects');
     _requireExtractWarnings(data);
     _requireObjectItems(data, 'quantBanks');
+    _requireIdShape(data, 'quantBanks', 'id');
+    _requireIdShape(data, 'subjects', 'id');
     _requireObjectItems(data, 'quantLog');
     _requireObjectItems(data, 'speedLog');
     _requireObjectItems(data, 'checkpointLog');
@@ -12330,6 +12449,7 @@ function _normalizeBackupData(data) {
       if (!_isPlainObject(r) || typeof r.id !== 'string' || !r.id || r.cardId == null || [1, 2, 3, 4].indexOf(r.rating) < 0 || typeof r.ts !== 'string') {
         throw new Error('Backup contains an invalid review record');
       }
+      if (!_validBackupId(r.cardId)) throw new Error('A review in this backup names an invalid card id. Nothing was restored.');
       // C23-T3 attempt provenance is optional; when present it must keep its types.
       if (['attempted', 'assisted', 'verified'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'boolean'; })
         || ['attempt', 'kind', 'courseId'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'string'; })) {
@@ -12682,14 +12802,14 @@ function submitCardAttempt(cardId, where) {
 function _cardAttemptFaceHTML(fc, where, metaParts) {
   // C23 audit S2: the id reaches each handler as a JSON literal, escaped for the attribute, so a
   // string id works and no id can close the attribute or inject code.
-  var attempt = _cardAttemptState(fc.id), kind = _cardKind(fc), id = String(fc.id).replace(/[^\w-]/g, ''), arg = esc(JSON.stringify(fc.id));
+  var attempt = _cardAttemptState(fc.id), kind = _cardKind(fc), id = String(fc.id).replace(/[^\w-]/g, '');
   if (!attempt.submitted) {
     return '<section class="card-face" aria-label="Card">'
       + promptHTML([fc.topic ? esc(fc.topic) : '', esc(_cardKindLabel(kind))], _richText(fc.front))
       + '<label class="field-label" for="card-attempt-ans">Your attempt</label>'
-      + '<textarea class="inp" id="card-attempt-ans" style="height:120px" oninput="setCardAttemptText(' + arg + ',this.value)">' + esc(attempt.text) + '</textarea>'
-      + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-assisted-' + id + '"' + (attempt.assisted ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + arg + ',\'assisted\',this.checked)"> I used outside help (AI, solutions or a classmate) for this attempt</label>'
-      + '<div class="actions"><button class="btn bp" onclick="submitCardAttempt(' + arg + ',\'' + (where === 'library' ? 'library' : 'today') + '\')">Submit attempt</button>'
+      + '<textarea class="inp" id="card-attempt-ans" style="height:120px"' + _act('setCardAttemptText', [fc.id], 'input') + '>' + esc(attempt.text) + '</textarea>'
+      + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-assisted-' + id + '"' + (attempt.assisted ? ' checked' : '') + _act('setCardAttemptFlag', [fc.id, 'assisted'], 'change') + '> I used outside help (AI, solutions or a classmate) for this attempt</label>'
+      + '<div class="actions"><button class="btn bp"' + _act('submitCardAttempt', [fc.id, where === 'library' ? 'library' : 'today']) + '>Submit attempt</button>'
       + '<span class="meta">The reference' + (fc.rubric ? ', rubric' : '') + ' and source appear after you submit.</span></div>'
       + '</section>';
   }
@@ -12699,7 +12819,7 @@ function _cardAttemptFaceHTML(fc, where, metaParts) {
     + (String(fc.rubric || '').trim() ? noteHTML('Rubric', fc.rubric) : '')
     + (String(fc.sourceLocator || '').trim() ? '<p class="meta">Source: ' + esc(fc.sourceLocator) + '</p>' : '')
     + (fc.note ? noteHTML('Note', fc.note) : '')
-    + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-verified-' + id + '"' + (attempt.verified ? ' checked' : '') + ' onchange="setCardAttemptFlag(' + arg + ',\'verified\',this.checked)"> I checked my attempt against the reference, rubric or source</label>'
+    + '<label class="mode-meta" style="display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="card-attempt-verified-' + id + '"' + (attempt.verified ? ' checked' : '') + _act('setCardAttemptFlag', [fc.id, 'verified'], 'change') + '> I checked my attempt against the reference, rubric or source</label>'
     + '<p class="meta">' + (attempt.assisted || attempt.aiUsed ? 'Recorded as assisted. ' : '') + 'Your rating sets the schedule; nothing is graded automatically.</p>'
     + '</section>';
 }
@@ -12867,9 +12987,8 @@ function _validateAndFixSections(items, field) {
 function _srcCiteLink(sectionTitle, sourceDoc, sourceSectionId) {
   if (!sectionTitle) return '';
   var sec = _sectionForSource(sectionTitle, sourceDoc, sourceSectionId, true);
-  var onclick = sec ? 'jumpToSection(\'' + jsEsc(sec.id) + '\')' : '';
-  var tag = onclick ? 'button' : 'span';
-  return '<' + tag + ' class="src-cite"' + (onclick ? ' type="button" onclick="' + onclick + '"' : '') + ' title="' + esc(sectionTitle) + '">'
+  var tag = sec ? 'button' : 'span';
+  return '<' + tag + ' class="src-cite"' + (sec ? ' type="button"' + _act('jumpToSection', [sec.id]) : '') + ' title="' + esc(sectionTitle) + '">'
     + esc(sectionTitle.length > 40 ? sectionTitle.slice(0, 38) + '…' : sectionTitle) + '</' + tag + '>';
 }
 

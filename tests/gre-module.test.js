@@ -3,7 +3,7 @@
 // analytics separation, opt-in gating and the materials allowlist surface.
 const assert = require('assert');
 const vm = require('vm');
-const {grab} = require('./_grab');
+const {grab, uiActionSource} = require('./_grab');
 let checks = 0;
 const ok = (c, m) => { assert(c, m); checks++; };
 const eq = (a, b, m) => { assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m); checks++; };
@@ -30,6 +30,7 @@ const ctx = {
   Date, Math, JSON,
 };
 vm.createContext(ctx);
+vm.runInContext(uiActionSource(), ctx);
 for (const n of ['_isGREBank', '_quantItemKey', '_normalizeCloze', '_greEtsBank', '_greAuthoredBank', '_greAuthoredOptIn', '_greItems', '_greArea',
   '_greTopics', '_greExamDate', 'setGREExamDate', '_greDaysLeft', '_greGuidance', '_greFreshFirst', '_grePacingSample', 'startGREDrill',
   'greRepeat', '_quantPrimaryBank', 'startQuantWeakTopic', '_quantCapReached', 'toggleGREAuthored', 'renderGREHome', '_greHomeBanner',

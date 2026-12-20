@@ -18,7 +18,8 @@ const path = require('path');
 const vm = require('vm');
 const { webcrypto } = require('crypto');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-const { grab, cardTaskSource } = require('./_grab');
+const { grab, cardTaskSource, uiActionSource } = require('./_grab');
+const dom = require('./_dom');
 function between(from, to) {
   const a = SRC.indexOf(from), b = SRC.indexOf(to, a);
   if (a < 0 || b < 0) throw new Error('Could not extract ' + from);
@@ -121,6 +122,7 @@ function renderPomoHTML(pomoCfg) {
     document: { getElementById: id => id === 'topbar-pomo' ? topbar : null }, Date, Math,
     POMO_MODES: { focus: 'Focus', short: 'Short break', long: 'Long break' }, WORK_LANES: ['math'], esc: REAL_ESC };
   vm.createContext(c);
+  vm.runInContext(uiActionSource(), c);
   ['_pomoDuration', '_pomoFormat', '_pomoStats', '_pomoRemaining', '_pomoColor', '_pomoRing', 'renderPomo'].forEach(n => vm.runInContext(grab(n), c));
   vm.runInContext(opt('_pomoCfgNormalize'), c);
   c.renderPomo();
@@ -137,6 +139,7 @@ function faceWorld() {
   const c = { S: { cardAttempt: null, cardAttempts: {} }, esc: REAL_ESC, _mathNormalize: String, _cardBodyHTML: s => String(s), document: { getElementById: () => null } };
   vm.createContext(c);
   vm.runInContext(cardTaskSource(), c);
+  vm.runInContext(uiActionSource(), c);
   vm.runInContext(opt('_cardAttemptFor'), c);
   ['_cardAttemptFaceHTML', 'promptHTML', 'metaHTML', '_richText', 'attemptHTML', 'referenceHTML', 'answerPairHTML', 'noteHTML', 'setCardAttemptText', 'setCardAttemptFlag'].forEach(n => vm.runInContext(grab(n), c));
   return c;
@@ -151,6 +154,13 @@ function runHandlers(html) {
   sandbox.globalThis = sandbox;
   const handlers = [...html.matchAll(/\s(on[a-z]+)="([^"]*)"/g)].map(m => ({ attr: m[1], code: m[2].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&') }));
   handlers.forEach(h => { try { vm.runInContext('(function(){' + h.code + '\n}).call(__el)', sandbox); } catch (e) { errors.push(h.attr + ': ' + e.message); } });
+  // C24-T1: the id-bearing controls now carry data-act* and data-args; they run through the app's
+  // delegated dispatcher, so they count as handlers here.
+  vm.runInContext(uiActionSource() + grab('_uiDispatch'), Object.assign(sandbox, { esc: REAL_ESC, document: { addEventListener() {} } }));
+  dom.actions(html).forEach(a => {
+    handlers.push({ attr: a.attr, code: a.name });
+    try { if (!dom.dispatch(sandbox, a, { value: 'typed', checked: true }).ran) errors.push(a.attr + ': did not run'); } catch (e) { errors.push(a.attr + ': ' + e.message); }
+  });
   return { calls, errors, handlers, pwned: sandbox.pwned };
 }
 
@@ -243,12 +253,12 @@ const PLAIN = { id: 10, front: 'Define a group.', back: 'Associative, identity, 
       const c = faceWorld(), card = Object.assign({}, TASK, { id });
       const before = c._cardAttemptFaceHTML(card, 'today', []);
       const r1 = runHandlers(before);
-      assert(r1.handlers.map(h => h.attr).join(',') === 'oninput,onchange,onclick', 'handler attributes: ' + r1.handlers.map(h => h.attr).join(','));
+      assert(r1.handlers.map(h => h.attr).join(',') === 'data-act-input,data-act-change,data-act', 'handler attributes: ' + r1.handlers.map(h => h.attr).join(','));
       assert(!r1.pwned && !r1.errors.length, 'id ' + JSON.stringify(id) + ': ' + (r1.errors.join('; ') || 'code ran'));
       assert(r1.calls.length === 3 && r1.calls.every(x => x[1] === id), 'wrong id passed: ' + JSON.stringify(r1.calls));
       c._cardAttemptState(id).submitted = true;
       const r2 = runHandlers(c._cardAttemptFaceHTML(card, 'today', []));
-      assert(r2.handlers.map(h => h.attr).join(',') === 'onchange' && !r2.pwned && !r2.errors.length && r2.calls[0][1] === id, JSON.stringify(r2));
+      assert(r2.handlers.map(h => h.attr).join(',') === 'data-act-change' && !r2.pwned && !r2.errors.length && r2.calls[0][1] === id, JSON.stringify(r2));
     }
   });
   // 018c1e8: setCardAttemptText(abc-1,this.value) is a ReferenceError.

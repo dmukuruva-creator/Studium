@@ -3,7 +3,7 @@
 // rail, and requires a print sheet; the Leech "Edit" button must reach the card editor.
 'use strict';
 const assert = require('assert'), vm = require('vm');
-const { SRC, grab } = require('./_grab');
+const { SRC, grab, uiActionSource } = require('./_grab');
 let n = 0, failed = 0;
 function test(name, fn) {
   try { fn(); n++; console.log('  PASS ' + name); }
@@ -36,10 +36,10 @@ test('text navigation: Study · Library · Progress · Settings through setTab, 
   const ctx = { S: { tab: 'library' }, TABS: [{ id: 'study', label: 'Study' }, { id: 'library', label: 'Library' }, { id: 'progress', label: 'Progress' }],
     _attentionItems: () => [{ tab: 'study' }], esc: String, el: { innerHTML: '' } };
   ctx.document = { getElementById: (id) => id === 'nav' ? ctx.el : null };
-  vm.createContext(ctx); vm.runInContext(grab('buildNav'), ctx); ctx.buildNav();
+  vm.createContext(ctx); vm.runInContext(uiActionSource() + grab('buildNav'), ctx); ctx.buildNav();
   const h = ctx.el.innerHTML;
   ['Study', 'Library', 'Progress', 'Settings'].forEach((w) => assert.match(h, new RegExp('>' + w + '(<|$)')));
-  assert.match(h, /onclick="setTab\('library'\)" aria-current="page"/);
+  assert.match(h, /data-act="setTab" data-args="\["library"\]" aria-current="page"/);
   assert.match(h, /<span class="nav-count" aria-hidden="true">1<\/span>/);
   assert.match(SRC, /<nav id="nav" aria-label="Primary">/);
 });
@@ -77,7 +77,7 @@ test('every literal setTab target is a real tab id', () => {
   assert.deepStrictEqual(bad, [], 'unknown tab ids: ' + bad.join(', '));
 });
 test('Leech Edit opens the Library card editor on that card', () => {
-  assert.match(grab('renderToday'), /onclick="openCardEditor\(' \+ fc\.id \+ '\)">Edit<\/button>/);
+  assert.match(grab('renderToday'), /_act\('openCardEditor', \[fc\.id\]\) \+ '>Edit<\/button>'/);
   const cards = [{ id: 1 }, { id: 2 }, { id: 7 }];
   const S = { tab: 'study', fcFilt: 'due', fcIdx: 0, fcFlipped: true, editingCardId: null, librarySection: 'docs', readingDoc: 'x' };
   const ctx = { S, _filteredCards: (f) => f === 'all' ? cards : [], setTab: (id) => { S.tab = id; } };

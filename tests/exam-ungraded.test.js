@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 const vm = require('vm');
-const { grab } = require('./_grab');
+const { grab, uiActionSource } = require('./_grab');
 async function run(response, numeric = null) {
   const attempts = [], cards = [];
   const c = { S: {}, render() {}, _tryNumericGrade: () => numeric, gradeCloze: () => null,
@@ -15,7 +15,7 @@ async function run(response, numeric = null) {
   // C20-T4: the report renders through the shared content-component helpers.
   for (const n of ['_verdict','verdictHTML','_strengthWord','metaHTML','_mdHeadings','_richText','richHTML','promptHTML','attemptHTML','referenceHTML','answerPairHTML','noteHTML','_stmtSplit','_cardBodyHTML']) vm.runInContext(grab(n),c);
   c.S.mockExam=me; c.S.examExpandedIdx=0;
-  vm.runInContext(grab('renderExamReport'),c);
+  vm.runInContext(uiActionSource() + grab('renderExamReport'),c);
   const rendered=c.renderExamReport();
   if(me.report.ungraded) { assert.match(rendered,/Not graded/); assert.doesNotMatch(rendered,/Review errors/); }
   return { me, attempts, cards };

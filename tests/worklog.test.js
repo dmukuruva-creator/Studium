@@ -8,7 +8,7 @@ const path = require('path');
 const vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
 
-const { grab } = require('./_grab');
+const { grab, uiActionSource } = require('./_grab');
 
 const now = Date.parse('2026-08-27T12:00:00Z');
 class FixedDate extends Date {
@@ -42,6 +42,7 @@ const context = {
   esc: value => String(value == null ? '' : value),
 };
 vm.createContext(context);
+vm.runInContext(uiActionSource(), context);
 function install(name) { vm.runInContext(grab(name), context); }
 
 let passed = 0, failed = 0;

@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
-const { grab, cardTaskSource } = require('./_grab');
+const { grab, cardTaskSource, uiActionSource } = require('./_grab');
 function between(from, to) {
   const a = SRC.indexOf(from), b = SRC.indexOf(to, a);
   if (a < 0 || b < 0) throw new Error('Could not extract ' + from);
@@ -277,9 +277,12 @@ const LEGACY = {
       if (/function\s+$|\.$|\w$/.test(SRC.slice(at - 9, at))) continue;
       const before = SRC.slice(0, at), m = [...before.matchAll(/\n(?:async )?function ([\w$]+)\s*\(/g)].pop();
       const docReady = before.lastIndexOf("document.addEventListener('DOMContentLoaded'");
-      callers.add(docReady > (m ? m.index : -1) ? 'keyboard' : m[1]);
+      // C24-T1: the delegated-action table (UI_ACTIONS) runs only from a user's click on a control.
+      const table = before.lastIndexOf('\nvar UI_ACTIONS = {');
+      callers.add(table > (m ? m.index : -1) && SRC.indexOf('\n};', table) > at ? 'UI_ACTIONS'
+        : docReady > (m ? m.index : -1) ? 'keyboard' : m[1]);
     }
-    const allowed = ['renderToday', 'rateLibraryCard', 'submitTypedCard', 'keyboard'];
+    const allowed = ['renderToday', 'rateLibraryCard', 'submitTypedCard', 'keyboard', 'UI_ACTIONS'];
     assert([...callers].every(n => allowed.includes(n)), 'unexpected rateCard caller: ' + [...callers].join(', '));
     ['rateLibraryCard', 'submitTypedCard', 'renderToday'].forEach(n => assert(!/callAI\(|streamAI\(|gradeAnswer/.test(grab(n)), n + ' must not consult a model'));
     assert(/rateCard\(cardId, 3, \{ grading: 'deterministic' \}\)/.test(grab('submitTypedCard')), 'the exact-match auto-rate is declared deterministic');
@@ -288,6 +291,7 @@ const LEGACY = {
     const c = { S: { cardAttempts: {} }, esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), _mathNormalize: String, _cardBodyHTML: s => String(s) };
     vm.createContext(c);
     vm.runInContext(cardTaskSource(), c);
+    vm.runInContext(uiActionSource(), c);
     ['_cardAttemptFaceHTML', 'promptHTML', 'metaHTML', '_richText', 'attemptHTML', 'referenceHTML', 'answerPairHTML', 'noteHTML'].forEach(n => vm.runInContext(grab(n), c));
     const before = c._cardAttemptFaceHTML(TASK, 'today', []);
     assert(before.includes('id="card-attempt-ans"') && before.includes('Submit attempt'), 'attempt form missing');

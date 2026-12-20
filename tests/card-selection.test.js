@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 const assert = require('assert'), vm = require('vm');
-const { grab, cardTaskSource } = require('./_grab');
+const { grab, cardTaskSource, uiActionSource } = require('./_grab');
 const S = {docs:[], cards:[], fcFilt:'all', fcIdx:0, fcFlipped:false};
 let selection='', saved=true;
 const ctx={S, _cardInScope:c=>!c.outside, isCardSuspended:c=>!!c.suspended,
@@ -14,6 +14,7 @@ const ctx={S, _cardInScope:c=>!c.outside, isCardSuspended:c=>!!c.suspended,
  empty:(icon,title,detail)=>title+detail, SVG_ICONS:{cards:''}, badge:()=>'', _mathNormalize:String};
 vm.createContext(ctx);
 vm.runInContext(cardTaskSource(),ctx);
+vm.runInContext(uiActionSource(),ctx);
 ['_isQuantCard','_cardPaused','_filteredCards','rateLibraryCard','flipCard','renderCards'].forEach(n=>vm.runInContext(grab(n),ctx));
 (async()=>{
  assert(ctx.renderCards().includes('New card'), 'authoring available without documents');

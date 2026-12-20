@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 const vm = require('vm');
-const { SRC, grab } = require('./_grab');
+const { SRC, grab, uiActionSource } = require('./_grab');
 (async () => {
   assert.match(SRC, /label:'Today'/);
   assert.match(grab('renderStudyHome'), /<summary>Archived practice<\/summary>/);
@@ -14,7 +14,7 @@ const { SRC, grab } = require('./_grab');
   assert.match(grab('renderSettings'), /<button type="button" class="tog/);
   const cite = { _sectionForSource: () => ({ id: 's' }), esc: s => s, jsEsc: s => s };
   vm.createContext(cite);
-  vm.runInContext(grab('_srcCiteLink'), cite);
+  vm.runInContext(uiActionSource() + grab('_srcCiteLink'), cite);
   assert.match(cite._srcCiteLink('Proof', 'doc', 's'), /^<button /);
   assert.match(grab('_pdfReady'), /import\('\.\/vendor\/pdfjs\/pdf\.mjs'\)/);
   assert.doesNotMatch(SRC, /import \* as pdfjsLib/);

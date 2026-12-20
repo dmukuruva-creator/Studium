@@ -2,7 +2,7 @@
 // Practice-book split view and drill typography (cycle gre-viewer-2026-10-30).
 const assert = require('assert');
 const vm = require('vm');
-const {grab, SRC} = require('./_grab');
+const {grab, SRC, uiActionSource} = require('./_grab');
 let checks = 0;
 const ok = (c, m) => { assert(c, m); checks++; };
 const eq = (a, b, m) => { assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m); checks++; };
@@ -16,6 +16,7 @@ const ctx = {
   document: { getElementById: () => null }, Date, Math, JSON,
 };
 vm.createContext(ctx);
+vm.runInContext(uiActionSource(), ctx);
 for (const n of ['_greBookTarget', '_greItemHeading', '_greBookHidden', 'renderGREBookPanel',
   '_quantAttrib', '_quantReference', '_greQuestionLink', 'renderQuantActive']) vm.runInContext(grab(n), ctx);
 const run = js => vm.runInContext(js, ctx);

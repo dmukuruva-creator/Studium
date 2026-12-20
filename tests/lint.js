@@ -9,7 +9,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'studium.html'), 'utf8');
+// An optional path lints another copy (the C24 pins plant sinks in a scratch copy).
+const SRC = fs.readFileSync(process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, '..', 'studium.html'), 'utf8');
 let failures = 0;
 function ok(label) { console.log('  ok   ' + label); }
 function bad(label, lines) { failures++; console.error('  FAIL ' + label); (lines || []).forEach(function (l) { console.error('         ' + l); }); }
@@ -69,6 +70,40 @@ function bad(label, lines) { failures++; console.error('  FAIL ' + label); (line
   const undef = [...reads].filter(function (k) { return !keys.has(k); });
   undef.length ? bad('S.<field> accessed but never declared/assigned', undef.map(function (k) { return 'S.' + k; }))
               : ok('state-field integrity (' + keys.size + ' keys, ' + reads.size + ' accessed)');
+})();
+
+// 6) C24-T1 (F1): no data in inline handlers. An on*="…" attribute built in a JS string may
+//    concatenate only string or number literals; ids and every other value travel in data-args
+//    through _act() (UI_ACTIONS). The attribute value runs from `="` to the next `"`: the app's JS
+//    strings are single-quoted, so that `"` closes the HTML attribute. Each stretch between an
+//    unescaped `'` that closes the string and the `'` that reopens it is a concatenated expression.
+(function () {
+  const sinks = [];
+  for (const m of SRC.matchAll(/\bon[a-z]+="/g)) {
+    const start = m.index + m[0].length, end = SRC.indexOf('"', start);
+    const span = SRC.slice(start, end < 0 ? SRC.length : end);
+    const parts = span.split(/(?<!\\)'/);
+    // parts[0] is inside the string literal that holds on*=; odd parts are outside it.
+    for (let i = 1; i < parts.length; i += 2) {
+      const expr = parts[i].trim().replace(/^\+/, '').replace(/\+$/, '').trim();
+      if (expr === '' || /^-?\d+(\.\d+)?$/.test(expr)) continue;
+      sinks.push('line ' + (SRC.slice(0, m.index).split('\n').length) + ': ' + m[0] + span.slice(0, 80));
+      break;
+    }
+  }
+  sinks.length ? bad('inline handler concatenates a non-constant (use _act and data-args)', sinks)
+               : ok('no data in inline handlers (' + [...SRC.matchAll(/\bon[a-z]+="/g)].length + ' on*= attributes)');
+})();
+
+// 7) C24-T1: every literal data action names an entry of UI_ACTIONS.
+(function () {
+  const lit = SRC.match(/\nvar UI_ACTIONS = \{([\s\S]*?)\n\};/);
+  if (!lit) { bad('UI_ACTIONS table not found'); return; }
+  const keys = new Set([...lit[1].matchAll(/\n\s*([A-Za-z_$][\w$]*)\s*:\s*function/g)].map(function (m) { return m[1]; }));
+  const used = new Set([...SRC.matchAll(/\b_act\(\s*'([^']+)'/g)].map(function (m) { return m[1]; }));
+  const missing = [...used].filter(function (n) { return !keys.has(n); });
+  missing.length ? bad('_act() names an action missing from UI_ACTIONS', missing)
+                 : ok('data actions (' + used.size + ' used, ' + keys.size + ' declared)');
 })();
 
 console.log('\nlint.js: ' + (failures ? failures + ' check(s) FAILED' : 'all checks passed'));

@@ -61,8 +61,8 @@ test('stat tiles: numbers share one style; a word value is set smaller and muted
   assert.doesNotMatch(html, /_miniStat\(Math\.round\(a\.activeMs \/ 60000\) \+ ' min','Active app time','var\(--accent\)'\)/);
 });
 test('destructive Remove on documents is outlined, not a filled warning button', () => {
-  assert.match(html, /class="btn bg btn-sm btn-danger" onclick="removeDoc\(/);
-  assert.doesNotMatch(html, /class="btn bno btn-sm" onclick="removeDoc\(/);
+  assert.match(html, /class="btn bg btn-sm btn-danger"' \+ _act\('removeDoc'/);
+  assert.doesNotMatch(html, /class="btn bno btn-sm"' \+ _act\('removeDoc'/);
 });
 test('Progress period sits in a card matching the scope card, tops aligned', () => {
   assert.match(html, /\.progress-filters\{align-items:stretch\}\.progress-filters>\*\{margin:0!important\}/);

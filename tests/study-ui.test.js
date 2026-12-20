@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const source = fs.readFileSync(require('path').join(__dirname, '../studium.html'), 'utf8');
-const { grab } = require('./_grab');
+const { grab, uiActionSource } = require('./_grab');
 let cards = [], sections = [], keyed = false, days = null, weak = [], confirms = 0, aiOk = true;
 const ctx = {
  S: {tab:'study', studyIntent:'drill', docs:[], queue:[], ans:'', result:null},
@@ -18,7 +18,8 @@ const ctx = {
  _courseEvidence:()=>[], _courseEvidenceHTML:()=>'<p>evidence by course</p>',
 };
 vm.createContext(ctx);
-['_isNewCard','_isReviewDue','_newCardsIntroducedToday','_newCapRemaining','studyModeDefinitions','studyModeAvailable','studyModeUnavailableReason','recommendSession','_intentOnclick','renderStudyHome','renderProgress','setProgressView','setProgressPeriod','confirmStudyNavigation','setTab'].forEach(n=>vm.runInContext(grab(n),ctx));
+vm.runInContext(uiActionSource(),ctx);
+['_isNewCard','_isReviewDue','_newCardsIntroducedToday','_newCapRemaining','studyModeDefinitions','studyModeAvailable','studyModeUnavailableReason','recommendSession','_studyIntentGo','renderStudyHome','renderProgress','setProgressView','setProgressPeriod','confirmStudyNavigation','setTab'].forEach(n=>vm.runInContext(grab(n),ctx));
 assert.equal(ctx.recommendSession().id,'library','cold start points to reachable Library');
 cards=[{fsrs:{reps:1,due:true}}];
 assert.equal(ctx.recommendSession().id,'review','card-only due review needs no documents or key');
@@ -54,7 +55,7 @@ assert(!overview.includes('Generate daily study plan'));
 // The Overview's next-action button must perform the action its heading names (was a
 // generic "Choose a study session" under an "Open Library" heading).
 cards=[]; sections=[]; overview=ctx.renderProgress();
-assert(overview.includes(`onclick="${ctx._intentOnclick(ctx.recommendSession().id)}">${ctx.recommendSession().cta}</button>`),'Progress next action button matches its heading');
+assert(overview.includes(`${ctx._act('studyIntent',[ctx.recommendSession().id])}>${ctx.recommendSession().cta}</button>`),'Progress next action button matches its heading');
 ctx.S.progressView='learning';assert(ctx.renderProgress().includes('all time for this scope'));
 ctx.S.progressView='worklog';assert(ctx.renderProgress().includes('own period and workflow lanes'));
 ctx.S.ans='unfinished proof';ctx.setTab('progress');
