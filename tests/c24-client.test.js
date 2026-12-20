@@ -8,6 +8,9 @@
 //   T2 (F2)  a restore keeps the current base URL, model and routing mode, and names differences.
 //   T5       review rows carry no courseId (C23 addition 2 reverted); lint requires every S.<key> in
 //            the const S literal; delayed recall is labelled "at least 24 hours" (D2).
+//   T6 (D3)  Erase all data: last in Settings, backup offered first; nothing is cleared without the
+//            exact word ERASE; then Studium's stores and sd_ keys only, no server call, a reload; a
+//            backup taken just before restores exactly afterwards.
 // The app runs whole: every inline <script> block of studium.html is evaluated in one vm context
 // with a fake IndexedDB, a Map-backed localStorage and an inert document, so restore, storage and
 // rendering are the production code paths. render() and toast() are the only seams.
@@ -362,6 +365,84 @@ function assertInert(views, ids) {
     const html = w.run("_courseEvidenceHTML(_courseEvidence([], [], [{ id: 'm', name: 'MATH 71', docNames: [] }]))");
     assert(html.includes('<th>Delayed recall (at least 24 hours)</th>'), html);
     assert(/made at least 24 hours after/.test(html) && !/at least one day/.test(html), html);
+  });
+
+  console.log('\nT6 (D3) — erase all data');
+  // 7e0459c: there was no erase control (eraseAllData undefined).
+  async function populated() {
+    const stores = makeStores(), local = new Map([['otherapp_pref', '"keep"']]);
+    const elements = { 'erase-confirm': { value: '' } };
+    const w = boot({ stores, local, elements });
+    await w.run('loadState()');
+    await restore(w, backup({
+      docs: [{ name: 'groups.md', content: '# Groups\nA group is a set.' }],
+      cards: [{ id: 'card-1', front: 'Define a group.', back: 'Associative, identity, inverses.', authored: 'self', fsrs: FSRS_DUE }, { id: 1700000000123, front: 'f', back: 'b', fsrs: FSRS_DUE }],
+      hist: [{ id: 'h1', ts: 1, question: 'q', answer: 'a', score: 2 }],
+      subjects: [{ id: 'subj1', name: 'MATH 71', docNames: ['groups.md'], ai: 'manual', examDate: null }],
+      quantBanks: [{ id: 17, name: 'Bank', items: [{ question: '1+1', answer: '2' }] }],
+      reviews: [{ id: 'r1', cardId: 'card-1', rating: 3, ts: '2026-12-01T00:00:00.000Z' }],
+      meta: { examDate: '2027-03-01' }, profile: { level: 'undergraduate', goal: 'MATH 71' },
+    }));
+    return { w, stores, local, elements };
+  }
+  await t('nothing is cleared without the exact word ERASE', async () => {
+    const { w, elements } = await populated();
+    for (const word of ['', 'erase', 'Erase', ' ERASE', 'ERASE ', 'ERASE.', 'ERAS']) {
+      const before = snapshot(w);
+      elements['erase-confirm'].value = word;
+      const r = await w.run('eraseAllData()');
+      await settle();
+      assert(r === false && snapshot(w) === before && w.log.reloads === 0, JSON.stringify(word) + ' cleared or reloaded');
+      assert(/Type ERASE/.test(w.log.toasts[w.log.toasts.length - 1]) && /Nothing was erased/.test(w.log.toasts[w.log.toasts.length - 1]), w.log.toasts.join(' | '));
+    }
+    assert(w.run('_studiumErased') === false, 'write guard set without the word');
+  });
+  await t('ERASE clears every Studium store and sd_ key, keeps other keys, makes no server call, reloads', async () => {
+    const { w, stores, local, elements } = await populated();
+    assert(stores.cards.size === 2 && stores.reviews.size === 1 && stores.docs.size === 1 && local.has('sd_subjects'), 'fixture not stored');
+    const fetches = w.log.fetches.length;
+    elements['erase-confirm'].value = 'ERASE';
+    assert(await w.run('eraseAllData()') === true, 'erase refused');
+    await settle();
+    Object.keys(stores).forEach((k) => assert(stores[k].size === 0, k + ' not cleared'));
+    assert([...local.keys()].every((k) => k.indexOf('sd_') !== 0), 'sd_ keys left: ' + [...local.keys()].filter((k) => !k.indexOf('sd_')).join(', '));
+    assert(local.get('otherapp_pref') === '"keep"', 'a key that is not Studium\'s was removed');
+    assert(w.log.fetches.length === fetches, 'server called: ' + w.log.fetches.slice(fetches).join(', '));
+    assert(w.log.reloads === 1, 'no reload');
+    // Until the page reloads, nothing in memory is written back.
+    w.run("lsSet('sd_cfg', S.cfg); saveCards(); saveDocs();");
+    await settle();
+    assert(stores.cards.size === 0 && stores.docs.size === 0 && !local.has('sd_cfg'), 'a write after erase reached storage');
+    assert(!/fetch\(|\/keychain|\/worklog|\/quant/.test(w.run('eraseAllData.toString() + _dbClearStore.toString() + _studiumLocalKeys.toString()')), 'erase path names a server route');
+  });
+  await t('a backup taken just before erasing restores exactly afterwards', async () => {
+    const { w, stores, local, elements } = await populated();
+    await w.run('exportBackup()');
+    const file = JSON.parse(w.log.downloads[w.log.downloads.length - 1]);
+    elements['erase-confirm'].value = 'ERASE';
+    await w.run('eraseAllData()');
+    await settle();
+    const again = boot({ stores, local, elements });   // the reload: same browser storage, fresh page
+    await again.run('loadState()');
+    assert(again.run('S.cards.length') === 0 && again.run('S.docs.length') === 0, 'reload still saw data');
+    await restore(again, file);
+    await again.run('exportBackup()');
+    const after = JSON.parse(again.log.downloads[again.log.downloads.length - 1]);
+    const strip = (b) => { const o = Object.assign({}, b); delete o.exportedAt; return o; };
+    const a = strip(file), b = strip(after);
+    const diff = Object.keys(Object.assign({}, a, b)).filter((k) => !same(a[k], b[k]));
+    assert(!diff.length, 'fields differ after erase and restore: ' + diff.map((k) => k + ' ' + JSON.stringify(a[k]).slice(0, 120) + ' → ' + JSON.stringify(b[k]).slice(0, 120)).join(' | '));
+  });
+  await t('Settings shows the control last, plainly labelled, backup first, then the typed word', () => {
+    const w = boot();
+    const html = w.run("S.tab = 'settings'; renderSettings()");
+    const at = html.indexOf('<h2 class="sh">Erase all data</h2>');
+    assert(at > 0 && html.indexOf('<h2', at + 1) < 0, 'not the last section');
+    const tail = html.slice(at);
+    const backupAt = tail.indexOf('onclick="exportBackup()"'), inputAt = tail.indexOf('id="erase-confirm"'), eraseAt = tail.indexOf('onclick="eraseAllData()"');
+    assert(backupAt > 0 && inputAt > backupAt && eraseAt > inputAt, 'order: backup, word, erase');
+    assert(/Type ERASE to confirm/.test(tail) && /cannot be undone/.test(tail) && /Keychain/.test(tail), tail);
+    assert(!/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(tail), 'emoji or pictograph');
   });
 
   console.log('\nc24-client.test.js: ' + passed + ' passed, ' + failed + ' failed');

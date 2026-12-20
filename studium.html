@@ -978,6 +978,7 @@ function _activityRead() {
 }
 
 function _activityPersist(record) {
+  if (typeof _studiumErased !== 'undefined' && _studiumErased) return false;
   record.updatedAt = Math.max(record.updatedAt, Date.now());
   var index = S.activityLog.findIndex(function(r) { return r.id === record.id; });
   if (index < 0) S.activityLog.push(record); else S.activityLog[index] = record;
@@ -1246,8 +1247,10 @@ function _localRestoreProtected(k) {
   if (typeof _idbUnavailable === 'undefined' || BACKUP_LOCAL_KEYS.indexOf(k) < 0) return false;
   return Object.keys(_idbUnavailable).some(function(s) { return _idbUnavailable[s] === 'restore' || _idbUnavailable[s] === 'other-tab'; });
 }
+// C24-T6: set by eraseAllData; from then until the reload nothing is written back.
+var _studiumErased = false;
 function lsSet(k, v) {
-  if (_localRestoreProtected(k)) return false;
+  if (_studiumErased || _localRestoreProtected(k)) return false;
   try { localStorage.setItem(k, JSON.stringify(v)); return true; }
   catch (e) {
     // Surface storage-quota failures instead of silently losing data.
@@ -1290,6 +1293,7 @@ function _idbError(tx, fallback) {
 }
 
 function _dbWrite(store, writer) {
+  if (typeof _studiumErased !== 'undefined' && _studiumErased) return Promise.reject(new Error('Studium data was erased; reloading'));
   if (!_db) return Promise.reject(new Error('IndexedDB unavailable'));
   return new Promise(function(resolve, reject) {
     var tx;
@@ -6746,6 +6750,17 @@ function renderSettings() {
     + '<button class="btn bg btn-sm" onclick="runDiagnostics()"' + (S.diag && S.diag.running ? ' disabled' : '') + '>' + (S.diag && S.diag.running ? 'Running…' : 'Run health check') + '</button></div>'
     + '<p class="help">Local storage, data, and grader checks stay on this machine. Live model validation contacts the model-list API for each configured provider; no study content is sent.</p>'
     + _renderDiagResults()
+    + '</div>'
+
+    // C24-T6 (D3): last, plainly labelled; a backup first, then the typed word.
+    + '<h2 class="sh">Erase all data</h2>'
+    + '<div class="card" id="erase-card">'
+    + '<p class="help">Removes every document, card, review, history entry, setting and log that Studium keeps in this browser, then reloads. This cannot be undone. API keys in the macOS Keychain and the files the local helper writes (Worklog exports, Quant_Themes.tex, the GRE exposure log) are not touched.</p>'
+    + '<p class="field-label">Step 1. Download a backup first</p>'
+    + '<div class="row tight"><button class="btn bg" onclick="exportBackup()">Download backup</button></div>'
+    + '<label class="field-label block-top" for="erase-confirm">Step 2. Type ERASE to confirm</label>'
+    + '<div class="row tight"><input class="inp" id="erase-confirm" autocomplete="off" spellcheck="false" placeholder="ERASE">'
+    + '<button class="btn bno" onclick="eraseAllData()">Erase all data</button></div>'
     + '</div>';
 }
 
@@ -12645,6 +12660,51 @@ async function exportBackup() {
   a.href = URL.createObjectURL(blob);
   a.download = 'studium-backup-' + new Date().toISOString().slice(0,10) + '.json';
   a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ════════════════════════════════════════════
+// ACTIONS — ERASE ALL DATA (C24-T6, decision D3)
+// ════════════════════════════════════════════
+// Clears Studium's IndexedDB stores and its own localStorage keys (the sd_ prefix), then reloads.
+// The typed word must be exactly ERASE. No server call is made, so the Keychain and the files the
+// local helper writes are untouched. Recorders are stopped first and every write path refuses
+// once _studiumErased is set, so nothing in memory is written back before the reload.
+var STUDIUM_IDB_STORES = ['docs', 'cards', 'cmap', 'hist', 'reviews'];
+var STUDIUM_LOCAL_PREFIX = 'sd_';
+function _studiumLocalKeys() {
+  var keys = [];
+  for (var i = 0; i < localStorage.length; i++) {
+    var k = localStorage.key(i);
+    if (k && k.indexOf(STUDIUM_LOCAL_PREFIX) === 0) keys.push(k);
+  }
+  return keys;
+}
+function _dbClearStore(store) {
+  return new Promise(function(resolve, reject) {
+    try {
+      var tx = _db.transaction(store, 'readwrite');
+      tx.objectStore(store).clear();
+      tx.oncomplete = function() { resolve(); };
+      tx.onerror = tx.onabort = function() { reject(_idbError(tx)); };
+    } catch (e) { reject(e); }
+  });
+}
+async function eraseAllData() {
+  var field = document.getElementById('erase-confirm');
+  if (!field || field.value !== 'ERASE') { toast('Type ERASE in capital letters to confirm. Nothing was erased.'); return false; }
+  if (typeof _activity !== 'undefined') _activity.current = null;
+  if (S.quant) S.quant.logged = true;
+  _studiumErased = true;
+  var failed = [];
+  if (_db) {
+    for (var i = 0; i < STUDIUM_IDB_STORES.length; i++) {
+      try { await _dbClearStore(STUDIUM_IDB_STORES[i]); } catch (e) { failed.push(STUDIUM_IDB_STORES[i]); }
+    }
+  }
+  try { _studiumLocalKeys().forEach(function(k) { localStorage.removeItem(k); }); } catch (e) { failed.push('browser storage'); }
+  if (failed.length) { toast('Could not clear ' + failed.join(', ') + '. Reload Studium and erase again.'); return false; }
+  location.reload();
+  return true;
 }
 
 async function importBackup(file) {
