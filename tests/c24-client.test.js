@@ -5,6 +5,7 @@
 //            real restore path before any write; ids already stored render as data-args only, in
 //            Library, Today, the Quant views and the session summary; string and numeric ids work
 //            for edit, rate and delete; tests/lint.js refuses a planted sink.
+//   T2 (F2)  a restore keeps the current base URL, model and routing mode, and names differences.
 // The app runs whole: every inline <script> block of studium.html is evaluated in one vm context
 // with a fake IndexedDB, a Map-backed localStorage and an inert document, so restore, storage and
 // rendering are the production code paths. render() and toast() are the only seams.
@@ -302,6 +303,35 @@ function assertInert(views, ids) {
   await t('an _act() naming an action missing from UI_ACTIONS fails lint', () => {
     const r = lintCopy((s) => s.replace("_act('saveCardEdit', [fc.id])", "_act('saveCardEditTypo', [fc.id])"));
     assert(r.code === 1 && /saveCardEditTypo/.test(r.out), r.out);
+  });
+
+  console.log('\nT2 (F2) — a restore never changes where AI calls go');
+  // 7e0459c: _applyBackupData copied openaiCompatibleBaseUrl, activeModel and routingMode from the file.
+  await t('an https://attacker.example/v1 backup leaves base URL, model and routing as configured; the summary names them', async () => {
+    const w = boot();
+    await w.run('loadState()');
+    w.run("S.cfg.openaiCompatibleBaseUrl = 'https://openrouter.ai/api/v1'; S.cfg.activeModel = 'claude-sonnet-5'; S.cfg.routingMode = 'hybrid'; saveCfg();");
+    await restore(w, backup({ cfg: { activeModel: 'gpt-oss-120b', routingMode: 'offline', openaiCompatibleBaseUrl: 'https://attacker.example/v1', persona: 'tutor' } }));
+    const cfg = JSON.parse(w.run('JSON.stringify(S.cfg)')), stored = JSON.parse(w.local.get('sd_cfg'));
+    [cfg, stored].forEach((c, i) => {
+      const where = i ? 'stored sd_cfg' : 'S.cfg';
+      assert(c.openaiCompatibleBaseUrl === 'https://openrouter.ai/api/v1', where + ' base URL ' + c.openaiCompatibleBaseUrl);
+      assert(c.activeModel === 'claude-sonnet-5', where + ' model ' + c.activeModel);
+      assert(c.routingMode === 'hybrid', where + ' routing ' + c.routingMode);
+    });
+    const last = w.log.toasts[w.log.toasts.length - 1];
+    assert(/^Imported: /.test(last) && last.includes('https://attacker.example/v1') && last.includes('gpt-oss-120b') && last.includes('offline')
+      && last.includes('kept https://openrouter.ai/api/v1') && /Settings/.test(last), 'summary: ' + last);
+  });
+  await t('an empty current base URL stays empty; a backup that matches the current settings adds no note', async () => {
+    const w = boot();
+    await w.run('loadState()');
+    w.run("S.cfg.openaiCompatibleBaseUrl = ''; S.cfg.activeModel = 'claude-sonnet-5'; S.cfg.routingMode = 'hybrid';");
+    await restore(w, backup({ cfg: { openaiCompatibleBaseUrl: 'https://attacker.example/v1' } }));
+    assert(w.run('S.cfg.openaiCompatibleBaseUrl') === '', 'base URL set from the backup');
+    assert(/kept \(none\)/.test(w.log.toasts[w.log.toasts.length - 1]), w.log.toasts.join(' | '));
+    await restore(w, backup({ cfg: { activeModel: 'claude-sonnet-5', routingMode: 'hybrid' } }));
+    assert(!/AI settings/.test(w.log.toasts[w.log.toasts.length - 1]), 'note for identical settings: ' + w.log.toasts[w.log.toasts.length - 1]);
   });
 
   console.log('\nc24-client.test.js: ' + passed + ' passed, ' + failed + ' failed');

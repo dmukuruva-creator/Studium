@@ -836,7 +836,7 @@ const S = {
   qretired: {},           // C18: Vague/Wrong decisions by question id — outlive the bank; in backups
   usageLog: [],            // C17: per-call token ledger, last 500 calls
   quantPaused: true,       // C16: quant-derived cards leave review while paused (device setting, default paused)
-  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', newCardOpen: false, newCardDraft: null, newCardReturnWeek: '', readingDoc: '', coursesPanelOpen: false,
+  activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', restoreRouteNote: '', newCardOpen: false, newCardDraft: null, newCardReturnWeek: '', readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
@@ -12511,6 +12511,21 @@ function _writeLocalBatch(entries) {
   }
 }
 
+// C24-T2: the AI routing settings in a backup that differ from the current ones, as one sentence
+// for the restore summary ('' when none differ). Values are shown as text, cut to 120 characters.
+var RESTORE_ROUTE_FIELDS = [['openaiCompatibleBaseUrl', 'OpenAI-compatible base URL'], ['activeModel', 'model'], ['routingMode', 'fallback routing']];
+function _restoreRouteDiffs(backupCfg, currentCfg) {
+  var shown = function(v) { v = String(v == null || v === '' ? '(none)' : v); return v.length > 120 ? v.slice(0, 119) + '…' : v; };
+  var diffs = [];
+  RESTORE_ROUTE_FIELDS.forEach(function(f) {
+    var from = backupCfg ? backupCfg[f[0]] : undefined, cur = currentCfg ? currentCfg[f[0]] : undefined;
+    if (typeof from !== 'string' || !from) return;
+    if (f[0] === 'activeModel' && typeof migrateModelId === 'function') from = migrateModelId(from);
+    if (from !== (cur || '')) diffs.push(f[1] + ' ' + shown(from) + ' (kept ' + shown(cur) + ')');
+  });
+  return diffs.length ? 'AI settings were not restored; the backup had ' + diffs.join('; ') + '. Set them in Settings if you want them.' : '';
+}
+
 async function _applyBackupData(rawData) {
   // Validation is deliberately complete before the first durable or in-memory mutation.
   var data = _normalizeBackupData(rawData);
@@ -12533,15 +12548,19 @@ async function _applyBackupData(rawData) {
     if (idbResults.some(function(result) { return !result.ok; })) {
       throw new Error('Could not persist the complete backup');
     }
+    // C24-T2 (F2): a restore never changes where AI calls go. The base URL, the model and the
+    // routing mode stay as configured here; differences are named in the restore summary so
+    // they can be set by hand in Settings.
+    var routeNote = _restoreRouteDiffs(data.cfg, S.cfg);
     var safeCfg = {
-      activeModel: data.cfg.activeModel ? migrateModelId(data.cfg.activeModel) : S.cfg.activeModel,
+      activeModel: S.cfg.activeModel,
       autoFallback: data.cfg.autoFallback != null ? data.cfg.autoFallback : S.cfg.autoFallback,
       visionOcr: data.cfg.visionOcr != null ? data.cfg.visionOcr : S.cfg.visionOcr,
-      routingMode: data.cfg.routingMode || S.cfg.routingMode,
+      routingMode: S.cfg.routingMode,
       genEconomy: data.cfg.genEconomy != null ? data.cfg.genEconomy !== false : S.cfg.genEconomy !== false,
       dailyTokenCap: Math.max(0, Number(data.cfg.dailyTokenCap != null ? data.cfg.dailyTokenCap : S.cfg.dailyTokenCap) || 0),
       persona: data.cfg.persona || S.cfg.persona,
-      openaiCompatibleBaseUrl: data.cfg.openaiCompatibleBaseUrl || '',
+      openaiCompatibleBaseUrl: typeof S.cfg.openaiCompatibleBaseUrl === 'string' ? S.cfg.openaiCompatibleBaseUrl : '',
       usage: _isPlainObject(data.cfg.usage) ? data.cfg.usage : {},
     };
     // A restore merges drill history instead of replacing it (P3c): sets and item memory
@@ -12601,6 +12620,7 @@ async function _applyBackupData(rawData) {
   S.meta = Object.assign({}, S.meta, data.meta);
   S.profile = { level: data.profile.level || '', goal: data.profile.goal || '' };
   Object.assign(S.cfg, safeCfg);
+  S.restoreRouteNote = routeNote;
   S.analytics = normalizeAnalytics(data.analytics);
   if (typeof _storageNoticeSync === 'function') _storageNoticeSync();
   return data;
@@ -12628,7 +12648,7 @@ async function importBackup(file) {
     var text = await file.text();
     var data = JSON.parse(text);
     await _applyBackupData(data);
-    toast('Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries · ' + (S.activityImportNote || ''));
+    toast('Imported: ' + S.docs.length + ' docs, ' + S.cards.length + ' cards, ' + S.hist.length + ' history entries · ' + (S.activityImportNote || '') + (S.restoreRouteNote ? ' · ' + S.restoreRouteNote : ''));
     render();
   } catch(e) {
     toast('Import failed: ' + e.message);
