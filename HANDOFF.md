@@ -17,8 +17,9 @@ previous edition of this file is in git, before commit `C20-T6`.
 ## In motion
 
 - Cycle 20 passed Gate 2 on 2026-12-18. Its presentation and Worklog evidence is in `.cycle/cycles/cycle-20/REPORT.md`.
-- Cycle 21 production and audit are committed through `a06f00b`; David confirmed Gate 2 clearance in chat. See `.cycle/cycles/cycle-21/REPORT.md` and `.cycle/DECISIONS.md`.
-- Cycle 22 approved and in PRODUCE (`.cycle/cycles/cycle-22/PLAN.md`).
+- Cycle 21 passed Gate 2 on 2026-12-19 through `/gate2`, with a recorded prediction (`.cycle/cycles/cycle-21/REPORT.md`).
+- Cycle 22 passed Gate 2 on 2026-12-19 (`.cycle/cycles/cycle-22/REPORT.md`).
+- Cycle 23 (daily-use readiness, card kind and rubric, attempt before feedback, evidence by course, threat review) is produced and audited through `4de3a93` and waits at Gate 2 (`.cycle/cycles/cycle-23/REPORT.md`). Its threat review (`THREAT_REVIEW.md`) found a high-severity stored XSS through restored card and bank ids (F1); until cycle 24 fixes it, restore only backups you made yourself.
 - **Cycle 19** was closed on 2026-12-18. Its real-study pilot was not run and is now System task
   `T-0282` (window 2027-01-05 to 2027-01-31).
 
