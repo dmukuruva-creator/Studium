@@ -897,6 +897,12 @@ const S = {
   quantThemesKnown: [],    // theme section names parsed from the doc (display only)
   quantThemeAcks: [],      // lowercased topic keys the user has noted/skipped — never re-prompt
   diag: null,              // last self-diagnostics result {running, ts, checks:[...]}
+  // C24-T5: fields lint now requires here (before, any assignment counted as a declaration).
+  docsVersion: 0,          // bumped by setDocs; keys the document-text and section caches
+  _usageDirty: null,       // usage rows written this load but not yet reconciled with storage
+  greBookHidden: undefined, greAuthored: undefined, greExamDate: undefined, // undefined = not yet read from localStorage
+  greLast: null,           // last GRE drill { kind, opts } for "Repeat"
+  greTopic: '',            // GRE topic picker selection
 };
 
 // ACTIVITY TELEMETRY BEGIN — local evidence, never a measure of attention or mastery.
@@ -9859,7 +9865,7 @@ function setProgressPeriod(period) {
   S.progressPeriod = ['week','30d','all'].indexOf(period) >= 0 ? period : 'week'; render();
 }
 // C23-T4: per-course evidence from the review journal. All time, independent of the period
-// filter. Delayed recall: of the reviews not marked as assisted made at least one day after that
+// filter. Delayed recall: of the reviews not marked as assisted made at least 24 hours after that
 // card's previous exposure (its previous review, or a later reveal recorded in lastExposedAt),
 // the share rated Hard or better (FSRS pass). Attempts by kind and the share
 // verified count rows that carry an attempt (C23-T3). Missing data is null ("not measured").
@@ -9876,8 +9882,7 @@ function _courseEvidence(reviews, cards, subjects) {
   }
   // C23 audit R6: an id that names no existing course (a deleted course) folds into "No course".
   function known(id) { return (subjects || []).some(function(x) { return x.id === id; }) ? id : ''; }
-  function courseOf(card, review) {
-    if (typeof review.courseId === 'string' && review.courseId) return known(review.courseId);
+  function courseOf(card) {
     if (!card) return '';
     if (card.courseId) return known(card.courseId);
     var hit = (subjects || []).find(function(x) { return (x.docNames || []).indexOf(card.sourceDoc) >= 0; });
@@ -9888,7 +9893,7 @@ function _courseEvidence(reviews, cards, subjects) {
     .filter(function(x) { return x.r && Number.isFinite(x.at) && [1, 2, 3, 4].indexOf(x.r.rating) >= 0; })
     .sort(function(a, b) { return a.at - b.at; })
     .forEach(function(x) {
-      var r = x.r, key = String(r.cardId), card = byId[key], out = row(courseOf(card, r)), prev = last[key];
+      var r = x.r, key = String(r.cardId), card = byId[key], out = row(courseOf(card)), prev = last[key];
       last[key] = x.at;
       // C23 audit R1: a reveal outside a rated review (card.lastExposedAt) before this review is
       // also an exposure; the delay runs from the later of the two.
@@ -9916,11 +9921,11 @@ function _courseEvidenceHTML(rows) {
     return CARD_KINDS.map(function(k) { return k[0]; }).concat(['untyped']).filter(function(k) { return o.byKind[k]; })
       .map(function(k) { return esc(_cardKindLabel(k === 'untyped' ? '' : k)) + ' ' + o.byKind[k]; }).join(' · ');
   };
-  var body = rows.length ? '<table class="results"><thead><tr><th>Course</th><th>Delayed recall</th><th>Attempts by kind</th><th>Verified</th></tr></thead><tbody>'
+  var body = rows.length ? '<table class="results"><thead><tr><th>Course</th><th>Delayed recall (at least 24 hours)</th><th>Attempts by kind</th><th>Verified</th></tr></thead><tbody>'
     + rows.map(function(o) { return '<tr><td>' + esc(o.name) + '</td><td>' + share(o.delayedRecalled, o.delayed) + '</td><td>' + kinds(o) + '</td><td>' + share(o.verified, o.attempts) + '</td></tr>'; }).join('')
     + '</tbody></table>' : '<p>No courses or reviews yet: not measured.</p>';
   return '<section class="card"><h2>Evidence by course</h2>' + body
-    + '<p class="mode-meta">All time, from the review journal; not filtered by the period above. Delayed recall counts reviews not marked as assisted made at least one day after the card’s previous review or answer reveal, and the share rated Hard or better. Ratings are self-reported. Attempts are reviews of cards with a task kind or rubric; verified means you confirmed the attempt against the reference, rubric or source. These counts are not a mastery score and do not establish learning gains.</p></section>';
+    + '<p class="mode-meta">All time, from the review journal; not filtered by the period above. Delayed recall counts reviews not marked as assisted made at least 24 hours after the card’s previous review or answer reveal, and the share rated Hard or better. Ratings are self-reported. Attempts are reviews of cards with a task kind or rubric; verified means you confirmed the attempt against the reference, rubric or source. These counts are not a mastery score and do not establish learning gains.</p></section>';
 }
 function renderProgress() {
   var view = S.progressView || 'overview';
@@ -12452,7 +12457,7 @@ function _normalizeBackupData(data) {
       if (!_validBackupId(r.cardId)) throw new Error('A review in this backup names an invalid card id. Nothing was restored.');
       // C23-T3 attempt provenance is optional; when present it must keep its types.
       if (['attempted', 'assisted', 'verified'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'boolean'; })
-        || ['attempt', 'kind', 'courseId'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'string'; })) {
+        || ['attempt', 'kind'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'string'; })) {
         throw new Error('Backup contains a review record with invalid attempt provenance');
       }
     });

@@ -59,16 +59,16 @@ function bad(label, lines) { failures++; console.error('  FAIL ' + label); (line
                  : ok('getElementById integrity (' + refs.size + ' ids)');
 })();
 
-// 5) State-field integrity — every S.<field> read must be a declared key or an
-//    assignment target (catches typos like S.quantBnaks).
+// 5) State-field integrity — every S.<field> must be a key of the `const S = {` literal
+//    (catches typos like S.quantBnaks). C24-T5: an assignment elsewhere no longer declares a
+//    field; before, any `S.x = …` counted, so fields could appear without a declared default.
 (function () {
   const lit = SRC.match(/const S = \{([\s\S]*?)\n\};/);
   const keys = new Set();
-  if (lit) { [...lit[1].matchAll(/(?:^|\n)\s*([a-zA-Z_$][\w$]*)\s*:/g)].forEach(function (m) { keys.add(m[1]); }); }
-  [...SRC.matchAll(/\bS\.([a-zA-Z_$][\w$]*)\s*=/g)].forEach(function (m) { keys.add(m[1]); });
+  if (lit) { [...lit[1].matchAll(/(?:^|[\n,{])\s*([a-zA-Z_$][\w$]*)\s*:/g)].forEach(function (m) { keys.add(m[1]); }); }
   const reads = new Set([...SRC.matchAll(/\bS\.([a-zA-Z_$][\w$]*)/g)].map(function (m) { return m[1]; }));
   const undef = [...reads].filter(function (k) { return !keys.has(k); });
-  undef.length ? bad('S.<field> accessed but never declared/assigned', undef.map(function (k) { return 'S.' + k; }))
+  undef.length ? bad('S.<field> used but not declared in the const S literal', undef.map(function (k) { return 'S.' + k; }))
               : ok('state-field integrity (' + keys.size + ' keys, ' + reads.size + ' accessed)');
 })();
 

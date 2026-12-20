@@ -353,16 +353,19 @@ const LEGACY = {
     assert(m.reviews === 7 && m.delayed === 3 && m.delayedRecalled === 2, JSON.stringify(m));
     assert(Math.abs(m.delayedShare - 2 / 3) < 1e-12);
   });
-  await t('attempts by kind and the share verified, per course; a deleted card keeps its stored course', () => {
-    const m = by('m71'), so = by('socy');
+  // C24-T5 reverted C23 addition 2: review rows carry no courseId (nothing writes one), so the
+  // reviews of a deleted card (d1, card 99) fall under "No course", as T2-T4-NOTES describes.
+  await t('attempts by kind and the share verified, per course; a deleted card\'s reviews fall under "No course"', () => {
+    const m = by('m71'), so = by('socy'), none = by('');
     assert(m.attempts === 5 && m.byKind.proof === 4 && m.byKind.definition === 1 && m.verified === 2 && m.verifiedShare === 0.4, JSON.stringify(m));
-    assert(so.reviews === 2 && so.attempts === 1 && so.byKind.definition === 1 && so.verifiedShare === 1, JSON.stringify(so));
+    assert(so.reviews === 1 && so.attempts === 0, JSON.stringify(so));
+    assert(none.reviews === 2 && none.attempts === 1 && none.byKind.definition === 1 && none.verifiedShare === 1, JSON.stringify(none));
   });
   await t('metrics without data are null, and a course with no reviews is still listed', () => {
     const so = by('socy'), e = by('e1');
     assert(so.delayedShare === null, 'one review per card has no delayed review');
     assert(e && e.reviews === 0 && e.delayedShare === null && e.verifiedShare === null && e.attempts === 0);
-    assert(by('').name === 'No course' && by('').reviews === 1, 'unassigned reviews are shown, not dropped');
+    assert(by('').name === 'No course' && by('').reviews === 2, 'unassigned reviews are shown, not dropped');
     assert(same(ev._courseEvidence([], [], []), []), 'no courses and no reviews gives no rows');
   });
   await t('the Progress table says "not measured" for missing data and claims no mastery or gains', () => {

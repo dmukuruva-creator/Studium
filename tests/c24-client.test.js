@@ -6,6 +6,8 @@
 //            Library, Today, the Quant views and the session summary; string and numeric ids work
 //            for edit, rate and delete; tests/lint.js refuses a planted sink.
 //   T2 (F2)  a restore keeps the current base URL, model and routing mode, and names differences.
+//   T5       review rows carry no courseId (C23 addition 2 reverted); lint requires every S.<key> in
+//            the const S literal; delayed recall is labelled "at least 24 hours" (D2).
 // The app runs whole: every inline <script> block of studium.html is evaluated in one vm context
 // with a fake IndexedDB, a Map-backed localStorage and an inert document, so restore, storage and
 // rendering are the production code paths. render() and toast() are the only seams.
@@ -332,6 +334,34 @@ function assertInert(views, ids) {
     assert(/kept \(none\)/.test(w.log.toasts[w.log.toasts.length - 1]), w.log.toasts.join(' | '));
     await restore(w, backup({ cfg: { activeModel: 'claude-sonnet-5', routingMode: 'hybrid' } }));
     assert(!/AI settings/.test(w.log.toasts[w.log.toasts.length - 1]), 'note for identical settings: ' + w.log.toasts[w.log.toasts.length - 1]);
+  });
+
+  console.log('\nT5 (client) — addition 2 reverted, state keys declared, delayed recall labelled');
+  // 7e0459c: _courseEvidence read review.courseId and the validator typed it.
+  await t('a review row\'s courseId neither assigns a course nor is checked by the validator', async () => {
+    const w = boot();
+    const rows = JSON.parse(w.run("JSON.stringify(_courseEvidence([{ id: 'r', cardId: 99, rating: 3, ts: '2027-01-05T10:00:00.000Z', courseId: 'm' }], [], [{ id: 'm', name: 'MATH 71', docNames: [] }]))"));
+    const m = rows.find((r) => r.courseId === 'm'), none = rows.find((r) => r.courseId === '');
+    assert(m && m.reviews === 0 && none && none.reviews === 1, JSON.stringify(rows));
+    await w.run('loadState()');
+    await restore(w, backup({ cards: [{ id: 5, front: 'f', back: 'b' }], reviews: [{ id: 'r1', cardId: 5, rating: 3, ts: '2026-12-01T00:00:00.000Z', courseId: 7 }] }));
+    assert(/^Imported: /.test(w.log.toasts[w.log.toasts.length - 1]), 'validator still types courseId: ' + w.log.toasts.join(' | '));
+    assert(!/courseId/.test(w.run('_normalizeBackupData.toString()')), 'the validator still names courseId');
+  });
+  await t('lint fails on an S.<key> that is assigned but not declared in the const S literal', () => {
+    const planted = lintCopy((s) => s.replace('function closeReader() {', 'function closeReader() { S.plantedUndeclared = 1;'));
+    assert(planted.code === 1 && /not declared in the const S literal/.test(planted.out) && /S\.plantedUndeclared/.test(planted.out), planted.out);
+    const read = lintCopy((s) => s.replace('function closeReader() {', 'function closeReader() { if (S.plantedReadOnly) return;'));
+    assert(read.code === 1 && /S\.plantedReadOnly/.test(read.out), read.out);
+    const lit = SRC.match(/const S = \{([\s\S]*?)\n\};/)[1];
+    ['newCardDraft', 'newCardOpen', 'todayFlipped', 'fcFlipped', 'docsVersion', '_usageDirty', 'greBookHidden', 'greAuthored', 'greExamDate', 'greLast', 'greTopic', 'restoreRouteNote']
+      .forEach((k) => assert(new RegExp('(^|[\\n,{])\\s*' + k + '\\s*:').test(lit), k + ' not declared'));
+  });
+  await t('Progress labels delayed recall "at least 24 hours"', () => {
+    const w = boot();
+    const html = w.run("_courseEvidenceHTML(_courseEvidence([], [], [{ id: 'm', name: 'MATH 71', docNames: [] }]))");
+    assert(html.includes('<th>Delayed recall (at least 24 hours)</th>'), html);
+    assert(/made at least 24 hours after/.test(html) && !/at least one day/.test(html), html);
   });
 
   console.log('\nc24-client.test.js: ' + passed + ' passed, ' + failed + ' failed');
