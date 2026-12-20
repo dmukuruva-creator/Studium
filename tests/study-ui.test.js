@@ -15,6 +15,7 @@ const ctx = {
  activitySummary:()=>({sessions:0,activeMs:0,attempts:0,checked:0,correct:0,selfRated:0,assisted:0,delayed:0}),
  renderActivityLog:()=>'<p>activity rows</p>', renderStats:()=>'<p>legacy analytics</p>',
  fsrsAvgRetention:()=>null, renderWorklogAnalytics:()=>'<p>worklog</p>',renderWorklogOps:()=>'',
+ _courseEvidence:()=>[], _courseEvidenceHTML:()=>'<p>evidence by course</p>',
 };
 vm.createContext(ctx);
 ['_isNewCard','_isReviewDue','_newCardsIntroducedToday','_newCapRemaining','studyModeDefinitions','studyModeAvailable','studyModeUnavailableReason','recommendSession','_intentOnclick','renderStudyHome','renderProgress','setProgressView','setProgressPeriod','confirmStudyNavigation','setTab'].forEach(n=>vm.runInContext(grab(n),ctx));

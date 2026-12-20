@@ -840,6 +840,7 @@ const S = {
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
+  reviewJournal: [],       // C23-T4: review rows read from IndexedDB at load and appended on each rating; feeds per-course evidence (not a second store)
   cardAttempt: null,       // C23-T3: {cardId,text,submitted,assisted,aiUsed,verified} — the open attempt on a kind/rubric card (transient)
   todayAns: '', todayResult: null, todayGrading: null, todayBuilding: false, todayNotice: '',
   todayStats: null,
@@ -1579,6 +1580,7 @@ async function loadState() {
     S.hist = v.map(function(h, i) { return h.id ? h : Object.assign({ id: String(h.ts || Date.now()) + '_' + i }, h); })
       .sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
   }, function() { return _idbSaveHist(); });
+  if (_db) { var journal = await _dbAll('reviews'); S.reviewJournal = journal.ok && Array.isArray(journal.value) ? journal.value : []; }
   _storageNoticeSync();
   S.subjects        = lsGet('sd_subjects')        || [];
   S.subjectDocKey   = lsGet('sd_subjectDocKey')   || '';
@@ -4268,6 +4270,7 @@ async function rateCard(cardId, ratingNum, opts) {
     ]);
     if (typeof _activityRecord === 'function') _activityRecord(activityContext, card, {itemKey:'card:'+cardId,grading:'self',assisted:withAttempt ? review.assisted : null});
     if (withAttempt) S.cardAttempt = null;
+    if (Array.isArray(S.reviewJournal)) S.reviewJournal.push(review);
     recordStreak();
     if (S.todayActive && S.todayStats) {
       S.todayStats.cards++;
@@ -9734,6 +9737,63 @@ function setProgressView(view) {
 function setProgressPeriod(period) {
   S.progressPeriod = ['week','30d','all'].indexOf(period) >= 0 ? period : 'week'; render();
 }
+// C23-T4: per-course evidence from the review journal. All time, independent of the period
+// filter. Delayed recall: of the unassisted reviews made at least one day after that card's
+// previous review, the share rated Hard or better (FSRS pass). Attempts by kind and the share
+// verified count rows that carry an attempt (C23-T3). Missing data is null ("not measured").
+function _courseEvidence(reviews, cards, subjects) {
+  var DAY = 86400000, byId = {}, last = {}, rows = {}, order = [];
+  (cards || []).forEach(function(c) { byId[String(c.id)] = c; });
+  function row(id) {
+    if (!rows[id]) {
+      var subject = (subjects || []).find(function(x) { return x.id === id; });
+      rows[id] = { courseId: id, name: subject ? subject.name : 'No course', reviews: 0, delayed: 0, delayedRecalled: 0, attempts: 0, verified: 0, byKind: {} };
+      order.push(id);
+    }
+    return rows[id];
+  }
+  function courseOf(card, review) {
+    if (typeof review.courseId === 'string' && review.courseId) return review.courseId;
+    if (!card) return '';
+    if (card.courseId) return card.courseId;
+    var hit = (subjects || []).find(function(x) { return (x.docNames || []).indexOf(card.sourceDoc) >= 0; });
+    return hit ? hit.id : '';
+  }
+  (subjects || []).forEach(function(x) { row(x.id); });
+  (reviews || []).map(function(r) { return { r: r, at: Date.parse(r && r.ts) }; })
+    .filter(function(x) { return x.r && Number.isFinite(x.at) && [1, 2, 3, 4].indexOf(x.r.rating) >= 0; })
+    .sort(function(a, b) { return a.at - b.at; })
+    .forEach(function(x) {
+      var r = x.r, key = String(r.cardId), card = byId[key], out = row(courseOf(card, r)), prev = last[key];
+      last[key] = x.at;
+      out.reviews++;
+      if (prev != null && x.at - prev >= DAY && r.assisted !== true) { out.delayed++; if (r.rating >= 2) out.delayedRecalled++; }
+      if (r.attempted === true) {
+        var kind = _cardKind({ kind: r.kind }) || _cardKind(card) || 'untyped';
+        out.attempts++; out.byKind[kind] = (out.byKind[kind] || 0) + 1;
+        if (r.verified === true) out.verified++;
+      }
+    });
+  return order.map(function(id) {
+    var o = rows[id];
+    o.delayedShare = o.delayed ? o.delayedRecalled / o.delayed : null;
+    o.verifiedShare = o.attempts ? o.verified / o.attempts : null;
+    return o;
+  }).filter(function(o) { return o.courseId || o.reviews; });
+}
+function _courseEvidenceHTML(rows) {
+  var share = function(n, d) { return d ? Math.round(100 * n / d) + '% (' + n + ' of ' + d + ')' : 'not measured'; };
+  var kinds = function(o) {
+    if (!o.attempts) return 'not measured';
+    return CARD_KINDS.map(function(k) { return k[0]; }).concat(['untyped']).filter(function(k) { return o.byKind[k]; })
+      .map(function(k) { return esc(_cardKindLabel(k === 'untyped' ? '' : k)) + ' ' + o.byKind[k]; }).join(' · ');
+  };
+  var body = rows.length ? '<table class="results"><thead><tr><th>Course</th><th>Delayed recall</th><th>Attempts by kind</th><th>Verified</th></tr></thead><tbody>'
+    + rows.map(function(o) { return '<tr><td>' + esc(o.name) + '</td><td>' + share(o.delayedRecalled, o.delayed) + '</td><td>' + kinds(o) + '</td><td>' + share(o.verified, o.attempts) + '</td></tr>'; }).join('')
+    + '</tbody></table>' : '<p>No courses or reviews yet: not measured.</p>';
+  return '<section class="card"><h2>Evidence by course</h2>' + body
+    + '<p class="mode-meta">All time, from the review journal; not filtered by the period above. Delayed recall counts unassisted reviews made at least one day after the card’s previous review, and the share rated Hard or better. Ratings are self-reported. Attempts are reviews of cards with a task kind or rubric; verified means you confirmed the attempt against the reference, rubric or source. These counts are not a mastery score and do not establish learning gains.</p></section>';
+}
 function renderProgress() {
   var view = S.progressView || 'overview';
   var period = S.progressPeriod || 'week';
@@ -9756,6 +9816,7 @@ function renderProgress() {
     body = '<p class="mode-meta">Actual recorded sessions in the selected period and scope. Completion describes the session, not mastery.</p>' + renderActivityLog();
   } else if (view === 'learning') {
     body = '<section class="card"><h2>Observed attempts</h2><p>' + a.checked + ' checked attempts · ' + a.correct + ' correct · ' + a.selfRated + ' self-ratings · ' + a.assisted + ' assisted attempts · ' + a.delayed + ' delayed repeats.</p><p class="mode-meta">Self-ratings are not objective correctness. Automated checks and AI feedback have different limits. A delayed repeat alone does not establish unaided recall.</p><p>Proof quality and transfer: <strong>not measured</strong> by these totals.</p></section>'
+      + _courseEvidenceHTML(_courseEvidence(S.reviewJournal, S.cards, S.subjects))
       + '<details class="card"><summary>Current card scheduling estimates · separate from observed outcomes</summary><p class="mode-meta">Current state for this scope, independent of the period filter. FSRS retention is an estimate, not a test score.</p><p>Estimated retention: ' + (fsrsAvgRetention(_cardsForScope()) === null ? 'not measured' : fsrsAvgRetention(_cardsForScope()) + '%') + '</p></details>'
       + '<details class="card"><summary>Earlier quiz analytics · all time for this scope</summary><p class="mode-meta">Legacy records are shown separately and are not filtered by the period above. Some older records lack assistance provenance.</p>' + renderStats() + '</details>';
   } else body = renderWorklogAnalytics() + renderWorklogOps();
@@ -12309,6 +12370,7 @@ async function _applyBackupData(rawData) {
     : data.activityLog.length + ' activity sessions' + (data.activityDropped ? ' (' + data.activityDropped + ' invalid skipped)' : '');
   setDocs(data.docs);
   S.cards = data.cards; S.cmap = data.cmap; S.hist = data.hist;
+  if (data.reviews) S.reviewJournal = data.reviews.slice();
   S.subjects = data.subjects; S.subjectDocKey = data.subjectDocKey; bumpSubjectsVersion();
   S.extractWarnings = data.extractWarnings; S.coverage = data.coverage;
   S.quantBanks = data.quantBanks; S.quantBankFile = data.quantBankFile;

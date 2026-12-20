@@ -320,6 +320,70 @@ const LEGACY = {
     assert(threw, 'a non-boolean verified must reject the backup');
   });
 
+  console.log('\nT4 — per-course evidence in Progress');
+  const ev = { console, Date, Number, esc: x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;') };
+  vm.createContext(ev);
+  vm.runInContext(cardTaskSource(), ev);
+  ['_courseEvidence', '_courseEvidenceHTML'].forEach(n => vm.runInContext(grab(n), ev));
+  const SUBJECTS = [{ id: 'm71', name: 'MATH 71', docNames: ['groups.md'] }, { id: 'socy', name: 'SOCY 2', docNames: [] }, { id: 'e1', name: 'ENGS 27', docNames: [] }];
+  const CARDS = [{ id: 1, courseId: 'm71', kind: 'proof' }, { id: 2, sourceDoc: 'groups.md' }, { id: 3, courseId: 'socy' }];
+  const D = (day, hh) => new Date(Date.UTC(2027, 0, 5 + day, hh)).toISOString();
+  const REVIEWS = [
+    { id: 'a4', cardId: 1, rating: 1, ts: D(5, 10), attempted: true, kind: 'proof', assisted: false, verified: false },
+    { id: 'a1', cardId: 1, rating: 3, ts: D(0, 10), attempted: true, kind: 'proof', assisted: false, verified: true },
+    { id: 'a2', cardId: 1, rating: 1, ts: D(0, 12), attempted: true, kind: 'proof', assisted: false, verified: false },
+    { id: 'a3', cardId: 1, rating: 3, ts: D(2, 10), attempted: true, kind: 'proof', assisted: false, verified: true },
+    { id: 'b1', cardId: 2, rating: 3, ts: D(0, 10) },
+    { id: 'b2', cardId: 2, rating: 2, ts: D(1, 10) },
+    { id: 'b3', cardId: 2, rating: 4, ts: D(3, 10), attempted: true, kind: 'definition', assisted: true, verified: false },
+    { id: 'c1', cardId: 3, rating: 3, ts: D(1, 9) },
+    { id: 'd1', cardId: 99, rating: 3, ts: D(1, 9), courseId: 'socy', attempted: true, kind: 'definition', verified: true },
+    { id: 'n1', cardId: 98, rating: 3, ts: D(1, 9) },
+  ];
+  const rows = ev._courseEvidence(REVIEWS, CARDS, SUBJECTS);
+  const by = id => rows.find(r => r.courseId === id);
+
+  await t('delayed recall: unassisted reviews at least a day after the previous one, share rated Hard or better', () => {
+    const m = by('m71');
+    assert(m.reviews === 7 && m.delayed === 3 && m.delayedRecalled === 2, JSON.stringify(m));
+    assert(Math.abs(m.delayedShare - 2 / 3) < 1e-12);
+  });
+  await t('attempts by kind and the share verified, per course; a deleted card keeps its stored course', () => {
+    const m = by('m71'), so = by('socy');
+    assert(m.attempts === 5 && m.byKind.proof === 4 && m.byKind.definition === 1 && m.verified === 2 && m.verifiedShare === 0.4, JSON.stringify(m));
+    assert(so.reviews === 2 && so.attempts === 1 && so.byKind.definition === 1 && so.verifiedShare === 1, JSON.stringify(so));
+  });
+  await t('metrics without data are null, and a course with no reviews is still listed', () => {
+    const so = by('socy'), e = by('e1');
+    assert(so.delayedShare === null, 'one review per card has no delayed review');
+    assert(e && e.reviews === 0 && e.delayedShare === null && e.verifiedShare === null && e.attempts === 0);
+    assert(by('').name === 'No course' && by('').reviews === 1, 'unassigned reviews are shown, not dropped');
+    assert(same(ev._courseEvidence([], [], []), []), 'no courses and no reviews gives no rows');
+  });
+  await t('the Progress table says "not measured" for missing data and claims no mastery or gains', () => {
+    const html = ev._courseEvidenceHTML(rows);
+    const eRow = html.slice(html.indexOf('<td>ENGS 27</td>'), html.indexOf('</tr>', html.indexOf('<td>ENGS 27</td>')));
+    assert((eRow.match(/not measured/g) || []).length === 3, eRow);
+    assert(html.includes('67% (2 of 3)') && html.includes('40% (2 of 5)') && html.includes('Definition 1 · Proof 4'), html);
+    assert(/class="results"/.test(html) && /class="card"/.test(html), 'uses the existing table and card components');
+    assert(!/mastery score:|mastered|improv|learning gain(?!s\.)/i.test(html.replace('not a mastery score and do not establish learning gains', '')), 'no mastery or gains claim');
+    assert(/not measured/.test(ev._courseEvidenceHTML([])));
+    assert(!/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(grab('_courseEvidenceHTML')), 'no emoji or pictographs');
+    assert(/_courseEvidenceHTML\(_courseEvidence\(S\.reviewJournal, S\.cards, S\.subjects\)\)/.test(grab('renderProgress')), 'shown in Progress');
+  });
+  await t('the journal feeding Progress loads at start, grows on each rating and follows a restore', async () => {
+    const row = { id: 'r1', cardId: 1, rating: 3, ts: D(0, 10) };
+    const w = world({ idb: { reviews: [row] } });
+    await w.c.loadState();
+    assert(same(w.c.S.reviewJournal, [row]), 'not loaded at start');
+    const file = structuredClone(LEGACY);
+    await w.c._applyBackupData(file);
+    assert(same(w.c.S.reviewJournal, LEGACY.reviews), 'not replaced by the restore');
+    const { c } = reviewWorld([PLAIN]); c.S.reviewJournal = [];
+    await c.rateCard(10, 3);
+    assert(c.S.reviewJournal.length === 1 && c.S.reviewJournal[0].cardId === 10, 'rating not appended');
+  });
+
   console.log('\nc23-features.test.js: ' + passed + ' passed, ' + failed + ' failed');
   process.exitCode = failed ? 1 : 0;
 })();
