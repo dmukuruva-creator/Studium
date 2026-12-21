@@ -8,12 +8,15 @@
 // Apply appearance before styles paint; a blocked preference store must not stop study.
 var _themePreference = 'paper';
 var _themeMedia = null;
+// C25-T3 (decision D5): the paper ramp. 'linen' (default), 'vellum' or 'oat'; David picks at Gate 2.
+var PAPER_RAMP = 'linen';
 try { _themePreference = localStorage.getItem('sd_theme') || 'paper'; } catch (e) {}
 if (['paper', 'slate', 'system'].indexOf(_themePreference) < 0) _themePreference = 'paper';
 try { _themeMedia = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) {}
 function applyTheme() {
   var dark = _themePreference === 'slate' || (_themePreference === 'system' && _themeMedia && _themeMedia.matches);
   document.documentElement.setAttribute('data-theme', dark ? 'slate' : 'paper');
+  document.documentElement.setAttribute('data-ramp', PAPER_RAMP);
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
 }
 function setTheme(value) {
@@ -42,12 +45,18 @@ if (_themeMedia) {
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  /* C20 tokens (cycle-20 DESIGN_SPEC §3). Paper: neutral greys, one muted ink-blue accent;
-     status colour only on verdicts and overdue items. */
-  --bg:#FBFBF9;--surface:#F3F2EF;
-  --text:#1B1B1A;--text-2:#53524E;--text-3:#6B6A65;
-  --control:#8A8883;--hairline:#DAD8D3;
-  --accent:#35567A;--accent-h:#2B4766;--on-accent:#FBFBF9;
+  /* C20 tokens (cycle-20 DESIGN_SPEC §3), warmed in C25-T3 (decision D-G). Paper: the Linen ramp
+     (OKLCH hue 70, chroma 0.007), one muted ink-blue accent; status colour only on verdicts and
+     overdue items. Two other candidate ramps, Vellum and Oat, follow; PAPER_RAMP picks one (D5). */
+  --bg:#FCF8F4;--surface:#F4EFEB;
+  --text:#201E1B;--text-2:#524F4C;--text-3:#66635F;
+  --control:#837F7C;--hairline:#DCD8D4;
+  --accent:#35567A;--accent-h:#2B4766;--on-accent:#FCF8F4;
+  /* Course identity (C25-T3, DESIGN_LANGUAGE §0.3 item 2): eight muted hues, each ≥ 3:1 as a
+     non-text colour against both surfaces of every ramp. Used only for the 3 px leading rule, the
+     course dot and the course chip; never as a fill behind text, never the only cue. */
+  --course-1:#A1605B;--course-2:#976A3C;--course-3:#7C7738;--course-4:#4E835A;
+  --course-5:#27847F;--course-6:#427BA1;--course-7:#6F6DA5;--course-8:#936188;
   --ok:#2E6A3E;--bad:#A53A2C;--warn:#8A5A00;
   /* Faces: Charter text (Charis SIL vendored as the fallback), Atkinson labels, system mono. */
   --serif:Charter,"Bitstream Charter","Charis SIL",ui-serif,Georgia,serif;
@@ -64,14 +73,40 @@ if (_themeMedia) {
   /* Shape: square panels, 3 px controls, no shadows. */
   --radius-0:0;--radius-1:3px;
 }
-/* Night (id "slate", kept so saved preferences survive): off-black ground, off-white ink,
-   elevation by lightness, the same ink-blue lightened. */
+/* Night (id "slate", kept so saved preferences survive): warm charcoal ground (C25-T3), warm
+   off-white ink, elevation by lightness, the same ink-blue lightened. */
 :root[data-theme="slate"]{
-  --bg:#161615;--surface:#1F1F1D;
-  --text:#E4E2DC;--text-2:#ADABA4;--text-3:#8F8D87;
-  --control:#75736D;--hairline:#3A3936;
-  --accent:#9BB5D1;--accent-h:#B3C8DE;--on-accent:#161615;
+  --bg:#1A1713;--surface:#23201C;
+  --text:#E6E2DE;--text-2:#B6B2AD;--text-3:#9C9793;
+  --control:#75716D;--hairline:#3B3734;
+  --accent:#9BB5D1;--accent-h:#B3C8DE;--on-accent:#1A1713;
   --ok:#8CC49A;--bad:#EC9A8C;--warn:#D8B25E;
+  --course-1:#D6948E;--course-2:#CB9E72;--course-3:#AFAB6F;--course-4:#83B68D;
+  --course-5:#67B8B3;--course-6:#78AFD5;--course-7:#A2A1D9;--course-8:#C895BC;
+}
+/* D5 candidates (C25-T3). Linen above is the default; set PAPER_RAMP in the theme script to
+   'vellum' or 'oat' to try the others. tests/theme-tokens.test.js gates all three. */
+/* Vellum: OKLCH hue 40 (the specification's value), chroma 0.010; a little rosier. */
+:root[data-ramp="vellum"]{
+  --bg:#FFF7F4;--surface:#F7EEEB;
+  --text:#221D1B;--text-2:#554E4C;--text-3:#69615F;
+  --control:#867E7C;--hairline:#DFD7D4;--on-accent:#FFF7F4;
+}
+/* Oat: OKLCH hue 85, chroma 0.009; a little yellower. */
+:root[data-ramp="oat"]{
+  --bg:#FCF9F2;--surface:#F3F0E9;
+  --text:#201E19;--text-2:#524F4A;--text-3:#66635E;
+  --control:#83807A;--hairline:#DCD9D3;--on-accent:#FCF9F2;
+}
+:root[data-ramp="vellum"][data-theme="slate"]{
+  --bg:#1B1614;--surface:#251F1D;
+  --text:#E8E1DF;--text-2:#B9B1AE;--text-3:#9E9694;
+  --control:#77706D;--hairline:#3D3634;--on-accent:#1B1614;
+}
+:root[data-ramp="oat"][data-theme="slate"]{
+  --bg:#191713;--surface:#22201C;
+  --text:#E5E3DE;--text-2:#B5B2AC;--text-3:#9B9892;
+  --control:#74716C;--hairline:#3A3833;--on-accent:#191713;
 }
 .theme-control{max-width:340px}.theme-control label{display:block;font-weight:700;margin-bottom:8px}
 html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.75;font-variant-numeric:var(--figures);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
@@ -124,7 +159,7 @@ input.inp{height:42px}
 .attn-backdrop{position:fixed;inset:0;z-index:40;background:transparent}
 .attn-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:41;width:300px;max-width:min(300px,78vw);background:var(--bg);border:1px solid var(--control);border-radius:0;padding:6px}
 @keyframes attnDrop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.attn-panel-hd{display:flex;justify-content:space-between;align-items:center;font-family:var(--sans);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);padding:6px 10px 5px}
+.attn-panel-hd{display:flex;justify-content:space-between;align-items:center;font-family:var(--sans);font-size:14px;line-height:20px;font-weight:600;color:var(--text-2);padding:6px 10px 5px}
 .attn-row{display:flex;align-items:center;gap:4px;border-radius:var(--radius-0);transition:background .12s}
 .attn-row:hover{background:var(--surface)}
 .attn-rmain{display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;background:transparent;border:none;padding:8px 4px 8px 10px;cursor:pointer;font-family:var(--sans);font-size:13px;color:var(--text)}
@@ -155,7 +190,7 @@ input.inp{height:42px}
 .row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .rowsb{display:flex;align-items:center;justify-content:space-between}
 .ph{font-family:var(--serif);font-size:var(--fs-h1);line-height:var(--lh-h1);color:var(--text);margin-bottom:24px;font-weight:600;letter-spacing:0}
-.sh{font-family:var(--sans);font-size:13px;line-height:16px;color:var(--text-2);letter-spacing:.06em;margin-bottom:12px;font-weight:700}
+.sh{font-family:var(--sans);font-size:14px;line-height:20px;color:var(--text-2);margin-bottom:12px;font-weight:600}
 /* Progress */
 .prog{height:2px;background:var(--hairline);border-radius:0;overflow:hidden}
 .pf{height:100%;border-radius:0;background:var(--accent);transition:width .12s}
@@ -230,6 +265,27 @@ input.inp{height:42px}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+/* C25-T3 motion (DESIGN_LANGUAGE §0.3 item 5): cause and effect only, 120-160 ms, ease-out, no
+   bounce. A revealed answer fades and rises 8 px; the next card enters; a save check draws;
+   toasts fade in. Under prefers-reduced-motion every one of them is an opacity change only. */
+@keyframes c25-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes c25-enter{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes c25-draw{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes c25-fade{from{opacity:0}to{opacity:1}}
+.card-face .reference,.card-face .note,.grade{animation:c25-rise 160ms ease-out}
+.card-face{animation:c25-enter 160ms ease-out}
+.ui-check{animation:c25-draw 120ms ease-out}
+.ui-saved,.toast,.ui-fail{animation:c25-fade 160ms ease-out}
+@media (prefers-reduced-motion: reduce){
+  .card-face .reference,.card-face .note,.grade,.card-face,.ui-saved,.toast,.ui-fail{animation:c25-fade 160ms ease-out!important}
+  .ui-check{animation:c25-fade 120ms ease-out!important}
+}
+/* C25-T3 course identity: the leading rule, the dot and the chip. The name is always beside it. */
+.course-rule{border-left:3px solid var(--course,var(--hairline));padding-left:12px}
+.course-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--course,var(--control));flex-shrink:0;vertical-align:baseline}
+.course-chip{display:inline-flex;align-items:center;gap:6px;font:400 14px/20px var(--sans);color:var(--text-2)}
+.c-1{--course:var(--course-1)}.c-2{--course:var(--course-2)}.c-3{--course:var(--course-3)}.c-4{--course:var(--course-4)}
+.c-5{--course:var(--course-5)}.c-6{--course:var(--course-6)}.c-7{--course:var(--course-7)}.c-8{--course:var(--course-8)}
 /* Today tab */
 .today-stat{background:transparent;border:0;border-top:1px solid var(--hairline);border-radius:0;padding:12px 0;text-align:left}
 .today-sv{font-family:var(--serif);font-size:31px;font-weight:400;line-height:36px;color:var(--text)!important}
@@ -269,7 +325,7 @@ input.inp{height:42px}
 .study-heading {margin-bottom:24px}.study-heading p,.next-action p,.mode-card p {color:var(--text-2);line-height:1.65;margin:10px 0;font-family:var(--sans)}
 .study-heading .ph {margin:0}.study-controls,.progress-tabs,.progress-filters {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}.study-controls p {flex:1;min-width:180px;font-size:13px;color:var(--text-2);line-height:1.6}
 .study-label {display:grid;gap:7px;font:600 13px var(--sans);color:var(--text-2)}.study-label select {min-width:160px}.progress-filters>div {flex:1;min-width:180px}
-.next-action {margin:24px 0}.next-action h2,.mode-card h3 {font-family:var(--serif);font-size:21px;line-height:28px;font-weight:600;margin:8px 0;color:var(--text)}.eyebrow {text-transform:uppercase;letter-spacing:.06em;font-size:13px;font-weight:700;color:var(--text-3)}.mode-meta {font:13px/1.6 var(--sans);color:var(--text-2);margin:12px 0}
+.next-action {margin:24px 0}.next-action h2,.mode-card h3 {font-family:var(--serif);font-size:21px;line-height:28px;font-weight:600;margin:8px 0;color:var(--text)}.eyebrow {font-size:14px;line-height:20px;font-weight:600;color:var(--text-3)}.mode-meta {font:13px/1.6 var(--sans);color:var(--text-2);margin:12px 0}
 .mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:15px}.mode-card .mode-meta {font-size:13px}
 .progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0}.progress-data {border-top:1px solid var(--hairline);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--text)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--accent);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
 @media(max-width:600px){#content{padding:18px 14px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
@@ -297,7 +353,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-stat{text-align:center;min-width:54px}
 .qz-stat-val{font:400 var(--fs-body)/1 var(--serif);font-variant-numeric:var(--figures);color:var(--text)}
 .qz-stat-val.big{font-size:var(--fs-h2)}
-.qz-label{font:700 var(--fs-label)/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--text-2)}
+.qz-label{font:600 14px/20px var(--sans);color:var(--text-2)}
 .qz-stat .qz-label{margin-top:5px}
 .qz-prompt{border-left:1px solid var(--hairline)}
 .qz-q{font:400 var(--fs-lead)/var(--lh-lead) var(--serif);color:var(--text)}
@@ -313,7 +369,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .qz-letters{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .qz-letters .btn{min-width:46px;justify-content:center}
 .qz-input{height:46px;font-size:var(--fs-body)}
-.qz-status{font:700 var(--fs-label)/1.3 var(--sans);text-transform:uppercase;letter-spacing:.08em}
+.qz-status{font:600 14px/20px var(--sans);}
 .qz-status.ok{color:var(--ok)}.qz-status.bad{color:var(--bad)}
 .qz-note{font:var(--fs-label)/1.6 var(--sans);color:var(--text-3);margin-top:10px}
 .qz-row{font:var(--fs-label)/1.5 var(--sans)}
@@ -352,7 +408,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
    study mode: statements, prompts, attempts, references, verdicts, grades, results, metadata. */
 .meta{font:400 13px/16px var(--sans);letter-spacing:.02em;color:var(--text-3);margin:0}
 .meta b{font-weight:400;color:var(--text-2)}
-.kind{display:block;font:700 13px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin:0 0 8px}
+.kind{display:block;font:600 14px/20px var(--sans);color:var(--text-2);margin:0 0 8px}
 .surface-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 24px}
 .surface-head .ph{margin:0}
 .surface-head .meta{margin-top:4px}
@@ -378,7 +434,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .attempt,.reference{min-width:0;border-top:1px solid var(--hairline);padding-top:12px}
 .attempt-body,.reference-body{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);max-width:var(--measure)}
 .attempt-body.is-empty{color:var(--text-3);font-style:italic}
-.verdict{display:inline-block;font:700 13px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;margin:0 12px 0 0}
+.verdict{display:inline-block;font:600 14px/20px var(--sans);margin:0 12px 0 0}
 .verdict.v-ok{color:var(--ok)}.verdict.v-partial{color:var(--warn)}.verdict.v-bad{color:var(--bad)}.verdict.v-none{color:var(--text-3)}
 .verdict-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 0;margin:0 0 12px}
 .feedback{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);max-width:var(--measure);margin:0 0 24px}
@@ -420,7 +476,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .steps li{counter-increment:step;display:grid;grid-template-columns:2em minmax(0,1fr);gap:0 8px;margin:0 0 12px;font:400 var(--fs-body)/var(--lh-body) var(--serif)}
 .steps li::before{content:counter(step) '.';font:400 15px/28px var(--sans);color:var(--text-3);text-align:right}
 .gaps{margin:0;padding-left:1.2em;font:400 var(--fs-body)/var(--lh-body) var(--serif);max-width:var(--measure)}
-.field-label{display:block;font:700 13px/16px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2);margin:0 0 8px}
+.field-label{display:block;font:600 14px/20px var(--sans);color:var(--text-2);margin:0 0 8px}
 .config-group{margin:0 0 32px;max-width:var(--measure)}
 .config-group .row{flex-wrap:wrap}
 .timer-text{font:400 var(--fs-h3)/var(--lh-h3) var(--sans);font-variant-numeric:var(--figures);color:var(--text)}
@@ -561,7 +617,7 @@ textarea.inp.ta-s{height:60px;margin-bottom:var(--space-4)}
 .inp.compact-control{width:auto;height:30px;padding:2px 8px;font-size:var(--fs-label)}.compact-padding{padding:4px 11px}.compact-label-button{padding:3px 9px;font-size:var(--fs-label)}.accent-outline{color:var(--accent);border-color:var(--control)}
 @media print{
   @page{margin:18mm}
-  :root,:root[data-theme="slate"]{--bg:#fff;--surface:#fff;--text:#000;--text-2:#222;--text-3:#444;--hairline:#bbb;--control:#777;--accent:#000;--ok:#1f5130;--bad:#7f2a1f;--warn:#5c3c00;color-scheme:light}
+  :root,:root[data-theme="slate"],:root[data-ramp][data-theme="slate"]{--bg:#fff;--surface:#fff;--text:#000;--text-2:#222;--text-3:#444;--hairline:#bbb;--control:#777;--accent:#000;--ok:#1f5130;--bad:#7f2a1f;--warn:#5c3c00;color-scheme:light}
   html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important;font-family:var(--serif);font-size:11pt}
   #app,#main,#content{display:block!important;height:auto!important;overflow:visible!important;padding:0!important}
   #view{max-width:none!important;margin:0!important}
@@ -2289,6 +2345,28 @@ function activeSubjects() {
 // A course is "manual only" unless David explicitly allows AI for it. Documents in no course
 // are manual only too. Manual-only text never reaches a provider: entry points check
 // _aiAllowedForScope, and _aiGuardRequest refuses any /proxy request that carries it anyway.
+// C25-T3 course identity. A course's hue is its optional color field (1-8), else its creation
+// position; the stored value is only ever read as a number, so nothing from a backup reaches CSS.
+var COURSE_HUES = ['Rose', 'Amber', 'Olive', 'Green', 'Teal', 'Blue', 'Violet', 'Plum'];
+function _courseHue(c) {
+  var n = c ? Number(c.color) : NaN;
+  if (Number.isInteger(n) && n >= 1 && n <= COURSE_HUES.length) return n;
+  var i = (S.subjects || []).indexOf(c);
+  return i >= 0 ? (i % COURSE_HUES.length) + 1 : 0;
+}
+function _courseDot(c) { var n = _courseHue(c); return n ? '<span class="course-dot c-' + n + '" aria-hidden="true"></span>' : ''; }
+function _courseChip(c) { return c ? '<span class="course-chip c-' + _courseHue(c) + '">' + _courseDot(c) + esc(c.name) + '</span>' : ''; }
+function _cardCourseOf(card) {
+  if (!card) return null;
+  var byId = card.courseId ? (S.subjects || []).find(function(x) { return x.id === card.courseId; }) : null;
+  return byId || (card.sourceDoc ? _docCourse(card.sourceDoc) : null);
+}
+function setCourseColor(id, value) {
+  var c = (S.subjects || []).find(function(x) { return x.id === id; }); if (!c) return;
+  var n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > COURSE_HUES.length) return;
+  c.color = n; saveSubjects(); render();
+}
 function _docCourse(docName) {
   return (S.subjects || []).find(function(subj) { return (subj.docNames || []).indexOf(docName) >= 0; }) || null;
 }
@@ -2365,7 +2443,8 @@ function createCourse() {
   var el = document.getElementById('course-name'), name = el ? el.value.trim() : '';
   if (!name) { toast('Name the course first.'); return; }
   if ((S.subjects || []).some(function(c) { return c.name.toLowerCase() === name.toLowerCase(); })) { toast('A course with that name already exists.'); return; }
-  S.subjects = (S.subjects || []).concat([{ id: 'subj' + Date.now(), name: name, docNames: [], examDate: null, ai: 'manual' }]);
+  // C25-T3: hues are assigned in creation order and stay editable in Library.
+  S.subjects = (S.subjects || []).concat([{ id: 'subj' + Date.now(), name: name, docNames: [], examDate: null, ai: 'manual', color: ((S.subjects || []).length % COURSE_HUES.length) + 1 }]);
   // C25-T1: the field is patched in place now, so clear it here; focus stays on it for another course.
   if (el) el.value = '';
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#course-name');
@@ -3615,6 +3694,7 @@ var UI_ACTIONS = {
   removeDoc: function(a) { removeDoc(a[0]); },
   scrollToSection: function(a) { var e = document.getElementById('sec-' + a[0]); if (e) e.scrollIntoView({ block: 'start' }); },
   setCourseAi: function(a, el) { setCourseAi(a[0], el.value); },
+  setCourseColor: function(a, el) { setCourseColor(a[0], el.value); },
   renameCourse: function(a) { renameCourse(a[0]); },
   deleteCourse: function(a) { deleteCourse(a[0]); },
   setSubjectExamDate: function(a, el) { setSubjectExamDate(a[0], el.value || null); },
@@ -5709,14 +5789,17 @@ function renderReader(doc) {
   }).join('');
   return '<button class="btn bg btn-sm back-link" onclick="closeReader()">&#x2190; Library</button>'
     + '<div class="surface-head"><div><h1 class="ph clip-wrap">' + esc(doc.name) + '</h1>'
-    + metaHTML([course ? esc(course.name) : 'No course', course && course.ai === 'allowed' ? 'AI allowed' : 'manual only', 'read-only']) + '</div></div>'
+    + metaHTML([course ? _courseChip(course) : 'No course', course && course.ai === 'allowed' ? 'AI allowed' : 'manual only', 'read-only']) + '</div></div>'
     + toc + body;
 }
 function renderCoursesPanel() {
   var rows = (S.subjects || []).map(function(c) {
-    return '<div class="list-row wrap">'
-      + '<span class="row-title">' + esc(c.name) + ' <span class="row-num">' + (c.docNames || []).length + ' docs</span></span>'
-      + '<span class="row tight"><select class="inp inp-compact" aria-label="AI permission for ' + esc(c.name) + '"' + _act('setCourseAi', [c.id], 'change') + '>'
+    var hue = _courseHue(c);
+    return '<div class="list-row wrap course-rule c-' + hue + '" data-key="course:' + esc(c.id) + '">'
+      + '<span class="row-title">' + _courseDot(c) + ' ' + esc(c.name) + ' <span class="row-num">' + (c.docNames || []).length + ' docs</span></span>'
+      + '<span class="row tight"><select class="inp inp-compact" aria-label="Colour for ' + esc(c.name) + '"' + _act('setCourseColor', [c.id], 'change') + '>'
+      + COURSE_HUES.map(function(name, i) { return '<option value="' + (i + 1) + '"' + (hue === i + 1 ? ' selected' : '') + '>' + name + '</option>'; }).join('') + '</select>'
+      + '<select class="inp inp-compact" aria-label="AI permission for ' + esc(c.name) + '"' + _act('setCourseAi', [c.id], 'change') + '>'
       + '<option value="manual"' + (c.ai === 'allowed' ? '' : ' selected') + '>AI: manual only</option><option value="allowed"' + (c.ai === 'allowed' ? ' selected' : '') + '>AI: allowed</option></select>'
       + '<button class="btn bg btn-sm"' + _act('renameCourse', [c.id]) + '>Rename</button>'
       + '<button class="btn bno btn-sm"' + _act('deleteCourse', [c.id]) + '>Delete</button></span></div>';
@@ -5738,7 +5821,7 @@ function renderUpload() {
   var docListHTML = '';
   if (subjs.length > 0) {
     subjs.forEach(function(subj) {
-      docListHTML += '<div class="course-head"><p class="sh">' + esc(subj.name) + '</p>'
+      docListHTML += '<div class="course-head course-rule c-' + _courseHue(subj) + '"><p class="sh">' + _courseDot(subj) + ' ' + esc(subj.name) + '</p>'
                   + metaHTML([subj.ai === 'allowed' ? 'AI allowed' : 'manual only', subj.examDate ? esc(examDaysLeftForSubject(subj)) + ' days to exam' : ''])
                   + '<input type="date" class="inp inp-compact" aria-label="Exam date for ' + esc(subj.name) + '"'
                   + ' value="' + esc(subj.examDate || '') + '"' + _act('setSubjectExamDate', [subj.id], 'change') + '>'
@@ -6080,7 +6163,7 @@ function renderMapDetail() {
   }).filter(Boolean);
 
   var nbHtml = nbrs.length ? '<div style="margin-top:12px">'
-    + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Relations (' + nbrs.length + ')</p>'
+    + '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin-bottom:8px">Relations (' + nbrs.length + ')</p>'
     + '<div style="display:flex;flex-wrap:wrap;gap:6px">'
     + nbrs.map(function(nb) {
         var nc = CAT_COL[nb.node.category]||'#888';
@@ -6516,7 +6599,7 @@ function renderToday() {
             ? '<p style="font-family:var(--sans);font-size:13px;color:var(--warn);margin-top:4px">Weak: ' + readiness.weakTopics.map(function(t) { return esc(t); }).join(' · ') + '</p>'
             : '';
           return '<div class="card mb-14">'
-            + '<div class="rowsb mb-8"><p style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:.07em">Exam Readiness</p>'
+            + '<div class="rowsb mb-8"><p style="font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text-2);">Exam readiness</p>'
             + '<span style="font-family:var(--sans);font-size:22px;font-weight:700;color:' + col + '">' + readiness.pct + '%</span></div>'
             + '<div class="prog mb-6"><div class="pf" style="width:' + readiness.pct + '%;background:' + col + '"></div></div>'
             + readinessProvenanceHTML(readiness, '11.5px')
@@ -6667,7 +6750,8 @@ function renderToday() {
   var srcMeta = fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc)
     ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-doc"' + _act('openReader', [fc.sourceDoc]) + '>' + esc(fc.sourceDoc) + '</button>' : '')
     : '';
-  var cardMeta = [fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId).replace('class="src-cite"', 'class="src-cite" style="margin:0"') : '', srcMeta];
+  var fcCourse = typeof _cardCourseOf === 'function' ? _cardCourseOf(fc) : null;
+  var cardMeta = [fcCourse ? _courseChip(fcCourse) : '', fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId).replace('class="src-cite"', 'class="src-cite" style="margin:0"') : '', srcMeta];
 
   var cardHTML, needsAttempt = _cardNeedsAttempt(fc);
   if (needsAttempt && !_cardRevealAllowed(fc, _cardAttemptState(fc.id))) S.todayFlipped = false;
@@ -6723,6 +6807,8 @@ function renderToday() {
       + '</section>';
   }
 
+  // C25-T3: each card is its own node (so the next one enters), with its course's leading rule.
+  cardHTML = cardHTML.replace('<section class="card-face"', '<section class="card-face' + (fcCourse ? ' course-rule c-' + _courseHue(fcCourse) : '') + '" data-key="face-' + esc(String(fc.id)) + '"');
   return header + progressBar + (typeof _uiFailHTML === 'function' ? _uiFailHTML('review') : '') + leechHTML + cardHTML;
 }
 
@@ -8908,7 +8994,7 @@ function renderPrepToday() {
     return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px">' + nm + '</a>';
   };
   var daily = '<div class="divided-section">'
-    + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Daily protocol</p>'
+    + '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin-bottom:6px">Daily protocol</p>'
     + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);margin:2px 0;line-height:1.7">'
     + '<b class="ink-primary">1.</b> Warm-up — ' + extLink('Zetamac', 'https://arithmetic.zetamac.com/') + ' + ' + extLink('Figgie', 'https://www.figgie.com/') + ' → log scores below &nbsp;·&nbsp; '
     + '<b class="ink-primary">2.</b> Timed set — “Drill this week’s focus” above (firm-tag filter instead while a countdown is live) &nbsp;·&nbsp; '
@@ -8961,7 +9047,7 @@ function renderPrepToday() {
       + (pf.overallAcc !== null ? ' · ' + pf.overallAcc + '% overall' : '') + (pf.daysSince !== null ? ' · last ' + pf.daysSince + 'd ago' : '') + '</p>';
     if (!out && !foot) return '';
     return '<div class="divided-section">'
-      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Assistant</p>' + out + foot + '</div>';
+      + '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin-bottom:6px">Assistant</p>' + out + foot + '</div>';
   };
   var speedPanel = function () {
     var sp = _speedPerf(), wk = (t.week && t.week.n) || 1;
@@ -9595,7 +9681,7 @@ function _quantAIPanel(sess) {
     return contextNote + '<button class="btn bg btn-sm mt-14" onclick="quantAIExplain()" title="Independently checks the answer, teaches the intuition, and points to a resource">AI verify and coach</button>';
   }
   var wrap = '<div style="margin-top:14px;padding:12px 14px;background:var(--surface);border:1px solid var(--hairline);border-left:3px solid var(--accent);border-radius:var(--radius-0)">';
-  var head = '<span style="font-family:var(--sans);font-size:var(--fs-label);font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em">AI verify and coach</span>';
+  var head = '<span style="font-family:var(--sans);font-size:14px;font-weight:600;color:var(--accent);">AI verify and coach</span>';
   if (ai.error) {
     return wrap + head + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--bad);margin-top:8px">' + esc(ai.error) + '</p>'
       + '<button class="btn bg btn-sm mt-10" onclick="quantAIExplain()">Retry</button></div>';
@@ -9658,7 +9744,7 @@ function renderQuantDashboard() {
   var a = _quantAnalytics(), rec = _quantRecommendation();
   var stat = function(val, lbl, col) {
     return '<div style="text-align:center;min-width:78px"><p style="font-family:var(--sans);font-size:var(--fs-h3);font-weight:700;color:' + (col || 'var(--text)') + ';line-height:1">' + val + '</p>'
-      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin-top:4px">' + lbl + '</p></div>';
+      + '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin-top:4px">' + lbl + '</p></div>';
   };
   var rows = a.topics.slice(0, 6).map(function(r) {
     var col = r.skill >= 80 ? 'var(--ok)' : r.skill >= 62 ? 'var(--warn)' : 'var(--bad)';
@@ -9790,7 +9876,7 @@ function renderQuantResources() {
         + 'title="' + esc(it.note) + '">' + esc(it.name) + '</a>';
     }).join('');
     return '<div style="margin-top:9px">'
-      + '<p style="font-family:var(--sans);font-size:var(--fs-label);color:var(--text-2);text-transform:uppercase;letter-spacing:.05em;margin:0 0 5px">' + esc(g.group) + '</p>'
+      + '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin:0 0 5px">' + esc(g.group) + '</p>'
       + '<div class="row" style="flex-wrap:wrap">' + links + '</div></div>';
   }).join('');
   return '<div class="card mb-16">'

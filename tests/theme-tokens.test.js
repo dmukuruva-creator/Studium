@@ -89,6 +89,45 @@ for (const [name, th] of [['paper', paper], ['night', night]]) {
   const brd = ratio(th.control, th.bg, th.bg);
   t(`${name}: control border visible on cards (≥ 3)`, brd >= 3, brd.toFixed(2));
 }
+// C25-T3 (decisions D-G, D5): three candidate paper ramps, each in light and dark, pass every
+// check above; every course identity hue is ≥ 3:1 as a non-text colour (WCAG 1.4.11) against
+// both surfaces of every ramp in both themes; PAPER_RAMP names one of them; print flattens all.
+// (d6a650e: one grey ramp, no course hues, no PAPER_RAMP.)
+function ramps() {
+  const out = [['linen (default)', paper, night]];
+  for (const m of SRC.matchAll(/:root\[data-ramp="(\w+)"\]\{/g)) {
+    const name = m[1];
+    if (out.some((r) => r[0] === name)) continue;
+    const light = resolve(Object.assign({}, paperRaw, block(':root[data-ramp="' + name + '"]')));
+    const dark = resolve(Object.assign({}, nightRaw, block(':root[data-ramp="' + name + '"][data-theme="slate"]')));
+    out.push([name, light, dark]);
+  }
+  return out;
+}
+const RAMPS = ramps();
+t('C25-T3 three candidate paper ramps are defined (D5)', RAMPS.length === 3, RAMPS.map((r) => r[0]).join(', '));
+const rampConst = /var PAPER_RAMP = '(\w+)';/.exec(SRC);
+t('C25-T3 PAPER_RAMP selects a defined ramp', !!rampConst && (rampConst[1] === 'linen' || RAMPS.some((r) => r[0] === rampConst[1])), rampConst ? rampConst[1] : 'missing');
+t('C25-T3 the theme script applies PAPER_RAMP', /setAttribute\('data-ramp', PAPER_RAMP\)/.test(SRC));
+for (const [rname, light, dark] of RAMPS) {
+  for (const [tname, th] of [['light', light], ['dark', dark]]) {
+    const fails = [];
+    for (const bg of ['bg', 'surface']) {
+      for (const fg of ['text', 'text-2', 'text-3', 'accent', 'ok', 'bad', 'warn']) if (ratio(th[fg], th[bg], th.bg) < 4.5) fails.push(fg + '/' + bg);
+      if (ratio(th.control, th[bg], th.bg) < 3) fails.push('control/' + bg);
+      for (let i = 1; i <= 8; i++) {
+        const v = th['course-' + i];
+        if (!v) { fails.push('course-' + i + ' missing'); continue; }
+        if (ratio(v, th[bg], th.bg) < 3) fails.push('course-' + i + '/' + bg + ' ' + ratio(v, th[bg], th.bg).toFixed(2));
+      }
+    }
+    for (const fill of ['accent', 'accent-h']) if (ratio(th['on-accent'], th[fill], th.bg) < 4.5) fails.push('on-accent/' + fill);
+    t('C25-T3 ' + rname + ' ' + tname + ': text AA, controls and all eight course hues ≥ 3:1 on both surfaces', fails.length === 0, fails.join(', '));
+  }
+}
+t('C25-T3 print flattens the candidate dark ramps too', /:root,:root\[data-theme="slate"\],:root\[data-ramp\]\[data-theme="slate"\]\{--bg:#fff/.test(SRC));
+t('C25-T3 the paper is warm, not grey (light bg red exceeds blue by ≥ 6; d6a650e: 2)', RAMPS.every((r) => { const c = rgba(r[1].bg); return c[0] - c[2] >= 6; }));
+
 // C20-T3: the filled button is now the accent itself (one accent), so the old check that the
 // night fill differs from the night accent no longer applies; night must still differ from paper.
 t('night is its own palette, not the paper values', night.bg !== paper.bg && night.accent !== paper.accent && night.text !== paper.text);

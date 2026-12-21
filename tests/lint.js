@@ -165,5 +165,15 @@ const DYNAMIC_ACTIONS = ['overrideScore', 'todayOverrideScore'];
   if (!missing.length && !unused.length) ok('data actions (' + used.size + ' used literally, ' + dynamic.length + ' dynamically, ' + keys.size + ' declared)');
 })();
 
+// 8) C25-T3 (DESIGN_LANGUAGE §0.3 item 1): labels are sentence case. Uppercase tracked labels
+//    (.eyebrow, .qz-label, .sh, .attn-panel-hd and inline styles) made the app shout (ST-11); any
+//    text-transform:uppercase, in CSS or in a rendered style attribute, fails.
+(function () {
+  const hits = [];
+  for (const m of SRC.matchAll(/text-transform\s*:\s*uppercase/gi)) hits.push('line ' + (SRC.slice(0, m.index).split('\n').length));
+  hits.length ? bad('uppercase label styling reintroduced (use sentence case)', hits.slice(0, 8))
+              : ok('no uppercase label styling');
+})();
+
 console.log('\nlint.js: ' + (failures ? failures + ' check(s) FAILED' : 'all checks passed'));
 process.exit(failures ? 1 : 0);

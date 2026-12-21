@@ -294,6 +294,68 @@ const focus = (w) => focusName(w.doc);
     assert(w.doc.querySelectorAll('#toast .toast').length === 0, 'a toast survived the view change');
   });
 
+  // ── T3: warmth tokens and motion ─────────────────────────────────────────────────────────
+  const CSS = SRC.slice(SRC.indexOf('<style>'), SRC.indexOf('</style>'));
+  function blocksOf(at) {
+    const out = []; let i = -1;
+    while ((i = CSS.indexOf(at, i + 1)) >= 0) {
+      let k = CSS.indexOf('{', i), depth = 0, j = k;
+      for (; j < CSS.length; j++) { if (CSS[j] === '{') depth++; else if (CSS[j] === '}' && --depth === 0) break; }
+      out.push(CSS.slice(k + 1, j));
+    }
+    return out;
+  }
+  const keyframes = {};
+  for (const m of CSS.matchAll(/@keyframes ([\w-]+)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}/g)) keyframes[m[1]] = m[2];
+  const moves = (name) => /transform/.test(keyframes[name] || '');
+  // d6a650e: no motion primitives at all, so no reveal, enter or save motion existed to reduce.
+  await t('T3 motion exists for reveal, the next card, save and toasts, at 120–160 ms', async () => {
+    const rules = { '.card-face .reference': 'c25-rise', '.card-face{': 'c25-enter', '.ui-check{': 'c25-draw', '.toast': 'c25-fade' };
+    Object.keys(rules).forEach((sel) => assert(CSS.includes(sel) && new RegExp(rules[sel] + ' 1[2-6]0ms').test(CSS), 'no ' + rules[sel] + ' on ' + sel));
+  });
+  await t('T3 reduced motion: every moving animation is replaced by an opacity change, no transform remains', async () => {
+    const reduced = blocksOf('@media (prefers-reduced-motion: reduce)').join('\n');
+    assert(reduced, 'no reduced-motion block');
+    assert(!/transition[^;}]*transform/.test(reduced), 'a transform transition under reduced motion');
+    // Older animations (spinner, fadeUp) are stopped by the universal rule; the C25 ones keep an
+    // opacity fade, which the more specific selector wins under !important.
+    assert(/\*,\*::before,\*::after\s*\{animation:none!important/.test(CSS.replace(/ \{/g, '{').replace(/\{ /g, '{')) || /\*,\*::before,\*::after \{animation:none!important/.test(CSS), 'no universal stop');
+    ['.card-face .reference', '.card-face', '.ui-saved', '.toast', '.ui-check'].forEach((sel) => {
+      const m = new RegExp('(?:^|[,{}\\s])' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[,{][^{]*\\{?[^}]*?animation:\\s*([\\w-]+)').exec(reduced);
+      assert(m && !moves(m[1]) && /opacity/.test(keyframes[m[1]] || ''), sel + ' has no opacity-only replacement under reduced motion');
+    });
+    for (const m of reduced.matchAll(/animation:\s*([\w-]+)/g)) assert(!moves(m[1]), m[1] + ' moves under reduced motion');
+  });
+  // d6a650e: .eyebrow, .qz-label and .sh were 13 px bold tracked capitals (ST-11).
+  await t('T3 label classes are sentence case 14/20 at weight 600', async () => {
+    ['.eyebrow', '.qz-label', '.sh', '.attn-panel-hd', '.field-label', '.kind'].forEach((cls) => {
+      const m = new RegExp('(?:^|[}\\n])' + cls.replace('.', '\\.') + '\\s*\\{([^}]*)\\}').exec(CSS);
+      assert(m, 'no rule for ' + cls);
+      assert(!/uppercase|letter-spacing:\s*\.0/.test(m[1]), cls + ' is still tracked capitals');
+      assert(/14px/.test(m[1]) && /20px/.test(m[1]) && /600/.test(m[1]), cls + ' is not 14/20/600: ' + m[1]);
+    });
+  });
+  // d6a650e: courses had no colour field, hue or identity mark.
+  await t('T3 course hues: assigned in creation order, editable, shown with the name, tolerated when absent', async () => {
+    const w = await boot();
+    w.run("setTab('library')");
+    ['CHEM 52', 'MATH 71', 'PHYS 13'].forEach((n) => { w.$('#course-name').value = n; w.run('createCourse()'); });
+    assert(w.run('JSON.stringify(S.subjects.map(function(c){return c.color}))') === '[1,2,3]', 'not in creation order');
+    const row = w.key('course:' + w.run('S.subjects[1].id'));
+    assert(row && row.classList.contains('c-2') && /MATH 71/.test(row.textContent) && row.querySelector('.course-dot'), 'row has no hue, dot or name');
+    const sel = w.doc.querySelector('select[aria-label="Colour for MATH 71"]');
+    assert(sel && sel.value === '2', 'no colour control');
+    w.run("UI_ACTIONS.setCourseColor([S.subjects[1].id], { value: '6' })");
+    assert(w.run('S.subjects[1].color') === 6 && w.key('course:' + w.run('S.subjects[1].id')).classList.contains('c-6'), 'colour not editable');
+    w.run("UI_ACTIONS.setCourseColor([S.subjects[1].id], { value: 'red;}' })");
+    assert(w.run('S.subjects[1].color') === 6, 'a non-hue value was stored');
+    // A course from before C25 has no colour: it gets its position's hue and renders.
+    w.run("S.subjects = [{ id: 'old', name: 'OLD 1', docNames: [], examDate: null, ai: 'manual' }]; render()");
+    assert(w.run('_courseHue(S.subjects[0])') === 1 && w.key('course:old'), 'a course without colour does not render');
+    w.run("S.subjects[0].color = '\"><b>x'; render()");
+    assert(!w.doc.querySelector('#view b'), 'a stored colour reached the markup');
+  });
+
   console.log('c25-contract.test.js: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();
