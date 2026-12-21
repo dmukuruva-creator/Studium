@@ -2,7 +2,8 @@
 'use strict';
 // Cycle 23 audit regression pins. Each pin failed on 018c1e8 for the reason stated beside it.
 //   S1  pomoCfg is normalised on boot and on restore, the focus-length attribute is escaped, and
-//       workStartBound refuses a draft that _validateWorkDraft would reject (also red-team R3).
+//       the focus start (pomoQuickStart since C25-T5) refuses a draft that _validateWorkDraft would
+//       reject (also red-team R3).
 //   S2  the attempt-face handlers receive the card id as an escaped JSON literal.
 //   R1  week practice cannot reveal a task card before an attempt; a reveal is an exposure for
 //       the delayed-recall rule (card.lastExposedAt), and the field survives backup.
@@ -224,8 +225,8 @@ const PLAIN = { id: 10, front: 'Define a group.', back: 'Associative, identity, 
     await good.c.loadState();
     assert(same(good.c.S.pomoCfg, { focus: 50, short: 10, long: 30, longEvery: 3, sound: false }), 'valid settings changed: ' + JSON.stringify(good.c.S.pomoCfg));
   });
-  // 018c1e8: workStartBound built the draft from S.pomoCfg.focus and started it without validation.
-  // C25-T5: the bound start became the one-click start (pomoQuickStart); the property is the same.
+  // 018c1e8: the bound start built the draft from S.pomoCfg.focus and started it without validation.
+  // C25-T5 replaced it with the one-click start, pomoQuickStart; the property is the same.
   await t('the focus start never starts a session whose draft fails _validateWorkDraft', () => {
     function boundWorld(focus) {
       const fields = { 'work-task': { value: 'Problem set 4' }, 'work-lane': { value: 'math' }, 'work-project': { value: 'MATH 71' }, 'work-est': { value: '' } };

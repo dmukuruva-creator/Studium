@@ -1,6 +1,6 @@
 # Studium — handoff
 
-Updated 2026-12-20. The direction is in `GOALS.md`, and the live gate state is in
+Updated 2026-12-21. The direction is in `GOALS.md`, and the live gate state is in
 `.cycle/STATE.md`. History is in `.cycle/CYCLE_LOG.md` and in each cycle's `REPORT.md`. The
 previous edition of this file is in git, before commit `C20-T6`.
 
@@ -21,6 +21,7 @@ previous edition of this file is in git, before commit `C20-T6`.
 - Cycle 22 passed Gate 2 on 2026-12-19 (`.cycle/cycles/cycle-22/REPORT.md`).
 - Cycle 23 (daily-use readiness, card kind and rubric, attempt before feedback, evidence by course, threat review) passed Gate 2 on 2026-12-20 (`.cycle/cycles/cycle-23/REPORT.md`); additions 1, 3, 4 and 5 kept, addition 2 reverted in cycle 24.
 - Cycle 24 (threat-review fixes: session token, app-only static serving and headers, no data in inline handlers, themes write safety, restore keeps AI routing, erase all data) is closed at Gate 2. T1–T6 were accepted; documented token/CSP limits remain. The five audit reports were reviewed afterwards in the cycle session and the approval stands (REPORT.md addendum). See `.cycle/cycles/cycle-24/REPORT.md`. Commits `0e0db30`..HEAD on `cycles/gre-coach-2026-10-30`.
+- Cycle 25 (interaction contract and a warmer Studium, T1–T7) is produced and audited, and the audit fixes are committed ("C25 audit fixes", pins in `tests/c25-audit.test.js`). It waits at Gate 2; it is not approved.
 - **Restore:** C24 Gate 2 approved the restore hardening. It refuses hostile card, bank, course and review ids before writing anything, and preserves local AI routing settings; differing backup values appear in the restore summary. Course AI permissions are restored as saved in the backup.
 - **Accepted C24 token limit:** the session token stops blind and cross-site requests, not other local programs (same user, other macOS accounts, sandboxed apps with network access), and the cookie is not port-isolated. See README, Server security notes and C24 Gate 2 report.
 - **Cycle 19** was closed on 2026-12-18. Its real-study pilot was not run and is now System task

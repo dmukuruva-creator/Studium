@@ -125,7 +125,8 @@ for (const [rname, light, dark] of RAMPS) {
     t('C25-T3 ' + rname + ' ' + tname + ': text AA, controls and all eight course hues ≥ 3:1 on both surfaces', fails.length === 0, fails.join(', '));
   }
 }
-t('C25-T3 print flattens the candidate dark ramps too', /:root,:root\[data-theme="slate"\],:root\[data-ramp\]\[data-theme="slate"\]\{--bg:#fff/.test(SRC));
+// C25 audit D14: :root[data-ramp] too, so a light candidate ramp (0,2,0) does not beat print.
+t('C25-T3 print flattens the candidate ramps too, light and dark', /:root,:root\[data-theme="slate"\],:root\[data-ramp\],:root\[data-ramp\]\[data-theme="slate"\]\{--bg:#fff/.test(SRC));
 t('C25-T3 the paper is warm, not grey (light bg red exceeds blue by ≥ 6; d6a650e: 2)', RAMPS.every((r) => { const c = rgba(r[1].bg); return c[0] - c[2] >= 6; }));
 
 // C20-T3: the filled button is now the accent itself (one accent), so the old check that the

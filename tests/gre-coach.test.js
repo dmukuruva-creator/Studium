@@ -24,7 +24,8 @@ const {grab} = require('./_grab');
   assert.match(calls[0].user.text,/question 29/);assert.match(calls[0].user.text,/LD-01/);assert.match(calls[0].user.text,/Student selected: E/);
   assert.match(calls[0].sys,/GRE Mathematics Subject Test/);assert.match(calls[0].sys,/counterexample/);assert.match(calls[0].sys,/hypotheses/);
   assert.match(calls[0].user.text,/Limits & Derivatives \(25%\)/);assert(!/Trading|Firms|QUANT COACH/.test(calls[0].sys+calls[0].user.text));
-  assert.match(ctx._quantAIPanel(ctx.S.quant),/Anthropic Sonnet 5/);
+  // C25 audit D16: the note is provider-neutral; the model name belongs in Settings.
+  assert.match(ctx._quantAIPanel(ctx.S.quant),/Sent to the model only when you ask/);assert(!/Sonnet|Anthropic/.test(ctx._quantAIPanel(ctx.S.quant)));
   ctx.S.quant=make(true);await ctx.quantAIExplain();assert.equal(calls[1].user.image,'');assert.match(calls[1].user.text,/Full fixture problem/);
   ctx.S.quant=make(false);await ctx.quantAIExplain();assert.equal(calls[2].sys,'QUANT COACH');assert.match(calls[2].user,/Trading/);
   ctx.S.quant=make(true);ctx.S.quant.showResult=false;await ctx.quantAIExplain();assert.equal(calls.length,3);

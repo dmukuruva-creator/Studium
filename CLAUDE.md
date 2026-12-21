@@ -12,7 +12,7 @@ Quant integration materials remain at `~/Academics/Professional Materials/Quant 
 
 | File | What it is |
 |------|------------|
-| `studium.html` | The **entire app** — one ~810 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js, Atkinson Hyperlegible and (since 2026-12-18) Charis SIL are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
+| `studium.html` | The **entire app** — one ~868 KB file, all UI + logic + state. No bundler, no framework, no package manager. **No CDN links: since 2026-08-30 KaTeX, PDF.js, Atkinson Hyperlegible and (since 2026-12-18) Charis SIL are vendored under `vendor/` and loaded by relative path**, so math rendering and PDF import work offline. |
 | `studium_server.py` | Local HTTP server (stdlib only), read-only task binder, one-way Worklog exporter, macOS **Keychain** helper, and AI **proxy**. Binds `127.0.0.1:58743`. |
 | `studium_launcher.sh` | Shared source/bundle launcher; verifies helper ownership and cleans it up when the launcher quits (browser handoff must not stop it). |
 | `install_studium.sh` | Stages, health-checks, fingerprints, and atomically installs `Studium.app`; supports `--here`, `--target`, and read-only `--check`. |
@@ -88,6 +88,7 @@ node tests/c23-audit.test.js     # cycle 23 audit pins: pomoCfg bounds and escap
 node tests/c24-client.test.js    # cycle 24 client pins: hostile ids refused, restore keeps AI routing, state keys, erase all data — 18
 node tests/c24-audit.test.js     # cycle 24 audit pins: cross-tab erase, failed erase, restore keeps fallback/OCR, review courseId, lint holes — 21
 node tests/c25-contract.test.js  # cycle 25 whole-app pins: keyed render and focus, response primitives and undo, warmth/motion, status line and microcopy, one-click focus, session reflection, context defaults — 38
+node tests/c25-audit.test.js     # cycle 25 audit pins: keyed items, file input, durable delete/suspend and undo, rating undo, course hue and ids, AI-allowed filing, estimate, labels, card form, focus, nits, lint rule 8 — 32 pins, 3 controls
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
@@ -125,8 +126,10 @@ argument) and fails if:
 7. an `_act('name', …)` names no entry of `UI_ACTIONS`, or a `UI_ACTIONS` entry is referenced by no
    literal `_act()` and is not in the lint's `DYNAMIC_ACTIONS` list (today `overrideScore` and
    `todayOverrideScore`, which `_overrideHTML` passes through a variable).
-8. any `text-transform:uppercase` appears, in CSS or in a rendered style attribute: labels are
-   sentence case (C25-T3).
+8. `text-transform:uppercase` or `all-small-caps` appears in source: in a `<style>` block, in a
+   style attribute written in the page or its scripts, or anywhere else in the file. A comment inside
+   the declaration and CSS escapes are normalised first. Labels are sentence case (C25-T3; C25
+   audit D18). Styles assembled at run time from pieces are not checked.
 
 So when you add UI: declare every state key at the top level of `S`, give every element you query a
 matching `id`, and define every handler you reference. **An element that acts on data uses

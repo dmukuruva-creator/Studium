@@ -618,7 +618,7 @@ textarea.inp.ta-s{height:60px;margin-bottom:var(--space-4)}
 .inp.compact-control{width:auto;height:30px;padding:2px 8px;font-size:var(--fs-label)}.compact-padding{padding:4px 11px}.compact-label-button{padding:3px 9px;font-size:var(--fs-label)}.accent-outline{color:var(--accent);border-color:var(--control)}
 @media print{
   @page{margin:18mm}
-  :root,:root[data-theme="slate"],:root[data-ramp][data-theme="slate"]{--bg:#fff;--surface:#fff;--text:#000;--text-2:#222;--text-3:#444;--hairline:#bbb;--control:#777;--accent:#000;--ok:#1f5130;--bad:#7f2a1f;--warn:#5c3c00;color-scheme:light}
+  :root,:root[data-theme="slate"],:root[data-ramp],:root[data-ramp][data-theme="slate"]{--bg:#fff;--surface:#fff;--text:#000;--text-2:#222;--text-3:#444;--hairline:#bbb;--control:#777;--accent:#000;--ok:#1f5130;--bad:#7f2a1f;--warn:#5c3c00;color-scheme:light}
   html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important;font-family:var(--serif);font-size:11pt}
   #app,#main,#content{display:block!important;height:auto!important;overflow:visible!important;padding:0!important}
   #view{max-width:none!important;margin:0!important}
@@ -1514,8 +1514,8 @@ function _saveWithFallback(store, localKey, value, idbSave, opts) {
     var saved = lsSet(localKey, snapshot) && lsSet(_idbFallbackMarker(store), true);
     try { console.warn('[studium] IndexedDB save failed for "' + store + '":', error && error.message); } catch (e) {}
     if (typeof toast === 'function') toast(saved
-      ? 'Browser database unavailable — saved ' + store + ' to local fallback storage.'
-      : 'Could not save ' + store + '. Export a backup now.');
+      ? 'Browser database unavailable — saved ' + (STORE_LABELS[store] || store) + ' to local fallback storage.'
+      : 'Could not save ' + (STORE_LABELS[store] || store) + '. Export a backup now.');
     return { ok: saved, backend: saved ? 'localStorage' : 'failed', error: error };
   });
 }
@@ -1782,7 +1782,7 @@ function saveCardRow(card) {
 function saveCmap()  { return _saveWithFallback('cmap',  'sd_cmap',  S.cmap,  _idbSaveCmap);  }
 function saveHist()  { return _saveWithFallback('hist',  'sd_hist',  S.hist,  _idbSaveHist);  }
 function saveCfg()         { lsSet('sd_cfg',          getSafeCfg());     }
-function saveMeta()        { lsSet('sd_meta',         S.meta);           }
+function saveMeta()        { return lsSet('sd_meta',  S.meta);           }
 function saveProfile()     { lsSet('sd_profile',      S.profile);        }
 
 // Teaching personas (a lean take on DeepTutor's SKILL.md personas) — a style
@@ -2097,7 +2097,7 @@ function renderWeekIntake() {
     + S.weekIntake.map(function(row,i) {
       return '<div style="margin:12px 0"><p style="overflow-wrap:anywhere">' + esc(row.name) + '</p><div class="row gap-8 wrap">'
       + '<label>Course <select class="inp" id="intake-course-' + i + '" aria-label="Course for imported ' + esc(row.name) + '"' + _act('weekIntakeCourse', [i], 'change') + '><option value="">No course</option>'
-      + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === row.course ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>'
+      + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === row.course ? ' selected' : '') + '>' + esc(c.name) + (c.ai === 'allowed' ? ' · AI allowed' : '') + '</option>'; }).join('') + '</select></label>'
       + '<label>Weeks / units <input class="inp" value="' + esc(row.weeks) + '" placeholder="3, 4 or Unit 2"' + _act('weekIntakeWeeks', [i], 'input') + '></label></div></div>';
     }).join('') + '<div class="row gap-8"><button class="btn bp" onclick="confirmWeekIntake()">Confirm organization</button><button class="btn bg" onclick="S.weekIntake=[];render()">Later · keep imports</button></div></section>';
 }
@@ -2116,7 +2116,9 @@ function _importDefaultCourse() {
 async function _intakeOrApply(names) {
   _weekBeginIntake(names);
   var c = _importDefaultCourse();
-  if (!c || !S.weekIntake.length || !S.weekIntake.every(function(row) { return !row.course || row.course === c.id; })) {
+  // C25 audit B7: filing into a course that allows AI makes the note AI-eligible, so that is
+  // never done without asking; only a manual-only course is filed at once.
+  if (!c || c.ai === 'allowed' || !S.weekIntake.length || !S.weekIntake.every(function(row) { return !row.course || row.course === c.id; })) {
     if (typeof _uiFocusAfter === 'function') _uiFocusAfter(S.weekIntake.length ? '#intake-course-0' : '#paste-text');
     return false;
   }
@@ -2145,7 +2147,7 @@ function makeCardFrom(docName) {
   if (S.newCardDraft && S.newCardDraft.dirty) { toast('Resuming your unfinished card draft. Save or discard it before starting another.'); }
   else {
     var c = _docCourse(docName);
-    S.newCardDraft = { dirty: false, front: '', back: '', note: '', kind: '', rubric: '', doc: docName, course: c ? c.id : '', locator: '', section: '', weekScope: '' };
+    S.newCardDraft = { dirty: false, front: '', back: '', note: '', kind: '', rubric: '', doc: docName, course: c ? c.id : '', locator: '', section: '', weekScope: '', fromDoc: true };
   }
   S.uiSaved = null; S.readingDoc = ''; S.weekView = ''; S.tab = 'library'; S.librarySection = 'cards';
   S.newCardReturnWeek = ''; S.newCardOpen = true;
@@ -2408,7 +2410,9 @@ var COURSE_HUES = ['Rose', 'Amber', 'Olive', 'Green', 'Teal', 'Blue', 'Violet', 
 function _courseHue(c) {
   var n = c ? Number(c.color) : NaN;
   if (Number.isInteger(n) && n >= 1 && n <= COURSE_HUES.length) return n;
-  var i = (S.subjects || []).indexOf(c);
+  // C25 audit A5: found by id, so a copy (activeSubjects() returns copies) keeps its course's hue.
+  var list = S.subjects || [], i = list.indexOf(c);
+  if (i < 0 && c && c.id != null) i = list.findIndex(function(x) { return x && x.id === c.id; });
   return i >= 0 ? (i % COURSE_HUES.length) + 1 : 0;
 }
 function _courseDot(c) { var n = _courseHue(c); return n ? '<span class="course-dot c-' + n + '" aria-hidden="true"></span>' : ''; }
@@ -2501,7 +2505,10 @@ function createCourse() {
   if (!name) { toast('Name the course first.'); return; }
   if ((S.subjects || []).some(function(c) { return c.name.toLowerCase() === name.toLowerCase(); })) { toast('A course with that name already exists.'); return; }
   // C25-T3: hues are assigned in creation order and stay editable in Library.
-  S.subjects = (S.subjects || []).concat([{ id: 'subj' + Date.now(), name: name, docNames: [], examDate: null, ai: 'manual', color: ((S.subjects || []).length % COURSE_HUES.length) + 1 }]);
+  // C25 audit A6: two courses made in the same millisecond must not share an id.
+  var newId = 'subj' + Date.now(), taken = function(x) { return (S.subjects || []).some(function(c) { return c.id === x; }); };
+  if (taken(newId)) { var seq = 2; while (taken(newId + '_' + seq)) seq++; newId += '_' + seq; }
+  S.subjects = (S.subjects || []).concat([{ id: newId, name: name, docNames: [], examDate: null, ai: 'manual', color: ((S.subjects || []).length % COURSE_HUES.length) + 1 }]);
   // C25-T1: the field is patched in place now, so clear it here; focus stays on it for another course.
   if (el) el.value = '';
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#course-name');
@@ -3758,11 +3765,11 @@ var UI_ACTIONS = {
   setFcFilt: function(a) { setFcFilt(a[0]); },
   saveCardEdit: function(a) { saveCardEdit(a[0]); },
   // C25-T2 (R3): deleting a card is reversible, so it is undone, not confirmed.
-  deleteCard: function(a) { deleteCard(a[0]); },
+  deleteCard: function(a) { return deleteCard(a[0]); },
   editCardStart: function(a) { editCardStart(a[0]); },
   unsuspendCard: function(a) { unsuspendCard(a[0]); },
   rephraseLeechCard: function(a) { rephraseLeechCard(a[0]); },
-  suspendCard: function(a) { suspendCard(a[0]); },
+  suspendCard: function(a) { return suspendCard(a[0]); },
   openCardEditor: function(a) { openCardEditor(a[0]); },
   selectNode: function(a) { selectNode(a[0]); },
   rateCard: function(a) { rateCard(a[0], a[1]); },
@@ -3805,7 +3812,7 @@ var UI_ACTIONS = {
   setCardAttemptFlag: function(a, el) { setCardAttemptFlag(a[0], a[1], el.checked); },
   submitCardAttempt: function(a) { submitCardAttempt(a[0], a[1]); },
   jumpToSection: function(a) { jumpToSection(a[0]); },
-  uiUndo: function(a) { _uiUndoRun(a[0]); },
+  uiUndo: function(a) { return _uiUndoRun(a[0]); },
   makeCardFrom: function(a) { makeCardFrom(a[0]); },
   reorganiseDocs: function(a) { reorganiseDocs(a[0]); },
   // C25-T6: the summary's one learning act.
@@ -3815,7 +3822,7 @@ var UI_ACTIONS = {
     else if (a[0] === 'due') startTodaySession('standard');
     else if (a[0] === 'card') { setTab('library'); setLibrarySection('cards'); openNewCard(); }
   },
-  uiRetry: function(a) { _uiRetry(a[0]); },
+  uiRetry: function(a) { return _uiRetry(a[0]); },
 };
 // Returns true when an action ran. Capture phase, so an action runs before any inline handler on
 // an ancestor (the card face flips on click; openSourceDoc stops that).
@@ -4567,6 +4574,7 @@ async function rateCard(cardId, ratingNum, opts) {
   // C23-T3: no rating before the attempt on a task card, and no rating from an unverified model verdict.
   if (!_cardRevealAllowed(card, _cardAttemptFor(cardId))) { toast('Submit an attempt before rating this card.'); return false; }
   if (opts && !_autoRatingPermitted(opts.grading, opts.verified)) return false;
+  if (typeof _undoRatingBusy !== 'undefined' && _undoRatingBusy) return false;
   if (!rateCard.pending) rateCard.pending = new Set();
   if (rateCard.pending.has(cardId)) return false;
   rateCard.pending.add(cardId);
@@ -4591,6 +4599,7 @@ async function rateCard(cardId, ratingNum, opts) {
     };
     var withAttempt = _cardNeedsAttempt(card);
     if (withAttempt) Object.assign(review, _attemptProvenance(_cardAttemptFor(cardId), card));
+    var attemptBefore = _cardAttemptFor(cardId) ? JSON.parse(JSON.stringify(_cardAttemptFor(cardId))) : null;
     // C23 audit R2: the in-memory journal mirrors the durable reviews store, so a row enters it
     // only after its write succeeded; a refused or skipped write leaves the journal unchanged.
     var reviewSaved = false;
@@ -4606,8 +4615,9 @@ async function rateCard(cardId, ratingNum, opts) {
     var rowSaved = writes[0];
     if (rowSaved && rowSaved.ok === false) {
       S.cards = _cardRestoreFromSnapshot(S.cards, snapshot);
-      if (reviewSaved) { try { await _dbDeleteReview(review.id); } catch (e) {} }
-      _uiFail('review', { what: 'This rating was not saved.', safe: 'The card keeps its previous schedule.', todo: 'Retry, or export a backup if the storage warning stays.' },
+      var safe = 'The card keeps its previous schedule.';
+      if (reviewSaved && !(await _settled(_dbDeleteReview(review.id)))) safe += ' ' + await _voidReviewRow(review);
+      _uiFail('review', { what: 'This rating was not saved.', safe: safe, todo: 'Retry, or export a backup if the storage warning stays.' },
         // Retry is the user's own press, so it goes through the control's action, never a model verdict.
         function() { return UI_ACTIONS.rateCard([cardId, ratingNum]); });
       render();
@@ -4630,10 +4640,11 @@ async function rateCard(cardId, ratingNum, opts) {
       }
     }
     if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; _todayMaybeConsolidate(); if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
+    var idxAfter = S.todayIdx;
     render();
     // C25-T2 (R3): one undo, for 8 seconds, restores the card's exact previous state.
     if (typeof _uiUndo === 'function') _uiUndo('Rated ' + ['', 'Again', 'Hard', 'Good', 'Easy'][ratingNum] + '.', function() {
-      return _undoRating({ cardId: cardId, rating: ratingNum, snapshot: snapshot, reviewId: review.id, reviewSaved: reviewSaved, session: sessionBefore });
+      return _undoRating({ cardId: cardId, rating: ratingNum, snapshot: snapshot, reviewId: review.id, review: review, reviewSaved: reviewSaved, session: sessionBefore, idxAfter: idxAfter, attempt: attemptBefore });
     });
     return true;
   } catch(e) {
@@ -4688,23 +4699,54 @@ function submitTypedCard(cardId) {
   }
 }
 
-function suspendCard(cardId) {
+// C25 audit A3: the cards and the suspended list are saved before anything is claimed; a refused
+// write restores memory, shows a failure and offers no undo, and the undo checks its own writes.
+async function _saveCardsAndMeta() {
+  var saved;
+  try { saved = await saveCards(); } catch (e) { saved = { ok: false }; }
+  if (!saved || saved.ok === false) return { ok: false, cards: false };
+  return saveMeta() === false ? { ok: false, cards: true } : { ok: true };
+}
+async function _applySuspension(cardId, cards, meta, failText) {
+  var region = S.todayActive ? 'review' : 'cards';
+  var prevCards = S.cards, prevMeta = S.meta.suspendedCards;
+  S.cards = cards; S.meta.suspendedCards = meta;
+  var r = await _saveCardsAndMeta();
+  if (r.ok) return true;
+  S.cards = prevCards; S.meta.suspendedCards = prevMeta;
+  if (r.cards) await saveCards();
+  _uiFail(region, failText);
+  render();
+  return false;
+}
+async function suspendCard(cardId) {
+  var region = S.todayActive ? 'review' : 'cards';
+  if (_protectedStoreNames('cards').length) {
+    _uiFail(region, { what: 'The card was not suspended.', safe: 'Cards are protected until Studium reloads; nothing was changed.', todo: 'See the notice at the top.' });
+    render(); return false;
+  }
   var before = S.cards.find(function(c) { return c.id === cardId; });
-  if (!before) return;
+  if (!before) return false;
   var snapshot = JSON.stringify(before), metaBefore = (S.meta.suspendedCards || []).slice();
   var sessionBefore = S.todayActive ? { idx: S.todayIdx, flipped: S.todayFlipped } : null;
-  if (typeof _uiUndo === 'function') _uiUndo('Card suspended: it leaves review until you resume it.', function() {
-    S.cards = _cardRestoreFromSnapshot(S.cards, snapshot);
-    S.meta.suspendedCards = metaBefore;
-    if (sessionBefore && S.todayActive) { S.todayIdx = sessionBefore.idx; S.todayFlipped = sessionBefore.flipped; }
-    saveCards(); saveMeta(); render(); return true;
-  });
-  S.cards = S.cards.map(function(c) { return c.id === cardId ? Object.assign({}, c, { suspended: true }) : c; });
-  S.meta.suspendedCards = Array.from(new Set((S.meta.suspendedCards || []).concat([cardId])));
-  saveCards();
-  saveMeta();
-  if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; }
+  var ok = await _applySuspension(cardId,
+    S.cards.map(function(c) { return c.id === cardId ? Object.assign({}, c, { suspended: true }) : c; }),
+    Array.from(new Set(metaBefore.concat([cardId]))),
+    { what: 'The card was not suspended.', safe: 'It stays in review.', todo: 'Export a backup if the storage warning stays.' });
+  if (!ok) return false;
+  if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
+  var idxAfter = S.todayIdx;
   render();
+  if (typeof _uiUndo === 'function') _uiUndo('Card suspended: it leaves review until you resume it.', async function() {
+    if (_protectedStoreNames('cards').length) { _uiFail(S.todayActive ? 'review' : 'cards', { what: 'The card was not resumed.', safe: 'It stays suspended.', todo: 'See the notice at the top.' }); render(); return false; }
+    if (!S.cards.some(function(c) { return c.id === cardId; })) return false;
+    var undone = await _applySuspension(cardId, _cardRestoreFromSnapshot(S.cards, snapshot), metaBefore,
+      { what: 'The undo was not saved.', safe: 'The card stays suspended.', todo: 'Unsuspend it from Library › Cards later.' });
+    if (!undone) return false;
+    if (sessionBefore && S.todayActive && S.todayIdx === idxAfter) { S.todayIdx = sessionBefore.idx; S.todayFlipped = sessionBefore.flipped; }
+    render(); return true;
+  });
+  return true;
 }
 
 function unsuspendCard(cardId) {
@@ -4791,6 +4833,8 @@ async function startTodaySession(size) {
   S.todayQ = queue;
   S.todayBuilding = false;
   S.todayActive = true;
+  // C25 audit C12: focus lands on the first item's control, not on <body>.
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus());
   render();
 }
 
@@ -5035,6 +5079,7 @@ function todayNextQ() {
   S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.missedQOffer = null;
   S.todayIdx++;
   _todayMaybeConsolidate();
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus());
   render();
 }
 
@@ -5563,11 +5608,15 @@ function _uiPatchNode(old, next) {
     var isArea = old.nodeName === 'TEXTAREA';
     var oldDefault = isArea ? old.textContent : (old.getAttribute('value') || '');
     var newDefault = isArea ? next.textContent : (next.getAttribute('value') || '');
+    // C25 audit A1: a field that now belongs to another item (its action arguments or name
+    // changed) is a new field; unless it has focus it shows the new item's value, never the old one's.
+    var owner = function(n) { return (n.getAttribute('data-args') || '') + '|' + (n.getAttribute('name') || ''); };
+    var moved = owner(old) !== owner(next);
     _uiSyncAttrs(old, next, 'value');
     if (oldDefault !== newDefault) {
       if (isArea) old.textContent = newDefault; else old.setAttribute('value', newDefault);
-      if (old !== document.activeElement) old.value = newDefault;
     }
+    if ((oldDefault !== newDefault || moved) && old !== document.activeElement) old.value = newDefault;
     return;
   }
   _uiSyncAttrs(old, next);
@@ -5692,13 +5741,15 @@ function _uiFail(region, err, retry) {
   var e = err && typeof err === 'object' && !(err instanceof Error) ? err : { what: String(err && err.message || err || 'That did not work.') };
   S.uiFail = { key: region, what: e.what || 'That did not work.', safe: e.safe || '', todo: e.todo || '' };
   if (typeof retry === 'function') _uiRetryFns[region] = retry; else delete _uiRetryFns[region];
+  // C25 audit C12: after a failed save, focus goes to Retry (else to the failure itself).
+  _uiFocusAfter(typeof retry === 'function' ? 'retry-' + region : 'fail-' + region);
 }
 function _uiFailHTML(key) {
   var f = S.uiFail;
   if (!f || f.key !== key) return '';
-  return '<div class="ui-fail" data-key="fail-' + esc(key) + '" role="alert"><p><strong>' + esc(f.what) + '</strong>'
+  return '<div class="ui-fail" data-key="fail-' + esc(key) + '" role="alert" tabindex="-1"><p><strong>' + esc(f.what) + '</strong>'
     + (f.safe ? ' ' + esc(f.safe) : '') + (f.todo ? ' ' + esc(f.todo) : '') + '</p>'
-    + (_uiRetryFns[key] ? '<button class="btn bg btn-sm"' + _act('uiRetry', [key]) + '>Retry</button>' : '') + '</div>';
+    + (_uiRetryFns[key] ? '<button class="btn bg btn-sm" data-key="retry-' + esc(key) + '"' + _act('uiRetry', [key]) + '>Retry</button>' : '') + '</div>';
 }
 function _uiRetry(key) {
   var fn = _uiRetryFns[key];
@@ -5716,13 +5767,14 @@ function _uiToast(msg, opts) {
   if (!host || !host.appendChild) return 0;
   var id = ++_uiToastSeq, kind = opts.kind || '';
   if (kind) _uiToastList.filter(function(t) { return t.kind === kind; }).forEach(function(t) { _uiToastDismiss(t.id); });
-  while (_uiToastList.length >= 3) _uiToastDismiss(_uiToastList[0].id);
+  // C25 audit A3: a kept toast (a delete's Undo) is the last to go when the cap is reached.
+  while (_uiToastList.length >= 3) _uiToastDismiss((_uiToastList.find(function(t) { return !t.keep; }) || _uiToastList[0]).id);
   var el = document.createElement('div');
   el.className = 'toast';
   el.setAttribute('data-toast', String(id));
   el.innerHTML = '<span>' + esc(msg) + '</span>' + (opts.actionHTML || '');
   host.appendChild(el);
-  var t = { id: id, kind: kind, el: el, left: opts.actionHTML ? 8000 : 5000, timer: null, since: 0 };
+  var t = { id: id, kind: kind, keep: !!opts.keep, el: el, left: opts.actionHTML ? 8000 : 5000, timer: null, since: 0 };
   var start = function() { clearTimeout(t.timer); t.since = Date.now(); t.timer = setTimeout(function() { _uiToastDismiss(id); }, t.left); };
   var pause = function() { if (!t.timer) return; clearTimeout(t.timer); t.timer = null; t.left = Math.max(1000, t.left - (Date.now() - t.since)); };
   if (el.addEventListener) {
@@ -5739,25 +5791,41 @@ function _uiToastDismiss(id) {
   var t = _uiToastList.splice(i, 1)[0];
   clearTimeout(t.timer);
   if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el);
-  delete _uiUndoFns[id];
+  // A kept undo outlives its toast until its 8 seconds are up (C25 audit A3).
+  if (!(_uiUndoKeep[id] > Date.now())) { delete _uiUndoFns[id]; delete _uiUndoKeep[id]; }
 }
-function _uiToastClear() { _uiToastList.slice().forEach(function(t) { _uiToastDismiss(t.id); }); }
+// A view change clears toasts, except a kept one: a delete can still be undone from the next view.
+function _uiToastClear() { _uiToastList.slice().forEach(function(t) { if (!t.keep) _uiToastDismiss(t.id); }); }
 function _uiToastTexts() { return _uiToastList.map(function(t) { return t.el ? t.el.textContent : ''; }); }
 // R3 undo for reversible actions: an 8 s toast whose Undo runs revert exactly once.
-var _uiUndoFns = {};
-function _uiUndo(label, revert) {
-  var id = _uiToastSeq + 1;
+// opts.keep (C25 audit A3): the undo stays runnable for its full 8 seconds whatever happens to the
+// toast (a view change or the three-toast cap), and its toast survives a view change.
+var _uiUndoFns = {}, _uiUndoKeep = {};
+function _uiUndo(label, revert, opts) {
+  var id = _uiToastSeq + 1, keep = !!(opts && opts.keep);
   _uiUndoFns[id] = revert;
-  var got = _uiToast(label, { kind: 'undo', actionHTML: '<button class="btn bg btn-sm toast-act"' + _act('uiUndo', [id]) + '>Undo</button>' });
-  if (got !== id) { delete _uiUndoFns[id]; return 0; }
+  if (keep) {
+    _uiUndoKeep[id] = Date.now() + 8000;
+    setTimeout(function() {
+      delete _uiUndoKeep[id];
+      if (!_uiToastList.some(function(t) { return t.id === id; })) delete _uiUndoFns[id];
+    }, 8000);
+  }
+  var got = _uiToast(label, { kind: 'undo', keep: keep, actionHTML: '<button class="btn bg btn-sm toast-act" data-key="undo-' + id + '"' + _act('uiUndo', [id]) + '>Undo</button>' });
+  if (got !== id) { delete _uiUndoFns[id]; delete _uiUndoKeep[id]; return 0; }
   _uiUndoFns[id] = revert;
   return id;
 }
 function _uiUndoRun(id) {
   var fn = _uiUndoFns[id];
-  delete _uiUndoFns[id];
+  delete _uiUndoFns[id]; delete _uiUndoKeep[id];
   _uiToastDismiss(id);
   return fn ? fn() : false;
+}
+// C25 audit C12: focus the Undo of a toast, so focus never falls to <body> when its subject went.
+function _uiFocusUndo(id) {
+  var b = id && document.querySelector('#toast [data-key="undo-' + id + '"]');
+  if (b && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) {} }
 }
 // What the view is, for clearing toasts and inline states when it changes.
 var _uiLastView = '';
@@ -5782,22 +5850,57 @@ function _cardRestoreFromSnapshot(cards, snapshot) {
 function _dbDeleteReview(id) {
   return _queueIdbWrite('reviews', function() { return _dbWrite('reviews', function(os) { return [os.delete(id)]; }); });
 }
+function _dbPutReview(row) {
+  var snapshot = _storageSnapshot(row);
+  return _queueIdbWrite('reviews', function() { return _dbPutAll('reviews', [snapshot]); });
+}
+function _settled(p) { return Promise.resolve(p).then(function() { return true; }, function() { return false; }); }
+// A review row that could not be removed after its rating was refused stays in memory and in the
+// store marked voided (C25 audit A4): memory never silently disagrees with the store, and course
+// evidence skips it. Returns the text for what is safe.
+async function _voidReviewRow(review) {
+  var row = Object.assign({}, review, { voided: true });
+  var marked = await _settled(_dbPutReview(row));
+  if (Array.isArray(S.reviewJournal)) S.reviewJournal = S.reviewJournal.filter(function(r) { return r.id !== row.id; }).concat([row]);
+  return marked ? 'Its review record is marked void.' : 'A record of this rating could not be removed or marked void, and may count in course evidence after a reload. Export a backup.';
+}
+// One undo of a rating at a time; a new rating waits until it has finished (C25 audit A4).
+var _undoRatingBusy = false;
 async function _undoRating(u) {
+  if (_undoRatingBusy) return false;
+  _undoRatingBusy = true;
+  try { return await _undoRatingRun(u); } finally { _undoRatingBusy = false; }
+}
+async function _undoRatingRun(u) {
+  // A failure state and its Retry belong to the moment being undone: a stale Retry must not rate a
+  // card that is no longer on screen (C25 audit A4).
+  S.uiFail = null; _uiRetryFns = {};
   var rated = S.cards.find(function(c) { return c.id === u.cardId; });
+  if (!rated) { render(); return false; }
+  // The review row goes first. If it cannot be removed, nothing changes: the rating stands, and
+  // memory and the store agree.
+  if (u.reviewSaved) {
+    if (!(await _settled(_dbDeleteReview(u.reviewId)))) {
+      _uiFail('review', { what: 'The undo was not saved.', safe: 'The rating stands as recorded.', todo: 'Export a backup if the storage warning stays.' });
+      render(); return false;
+    }
+    if (Array.isArray(S.reviewJournal)) S.reviewJournal = S.reviewJournal.filter(function(r) { return r.id !== u.reviewId; });
+  }
   S.cards = _cardRestoreFromSnapshot(S.cards, u.snapshot);
   var restored = S.cards.find(function(c) { return c.id === u.cardId; });
   var saved;
   try { saved = await saveCardRow(restored); } catch (e) { saved = { ok: false }; }
   if (!saved || saved.ok === false) {
-    if (rated) S.cards = S.cards.map(function(c) { return c.id === u.cardId ? rated : c; });
-    _uiFail('review', { what: 'The undo was not saved.', safe: 'The rating stands as recorded.', todo: 'Rate the card again later if you need to.' });
+    S.cards = S.cards.map(function(c) { return c.id === u.cardId ? rated : c; });
+    var back = !u.reviewSaved || await _settled(_dbAddReview(u.review));
+    if (u.reviewSaved && back && Array.isArray(S.reviewJournal)) S.reviewJournal.push(u.review);
+    _uiFail('review', { what: 'The undo was not saved.', safe: back ? 'The rating stands as recorded.' : 'The card keeps its new schedule, but its review record was removed.', todo: 'Export a backup if the storage warning stays.' });
     render(); return false;
   }
-  if (u.reviewSaved) {
-    try { await _dbDeleteReview(u.reviewId); } catch (e) {}
-    if (Array.isArray(S.reviewJournal)) S.reviewJournal = S.reviewJournal.filter(function(r) { return r.id !== u.reviewId; });
-  }
-  if (u.session && S.todayActive) {
+  // The submitted attempt comes back with the card, so its rating buttons are there again.
+  if (u.attempt) { if (!S.cardAttempts || typeof S.cardAttempts !== 'object') S.cardAttempts = {}; S.cardAttempts[String(u.cardId)] = u.attempt; }
+  // The session goes back only if it is still where the rating left it.
+  if (u.session && S.todayActive && S.todayIdx === u.idxAfter) {
     S.todayIdx = u.session.idx; S.todayQ = u.session.q; S.todayStats = u.session.stats; S.todayFlipped = true;
     if (typeof _uiFocusAfter === 'function') _uiFocusAfter('rate-' + u.rating);
   }
@@ -5996,7 +6099,7 @@ function renderUpload() {
     + '<p class="help">Drop files here or click to browse</p>'
     + metaHTML(['.txt', '.md', '.tex', '.pdf'])
     + '</div>'
-    + '<input type="file" id="file-inp" multiple accept=".txt,.md,.pdf,.tex" hidden onchange="handleFiles(this.files)">'
+    + '<input type="file" id="file-inp" multiple accept=".txt,.md,.pdf,.tex" hidden onchange="handleFiles(Array.from(this.files||[]));this.value=\'\'">'
     + '<div class="card">'
     + '<label class="sh" for="paste-text">Paste text</label>'
     + '<input class="inp stack" id="paste-name" placeholder="Title (optional: the first line is used)" aria-label="Document title, optional">'
@@ -6142,7 +6245,7 @@ function renderCards() {
   var header = '<div class="surface-head card-heading"><h1 class="ph">Flashcards</h1>'
     + '<div class="row tight"><button class="btn bp" onclick="openNewCard()">New card</button>'
     + (_aiAllowedForScope() && hasKey(getActiveModel().prov) ? '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate with AI') + '</button>' : '')
-    + '</div></div>' + (typeof _uiSavedHTML === 'function' ? _uiSavedHTML('card-saved') : '') + (S.newCardOpen ? renderNewCardForm() : '');
+    + '</div></div>' + (typeof _uiSavedHTML === 'function' ? _uiSavedHTML('card-saved') : '') + (typeof _uiFailHTML === 'function' ? _uiFailHTML('cards') : '') + (S.newCardOpen ? renderNewCardForm() : '');
 
   var filters = scopedAll.length ? '<div class="row fc-filters">'
     + fBtn('all', 'All', eligible.length)
@@ -6211,6 +6314,9 @@ function renderCards() {
       + '</div></div></div>';
   }
 
+  // C25 audit A1: the card face is keyed by card id, as in renderToday, so moving to another card
+  // never reuses the attempt field (or any other node) of the card before it.
+  card = card.replace(/^<(section|div)\b/, '<$1 data-key="lib-face-' + esc(String(fc.id)) + (S.editingCardId === fc.id ? '-edit' : '') + '"');
   var dis = S.fcFlipped && !isCardSuspended(fc) && !_cardPaused(fc) ? '' : ' disabled';
   var controls = (!S.editingCardId ? '<div class="card-controls">'
     + '<button class="btn bg fc-nav-btn fc-prev" aria-label="Previous card" title="Previous (←)" onclick="fcGo(-1)">&larr;</button>'
@@ -6768,7 +6874,6 @@ function renderToday() {
       : '';
 
     // C25-T6 (D-H): the streak is still recorded (S.streak, sd_streak, backups) but not shown.
-    var streakBar = '';
 
     var noCards = !S.cards.length && S.docs.length
       ? '<div class="card" style="margin-bottom:14px;text-align:center;padding:28px">'
@@ -6802,7 +6907,7 @@ function renderToday() {
         + '</div>';
     }
 
-    return header + streakBar + countdown + readinessHTML + statsGrid + weakStr + noCards + startArea;
+    return header + countdown + readinessHTML + statsGrid + weakStr + noCards + startArea;
   }
 
   // ── Session active ─────────────────────────────────────────────────────
@@ -6852,7 +6957,8 @@ function renderToday() {
         + '</div></section>';
     } else {
       itemHTML = qCard
-        + '<section class="attempt-form" aria-label="Your attempt">'
+        // C25 audit A1: keyed by the item, so Skip never carries typed text to the next question.
+        + '<section class="attempt-form" aria-label="Your attempt" data-key="today-q-' + S.todayIdx + '">'
         + '<label class="field-label" for="today-q-ans">Your attempt</label>'
         + '<textarea class="inp" id="today-q-ans" placeholder="Write your attempt… (Ctrl+Enter to submit)" style="height:140px" oninput="S.todayAns=this.value" onkeydown="if(event.ctrlKey&&event.key===\'Enter\')todaySubmitQ()">' + esc(S.todayAns) + '</textarea>'
         + '<div class="actions">'
@@ -9808,7 +9914,7 @@ function _quantAIPanel(sess) {
   var ai = sess.aiExplain;
   var item = sess.items && sess.items[sess.idx];
   var gre = sess.origin === 'gre' || !!(item && ((item.tracks || []).indexOf('gre') >= 0 || /^ETS-/.test(item.id || '')));
-  var contextNote = gre ? '<p class="qz-note">Uses ' + (item && /^ETS-/.test(item.id || '') ? 'this question’s PDF page' : 'this problem’s text') + ' and the matching <a href="/gre/resource?name=reference" target="_blank" rel="noopener">GRE refresher</a> excerpt. Sent to Anthropic Sonnet 5 only when requested.</p>' : '';
+  var contextNote = gre ? '<p class="qz-note">Uses ' + (item && /^ETS-/.test(item.id || '') ? 'this question’s PDF page' : 'this problem’s text') + ' and the matching <a href="/gre/resource?name=reference" target="_blank" rel="noopener">GRE refresher</a> excerpt. Sent to the model only when you ask.</p>' : '';
   if (!ai) {
     return contextNote + '<button class="btn bg btn-sm mt-14" onclick="quantAIExplain()" title="Independently checks the answer, teaches the intuition, and points to a resource">AI verify and coach</button>';
   }
@@ -10499,7 +10605,7 @@ function _courseEvidence(reviews, cards, subjects) {
   }
   (subjects || []).forEach(function(x) { row(x.id); });
   (reviews || []).map(function(r) { return { r: r, at: Date.parse(r && r.ts) }; })
-    .filter(function(x) { return x.r && Number.isFinite(x.at) && [1, 2, 3, 4].indexOf(x.r.rating) >= 0; })
+    .filter(function(x) { return x.r && !x.r.voided && Number.isFinite(x.at) && [1, 2, 3, 4].indexOf(x.r.rating) >= 0; })
     .sort(function(a, b) { return a.at - b.at; })
     .forEach(function(x) {
       var r = x.r, key = String(r.cardId), card = byId[key], out = row(courseOf(card)), prev = last[key];
@@ -11533,11 +11639,15 @@ function workDiscardBlock() {
   var nx = _pomoNext('focus', S.pomo.round, S.pomoCfg);
   S.workDraft = null; S.pomo.mode = nx.mode; S.pomo.round = nx.round; S.pomo.remainingMs = _pomoDuration(nx.mode);
   _saveWorkState(); renderPomo();
-  if (typeof _uiUndo === 'function') _uiUndo('Block not logged.', function() {
+  var uid = typeof _uiUndo === 'function' ? _uiUndo('Block not logged.', function() {
     if (S.workDraft) return false;
     S.workDraft = before.draft; S.pomo.mode = before.mode; S.pomo.round = before.round; S.pomo.remainingMs = before.remainingMs;
+    // C25 audit C12: the block comes back open, with focus on its first field.
+    S.pomoOpen = true; _uiFocusAfter('#work-focus');
     _saveWorkState(); renderPomo(); return true;
-  });
+  }) : 0;
+  // C25 audit C12: the panel's controls are gone, so focus goes to the Undo, not to <body>.
+  _uiFocusUndo(uid);
 }
 function _workPauseAt(nowMs) {
   if (!S.workDraft || S.workDraft.status !== 'running') return;
@@ -11567,7 +11677,12 @@ function workFinishCloseout() {
   if (!draft || draft.status !== 'closeout') return;
   var focus = _workNumber('work-focus');
   if (focus < 1 || focus > 5) { toast('Choose a focus rating from 1 to 5.'); return; }
-  if (draft.unbound) { var bound = JSON.parse(JSON.stringify(draft)); if (!_workBindFromForm(bound)) return; draft = bound; }
+  if (draft.unbound) {
+    var estRaw = ((document.getElementById('work-est') || {}).value || '').trim(), est = estRaw === '' ? null : Number(estRaw);
+    if (est !== null && !(Number.isInteger(est) && est >= 1 && est <= 1440)) { toast('The estimate is a whole number of minutes from 1 to 1440, or empty. The block is still here.'); return; }
+    var bound = JSON.parse(JSON.stringify(draft)); if (!_workBindFromForm(bound)) return; draft = bound;
+    if (est !== null) draft.est_min = est;
+  }
   var now = Date.now();
   var record = {
     id: draft.id, kind: 'pomodoro', status: draft.closeout_status || 'completed',
@@ -11600,7 +11715,8 @@ function workFinishCloseout() {
 }
 function pomoStart() {
   if (S.pomo.running) return;
-  if (S.pomo.mode === 'focus' && !S.workDraft) { toast('Bind this focus session to a task first.'); loadWorkTasks(); renderPomo(); return false; }
+  // A focus block always has a draft (pomoQuickStart makes one); without one there is nothing to time.
+  if (S.pomo.mode === 'focus' && !S.workDraft) return false;
   if (S.pomo.remainingMs <= 0) S.pomo.remainingMs = _pomoDuration(S.pomo.mode);
   S.pomo.running = true;
   S.pomo.endTs = Date.now() + S.pomo.remainingMs;
@@ -11742,6 +11858,8 @@ function renderPomo() {
         + '<input class="inp" id="work-pages" type="number" min="0" placeholder="Pages" aria-label="Pages completed">'
         + '<input class="inp" id="work-cards" type="number" min="0" placeholder="Cards" aria-label="Cards reviewed"></div>'
         + '<input class="inp mb-8" id="work-note" maxlength="2000" placeholder="Optional output note" aria-label="Output note">'
+        // C25 audit B8: the estimate is optional; when given it is recorded as est_min.
+        + (S.workDraft.unbound ? '<label class="study-label mb-8" for="work-est">Estimate (minutes, optional)<input class="inp" id="work-est" type="number" min="1" max="1440" step="1"></label>' : '')
         + '<button class="btn bp" style="width:100%" onclick="workFinishCloseout()">' + (S.workDraft.unbound ? 'Log this block' : 'Save &amp; export') + '</button>'
         + (S.workDraft.unbound ? '<button class="btn bg btn-sm" style="width:100%;margin-top:6px" onclick="workDiscardBlock()">Do not log</button>' : '') + '</div>';
     } else if (S.pomo.mode === 'focus' && S.workDraft && S.workDraft.unbound) {
@@ -11864,7 +11982,7 @@ function _statusLine(am) {
   var ctx = _statusContext();
   var allowed = ctx ? (ctx.docNames.length ? _aiAllowedForDocs(ctx.docNames) : !!(ctx.course && ctx.course.ai === 'allowed')) : false;
   if (ctx && !allowed) return { state: 'off', text: 'AI off for this course', detail: 'Nothing from this course is sent to an AI provider.' };
-  if (ctx && allowed && am && hasKey(am.prov)) return { state: 'on', text: 'AI on · asks before sending', detail: 'This course allows AI; material leaves this Mac only when you ask for help.' };
+  if (ctx && allowed && am && hasKey(am.prov)) return { state: 'on', text: 'AI on · sends only when you ask', detail: 'This course allows AI; material leaves this Mac only when you ask for help.' };
   return { state: 'local', text: 'On this Mac', detail: 'Your notes and cards are stored on this Mac.' };
 }
 
@@ -11985,7 +12103,7 @@ function confirmStudyNavigation() {
   var typed = ['week-answer','q-ans','typed-card-ans','today-q-ans','exam-ans','eb-text','solve-in','quant-input'].some(function(id) {
     var el = document.getElementById(id); return el && String(el.value || '').trim();
   });
-  var active = (S.weekPractice && S.weekPractice.index < S.weekPractice.questions.length) || S.todayActive || S.todayBuilding || (S.mockExam && S.mockExam.active) || (S.quant && S.quant.active) || (S.queue && S.queue.length && !S.result) || S.solveBusy || (S.explainBack && S.explainBack.loading);
+  var active = (S.weekPractice && S.weekPractice.index < S.weekPractice.questions.length) || (S.todayActive && S.todayIdx < S.todayQ.length) || S.todayBuilding || (S.mockExam && S.mockExam.active) || (S.quant && S.quant.active) || (S.queue && S.queue.length && !S.result) || S.solveBusy || (S.explainBack && S.explainBack.loading);
   return !(typed || active || (S.ans && !S.result)) || confirm('Leave this study view? An in-progress answer or session may be interrupted.');
 }
 function setTab(id) {
@@ -13148,7 +13266,7 @@ function _normalizeBackupData(data) {
       }
       if (!_validBackupId(r.cardId)) throw new Error('A review in this backup names an invalid card id. Nothing was restored.');
       // C23-T3 attempt provenance is optional; when present it must keep its types.
-      if (['attempted', 'assisted', 'verified'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'boolean'; })
+      if (['attempted', 'assisted', 'verified', 'voided'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'boolean'; })
         || ['attempt', 'kind'].some(function(k) { return r[k] !== undefined && typeof r[k] !== 'string'; })) {
         throw new Error('Backup contains a review record with invalid attempt provenance');
       }
@@ -13512,23 +13630,25 @@ function renderNewCardForm() {
   var docs=S.docs.filter(function(d){return !week || week.docNames.includes(d.name);});
   var docOpts = '<option value="">' + (week ? 'Choose a document for this week' : 'No document') + '</option>' + docs.map(function(d) { return '<option value="' + esc(d.name) + '"' + (draft.doc === d.name ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('');
   var courseOpts = '<option value="">No course</option>' + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === draft.course ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
-  var label = function(t) { return '<p class="sh" style="margin-bottom:4px">' + t + '</p>'; };
-  return '<div class="card mb-16" id="new-card-form">'
+  // C25 audit C9: each field has a real <label for> (WCAG 1.3.1), styled as before.
+  var label = function(t, id) { return '<label class="sh" for="' + id + '" style="display:block;margin-bottom:4px">' + t + '</label>'; };
+  // C25 audit C11: Cmd+Enter or Ctrl+Enter anywhere in the form saves the card.
+  return '<div class="card mb-16" id="new-card-form" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key===\'Enter\'){event.preventDefault();saveNewCard()}">'
     + '<p class="sh mb-6">New card — written by you</p>'
     + (week ? '<p class="mode-meta">For ' + esc(week.label) + '. Choose its source document to include this card in weekly practice.</p>' : '')
     + '<p class="mode-meta mb-10">Use $…$ for inline maths and $$…$$ for a separate equation. Wide equations scroll horizontally. Nothing here is sent to AI.</p>'
-    + label('Front') + '<textarea class="inp" id="new-front" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. State Lagrange\'s theorem.">' + esc(draft.front) + '</textarea>'
-    + label('Back') + '<textarea class="inp" id="new-back" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()">' + esc(draft.back) + '</textarea>'
-    + label('Note (optional)') + '<input class="inp mb-8" id="new-note" oninput="updateNewCardPreview()" value="' + esc(draft.note) + '">'
+    + label('Front', 'new-front') + '<textarea class="inp" id="new-front" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. State Lagrange\'s theorem.">' + esc(draft.front) + '</textarea>'
+    + label('Back', 'new-back') + '<textarea class="inp" id="new-back" style="height:70px;margin-bottom:8px" oninput="updateNewCardPreview()">' + esc(draft.back) + '</textarea>'
+    + label('Note (optional)', 'new-note') + '<input class="inp mb-8" id="new-note" oninput="updateNewCardPreview()" value="' + esc(draft.note) + '">'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:10px">'
     + '<label class="study-label">Source document<select class="inp" id="new-doc" onchange="updateNewCardPreview()">' + docOpts + '</select></label>'
     + '<label class="study-label">Course<select class="inp" id="new-course" onchange="updateNewCardPreview()">' + courseOpts + '</select></label>'
     + '<label class="study-label">Where in the source<input class="inp" id="new-locator" maxlength="120" oninput="updateNewCardPreview()" value="' + esc(draft.locator) + '" placeholder="e.g. D&amp;F §1.4, p. 34"></label>'
     + '<label class="study-label">Task kind<select class="inp" id="new-kind" onchange="updateNewCardPreview()">' + _cardKindOptions(draft.kind || '') + '</select></label></div>'
-    + label('Rubric (optional; shown only after your attempt)') + '<textarea class="inp" id="new-rubric" style="height:56px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. States every hypothesis; quantifiers in the right order.">' + esc(draft.rubric || '') + '</textarea>'
+    + label('Rubric (optional; shown only after your attempt)', 'new-rubric') + '<textarea class="inp" id="new-rubric" style="height:56px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. States every hypothesis; quantifiers in the right order.">' + esc(draft.rubric || '') + '</textarea>'
     + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--hairline);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--text-2)">' + (draft.front || draft.back ? '<p><strong>Front:</strong> ' + _mathNormalize(draft.front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(draft.back) + '</p>' : 'Preview appears here.') + '</div>'
     + (typeof _uiFailHTML === 'function' ? _uiFailHTML('card-form') : '')
-    + '<div class="row gap-8"><button class="btn bp" id="new-card-add" onclick="saveNewCard()"' + (draft.saving ? ' disabled' : '') + '>Add card</button><button class="btn bg" onclick="closeNewCard()">Done · keep draft</button><button class="btn bg" onclick="closeNewCard(true)">Discard draft</button></div></div>';
+    + '<div class="row gap-8"><button class="btn bp" id="new-card-add" onclick="saveNewCard()" title="Add card (Cmd+Enter or Ctrl+Enter)"' + (draft.saving ? ' disabled' : '') + '>Add card</button><button class="btn bg" onclick="closeNewCard()">Done · keep draft</button><button class="btn bg" onclick="closeNewCard(true)">Discard draft</button></div></div>';
 }
 function updateNewCardPreview() {
   if (S.newCardDraft) ['front','back','note','doc','course','locator','kind','rubric'].forEach(function(key){var field=document.getElementById('new-'+key);if(field && S.newCardDraft[key]!==field.value) { S.newCardDraft.dirty=true; S.newCardDraft[key]=field.value; }});
@@ -13676,29 +13796,64 @@ async function saveNewCard() {
   }
   if (S.uiFail && S.uiFail.key === 'card-form') S.uiFail = null;
   // Keep any edits made while the durable save was in flight.
-  if (S.newCardDraft===draft && JSON.stringify(draft)===submitted) S.newCardDraft=null;
+  var cleared = S.newCardDraft===draft && JSON.stringify(draft)===submitted;
+  // C25 audit C10: a card made from a note keeps that note (and its course and kind) for the next
+  // card; only the text fields start empty.
+  if (cleared) S.newCardDraft = draft.fromDoc ? { dirty: false, front: '', back: '', note: '', kind: draft.kind, rubric: '', doc: draft.doc, course: draft.course, locator: '', section: '', weekScope: draft.weekScope, fromDoc: true } : null;
   // From a week view, a saved card (with no edits left pending) closes the form and returns to the week.
   if (S.newCardReturnWeek && !S.newCardDraft) { S.newCardOpen=false; _returnToWeekAfterCard(); render(); toast(draft.weekScope ? 'Card added to this week\'s practice — it is due for review now.' : 'Card added — it is due for review now.'); return; }
-  if (!S.newCardDraft) ['new-front', 'new-back', 'new-note', 'new-locator', 'new-rubric'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
+  if (cleared) ['new-front', 'new-back', 'new-note', 'new-locator', 'new-rubric'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front');
-  if (typeof _uiSaved === 'function') { _uiSaved('card-saved', 'Card added. It is due for review now.', '<button class="btn bg btn-sm" onclick="reviewNow()">Review now</button>'); render(); }
+  var backToNote = draft.fromDoc && S.docs.some(function(d) { return d.name === draft.doc; }) ? '<button class="btn bg btn-sm" data-key="card-saved-back"' + _act('openReader', [draft.doc]) + '>Back to the note</button>' : '';
+  if (typeof _uiSaved === 'function') { _uiSaved('card-saved', 'Card added. It is due for review now.', '<button class="btn bg btn-sm" onclick="reviewNow()">Review now</button>' + backToNote); render(); }
   else { render(); toast('Card added — it is due for review now.'); }
 }
 
-function deleteCard(id) {
+// C25 audit A3: the delete is saved before it is claimed; a refused write restores the card,
+// shows a failure and offers no undo. The undo stays runnable for its 8 seconds even after a view
+// change or the three-toast cap, and checks its own write.
+async function deleteCard(id) {
+  if (_protectedStoreNames('cards').length) {
+    _uiFail('cards', { what: 'The card was not deleted.', safe: 'Cards are protected until Studium reloads; nothing was changed.', todo: 'See the notice at the top.' });
+    render(); return false;
+  }
   var at = S.cards.findIndex(function(c) { return c.id === id; });
-  if (at < 0) return;
-  var removed = S.cards[at];
-  if (typeof _uiUndo === 'function') _uiUndo('Card deleted.', function() {
-    if (S.cards.some(function(c) { return c.id === id; })) return false;
-    S.cards = S.cards.slice(0, at).concat([removed], S.cards.slice(at));
-    saveCards(); render(); return true;
-  });
+  if (at < 0) return false;
+  var removed = S.cards[at], prev = { cards: S.cards, fcIdx: S.fcIdx, editing: S.editingCardId };
   S.cards = S.cards.filter(function(c) { return c.id !== id; });
   var filtered = _filteredCards(S.fcFilt);
   if (S.fcIdx >= filtered.length) S.fcIdx = Math.max(0, filtered.length - 1);
   S.editingCardId = null;
-  saveCards(); render();
+  var saved;
+  try { saved = await saveCards(); } catch (e) { saved = { ok: false }; }
+  if (!saved || saved.ok === false) {
+    if (!S.cards.some(function(c) { return c.id === id; })) S.cards = prev.cards;
+    S.fcIdx = prev.fcIdx; S.editingCardId = prev.editing;
+    _uiFail('cards', { what: 'The card was not deleted.', safe: 'It is still in your Library.', todo: 'Retry, or export a backup if the storage warning stays.' }, function() { return deleteCard(id); });
+    render(); return false;
+  }
+  var uid = typeof _uiUndo === 'function' ? _uiUndo('Card deleted.', function() { return _undoDeleteCard(id, at, removed); }, { keep: true }) : 0;
+  render();
+  // Focus goes to the Undo, not to <body> (C25 audit C12).
+  _uiFocusUndo(uid);
+  return true;
+}
+async function _undoDeleteCard(id, at, removed) {
+  if (S.cards.some(function(c) { return c.id === id; })) return false;
+  if (_protectedStoreNames('cards').length) {
+    _uiFail('cards', { what: 'The card was not restored.', safe: 'It stays deleted.', todo: 'See the notice at the top.' }); render(); return false;
+  }
+  var cut = Math.min(at, S.cards.length);
+  S.cards = S.cards.slice(0, cut).concat([removed], S.cards.slice(cut));
+  var saved;
+  try { saved = await saveCards(); } catch (e) { saved = { ok: false }; }
+  if (!saved || saved.ok === false) {
+    S.cards = S.cards.filter(function(c) { return c !== removed; });
+    _uiFail('cards', { what: 'The card was not restored.', safe: 'It stays deleted.', todo: 'Export a backup if the storage warning stays.' });
+    render(); return false;
+  }
+  if (S.tab === 'library' && S.librarySection === 'cards') _uiFocusAfter('#library-reveal');
+  render(); return true;
 }
 
 function editCardStart(id) { S.editingCardId = id; render(); }

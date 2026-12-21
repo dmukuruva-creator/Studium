@@ -6,16 +6,21 @@ proposed proof-aware and general study improvements: [study plan](docs/PLAN_Stud
 
 The top-bar timer starts a focus block in one click. When the block ends, **Log this block** asks
 what it was for (a task from today's list, if there is one, or an ad-hoc task, with lane and
-project); **Do not log** ends it without a record. Its focus length is set under **Options**, in
+project, and an optional **Estimate (minutes)**, recorded as `est_min` when given); **Do not log**
+ends it without a record. Its focus length is set under **Options**, in
 whole minutes from 1 to 180 (default 25); a running block keeps the length it started with. Completed and abandoned focus sessions are kept locally, remain visible in
 Progress, and are exported idempotently to the canonical System metrics JSONL file. Studium reads task identity but never edits the task store.
 
 ## Study a week
 
 Import notes in **Library → Courses** (a pasted note needs no title; its first line names it).
-When the open week or chosen course, or the only course you have, makes the course clear, the
-import is filed there at once and **Make a card** starts a card with that source and course;
-otherwise confirm the suggested course and week. Each import
+When the open week or chosen course, or the only course you have, makes the course clear and
+that course is manual only, the import is filed there at once and **Make a card** starts a card
+with that source and course. Filing into a course that allows AI makes the notes AI-eligible, so
+that is never done silently: the organise step stays, and the course is marked "AI allowed" in it.
+Otherwise confirm the suggested course and week. Cards made one after another from the same note
+keep that note as their source; after each save, **Back to the note** returns to it, and
+Cmd+Enter or Ctrl+Enter saves the card form. Each import
 ends with one confirmation stating how many documents were imported and, if any, how many PDF
 pages read poorly; the details stay in the Library warning.
 Blank weeks stay unassigned; unit labels and documents spanning several weeks are supported.
@@ -152,9 +157,12 @@ To see a bundle's status without launching it: `./install_studium.sh --check --t
 2. Choose a study scope. **Today** explains its suggested next action; expand the mode
    chooser for alternatives and the specific reason any mode is unavailable.
 3. Use **Due / new** for scheduled reviews and unreviewed cards, or **All** to browse. Ratings update
-   scheduling and advance the Library selection. In Review, Space reveals and 1 to 4 rate; each
-   rating, card deletion and suspension can be undone for 8 seconds. A rating that could not be
-   saved is not counted: the card keeps its schedule and the review says so, with Retry. The
+   scheduling and advance the Library selection. In Review, Space reveals and 1 to 4 rate. Undo
+   reverses the latest undoable action (a rating, a card deletion or a suspension) for 8 seconds;
+   a deletion's Undo survives leaving the view. Each is saved before it is confirmed: a rating,
+   deletion or suspension that could not be saved changes nothing, offers no undo and says so in
+   place, with Retry. A rating that could not be saved is not counted: the card keeps its
+   schedule. The
    session summary says which cards moved between new, learning and review, when the next card
    is due, and one next step. The streak is still recorded and kept in backups but not shown.
    A card may optionally carry a **task kind** (definition, proof, example or counterexample,

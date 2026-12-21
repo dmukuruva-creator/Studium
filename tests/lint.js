@@ -167,11 +167,28 @@ const DYNAMIC_ACTIONS = ['overrideScore', 'todayOverrideScore'];
 
 // 8) C25-T3 (DESIGN_LANGUAGE §0.3 item 1): labels are sentence case. Uppercase tracked labels
 //    (.eyebrow, .qz-label, .sh, .attn-panel-hd and inline styles) made the app shout (ST-11); any
-//    text-transform:uppercase, in CSS or in a rendered style attribute, fails.
+//    text-transform:uppercase or all-small-caps in source fails: in a <style> block, in a style
+//    attribute written in the page or its scripts, or anywhere else in the file. C25 audit D18: a
+//    comment inside the declaration (text-transform:/**/uppercase) and CSS escapes (upp\65rcase,
+//    \74ext-transform) are normalised before the check. Styles built at run time from pieces are
+//    not checked.
 (function () {
+  const lineOf = (i) => SRC.slice(0, i).split('\n').length;
   const hits = [];
-  for (const m of SRC.matchAll(/text-transform\s*:\s*uppercase/gi)) hits.push('line ' + (SRC.slice(0, m.index).split('\n').length));
-  hits.length ? bad('uppercase label styling reintroduced (use sentence case)', hits.slice(0, 8))
+  // CSS text: <style> blocks and every style="…" / style='…' value, with comments removed and
+  // escapes decoded (\hex followed by one optional space, or \ and one character).
+  const regions = [];
+  for (const m of SRC.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) regions.push([m.index, m[1]]);
+  for (const m of SRC.matchAll(/style\s*=\s*\\?(["'])([\s\S]*?)\\?\1/gi)) regions.push([m.index, m[2]]);
+  const norm = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\\([0-9a-fA-F]{1,6})[ \t]?/g, (x, h) => { const n = parseInt(h, 16); return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ''; })
+    .replace(/\\(.)/g, '$1').toLowerCase();
+  const BAD = [/text-transform\s*:\s*uppercase/, /font-variant(?:-caps)?\s*:[^;}]*\b(?:all-small-caps|all-petite-caps)\b/];
+  regions.forEach(([at, css]) => { const n = norm(css); if (BAD.some((re) => re.test(n))) hits.push('line ' + lineOf(at)); });
+  // Anywhere else in the file (a setProperty or cssText string, say), the raw spellings.
+  for (const m of SRC.matchAll(/text-transform\s*:(?:\s|\/\*[\s\S]*?\*\/)*uppercase|all-small-caps|all-petite-caps/gi)) hits.push('line ' + lineOf(m.index));
+  const uniq = [...new Set(hits)];
+  uniq.length ? bad('uppercase or all-small-caps label styling reintroduced (use sentence case)', uniq.slice(0, 8))
               : ok('no uppercase label styling');
 })();
 
