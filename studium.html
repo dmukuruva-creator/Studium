@@ -2029,7 +2029,7 @@ function renderWeekIntake() {
   return '<section class="card" style="margin-bottom:18px" aria-label="Confirm course and week"><h2 class="sh">Organize imported notes</h2><p class="mode-meta">Notes are already saved. Confirm the suggestions; blank means unassigned. Use comma-separated weeks or unit labels. This makes no AI call.</p>'
     + S.weekIntake.map(function(row,i) {
       return '<div style="margin:12px 0"><p style="overflow-wrap:anywhere">' + esc(row.name) + '</p><div class="row gap-8 wrap">'
-      + '<label>Course <select class="inp" aria-label="Course for imported ' + esc(row.name) + '"' + _act('weekIntakeCourse', [i], 'change') + '><option value="">No course</option>'
+      + '<label>Course <select class="inp" id="intake-course-' + i + '" aria-label="Course for imported ' + esc(row.name) + '"' + _act('weekIntakeCourse', [i], 'change') + '><option value="">No course</option>'
       + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === row.course ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>'
       + '<label>Weeks / units <input class="inp" value="' + esc(row.weeks) + '" placeholder="3, 4 or Unit 2"' + _act('weekIntakeWeeks', [i], 'input') + '></label></div></div>';
     }).join('') + '<div class="row gap-8"><button class="btn bp" onclick="confirmWeekIntake()">Confirm organization</button><button class="btn bg" onclick="S.weekIntake=[];render()">Later · keep imports</button></div></section>';
@@ -2046,7 +2046,9 @@ async function confirmWeekIntake() {
   bumpDocsVersion(); var coursesSaved=saveSubjects();
   var saved = await saveDocs();
   if (coursesSaved===false || !saved || !saved.ok) { toast('Organization could not be fully saved. Keep this page open and resolve the storage warning.'); render(); return; }
-  S.weekIntake = []; toast('Course and week saved.'); render();
+  var first = S.weekIntake[0] && S.weekIntake[0].name;
+  S.weekIntake = []; if (first && typeof _uiFocusAfter === 'function') _uiFocusAfter('read:' + first);
+  toast('Course and week saved.'); render();
 }
 async function setDocWeeks(name, value) {
   if (_protectedStoreNames('docs').length) { toast('Reload before changing protected documents.'); return; }
@@ -2354,6 +2356,9 @@ function createCourse() {
   if (!name) { toast('Name the course first.'); return; }
   if ((S.subjects || []).some(function(c) { return c.name.toLowerCase() === name.toLowerCase(); })) { toast('A course with that name already exists.'); return; }
   S.subjects = (S.subjects || []).concat([{ id: 'subj' + Date.now(), name: name, docNames: [], examDate: null, ai: 'manual' }]);
+  // C25-T1: the field is patched in place now, so clear it here; focus stays on it for another course.
+  if (el) el.value = '';
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#course-name');
   S.coursesPanelOpen = true; saveSubjects(); render();
 }
 function renameCourse(id) {
@@ -4447,7 +4452,7 @@ async function rateCard(cardId, ratingNum, opts) {
         S.todayStats.missed.push({ type: 'card', consolidation: true, id: cardId });
       }
     }
-    if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; _todayMaybeConsolidate(); }
+    if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; _todayMaybeConsolidate(); if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
     render();
     return true;
   } catch(e) {
@@ -4604,7 +4609,21 @@ function endTodaySession() {
   if (typeof activityEnd === 'function') activityEnd(S.todayIdx >= S.todayQ.length ? 'completed' : 'interrupted');
   S.todayActive = false; S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false;
   S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayStats = null; S.todayNotice = '';
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('next-action');
   render();
+}
+// C25-T1: the reveal moves focus to Good, as Anki does; 1–4 still rate from there.
+function revealTodayCard() {
+  S.todayFlipped = true; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('rate-3'); render();
+}
+// Where focus goes when the review moves to the item at S.todayIdx.
+function _todayEntryFocus() {
+  var item = S.todayQ[S.todayIdx];
+  if (!item) return 'summary-next';
+  if (item.type === 'quiz') return '#today-q-ans';
+  var card = S.cards.find(function(c) { return c.id === item.id; });
+  if (card && _cardNeedsAttempt(card)) return '#card-attempt-ans';
+  return card && card.typed ? '#typed-card-ans' : '#today-reveal';
 }
 
 // ── Focus-session helpers ───────────────────────────────────────────────────
@@ -4689,7 +4708,7 @@ function renderSessionSummary() {
     + '</ul></div>';
 
   html += '<div class="actions">'
-    + '<button class="btn bp" onclick="endTodaySession()">Done</button>'
+    + '<button class="btn bp" data-key="summary-next" onclick="endTodaySession()">Done</button>'
     + (stillWeak.length ? '<button class="btn bg" onclick="endTodaySession();goStudyIntent(\'drill\')">Practice weak topics</button>' : '')
     + '</div>';
   return html;
@@ -5250,6 +5269,134 @@ function _mathNormalize(raw, post) {
   s = s.split(DOL).join('<span class="tex-literal">$</span>');
   return s.replace(/\x03(\d+)\x03/g, function(_, i) { return code[+i]; });
 }
+// ════════════════════════════════════════════
+// C25-T1 — KEYED RENDERING AND FOCUS SURVIVAL (DESIGN_LANGUAGE §0.4, R6)
+// ════════════════════════════════════════════
+// The review, card-form, Library-course and Today views are patched in place rather than
+// replaced through innerHTML: an element keeps its DOM node when the new markup has an element
+// of the same tag and key at that point, so focus, caret, typed text and screen-reader position
+// survive a save (pressure test ST-5). Every other view still uses innerHTML (BACKLOG, C25).
+// A key is data-key, else the id. Unkeyed nodes match by position and tag.
+var _uiFocusNext = '';
+function _uiKey(node) {
+  if (!node || node.nodeType !== 1) return '';
+  var k = node.getAttribute('data-key');
+  if (k) return 'k:' + k;
+  return node.id ? '#' + node.id : '';
+}
+// A focus key also names an unkeyed control by the action it carries, so a button with no id
+// is found again after a re-render.
+function _uiFocusKey(node) {
+  var k = _uiKey(node);
+  if (k || !node || node.nodeType !== 1) return k;
+  var act = node.getAttribute('data-act') || node.getAttribute('data-act-change') || node.getAttribute('data-act-input') || node.getAttribute('data-act-enter');
+  if (act) return 'a:' + act + ':' + (node.getAttribute('data-args') || '');
+  var on = node.getAttribute('onclick') || node.getAttribute('onchange') || node.getAttribute('oninput');
+  return on ? 'o:' + node.nodeName + ':' + on : '';
+}
+function _uiFindFocusKey(root, key) {
+  if (!root || !key) return null;
+  var all = root.querySelectorAll('*');
+  for (var i = 0; i < all.length; i++) if (_uiFocusKey(all[i]) === key) return all[i];
+  return null;
+}
+// Names the element that should hold focus after the next render: '#id' or a data-key.
+function _uiFocusAfter(key) { _uiFocusNext = !key ? '' : key.charAt(0) === '#' ? key : 'k:' + key; }
+function _uiTextEntry(node) {
+  if (node.nodeName === 'TEXTAREA') return true;
+  if (node.nodeName !== 'INPUT') return false;
+  var t = (node.getAttribute('type') || 'text').toLowerCase();
+  return ['checkbox', 'radio', 'file', 'hidden', 'button', 'submit', 'reset', 'image'].indexOf(t) < 0;
+}
+function _uiSyncAttrs(old, next, skip) {
+  var i, name;
+  for (i = old.attributes.length - 1; i >= 0; i--) {
+    name = old.attributes[i].name;
+    if (name !== skip && !next.hasAttribute(name)) old.removeAttribute(name);
+  }
+  for (i = 0; i < next.attributes.length; i++) {
+    name = next.attributes[i].name;
+    if (name !== skip && old.getAttribute(name) !== next.attributes[i].value) old.setAttribute(name, next.attributes[i].value);
+  }
+}
+function _uiPatchNode(old, next) {
+  if (old.nodeType !== 1) { if (old.nodeValue !== next.nodeValue) old.nodeValue = next.nodeValue; return; }
+  if (_uiTextEntry(old)) {
+    // Text the user typed is never lost to a re-render (R5): a field keeps its live value while
+    // it has focus, or while the state behind it has not changed (same rendered default). An
+    // action that means to clear a field clears it itself.
+    var isArea = old.nodeName === 'TEXTAREA';
+    var oldDefault = isArea ? old.textContent : (old.getAttribute('value') || '');
+    var newDefault = isArea ? next.textContent : (next.getAttribute('value') || '');
+    _uiSyncAttrs(old, next, 'value');
+    if (oldDefault !== newDefault) {
+      if (isArea) old.textContent = newDefault; else old.setAttribute('value', newDefault);
+      if (old !== document.activeElement) old.value = newDefault;
+    }
+    return;
+  }
+  _uiSyncAttrs(old, next);
+  if (old.nodeName === 'INPUT') { old.checked = next.hasAttribute('checked'); return; }
+  _uiMorph(old, next);
+  if (old.nodeName === 'SELECT') {
+    // A select always shows the state (an AI-permission choice that was refused must snap back).
+    var opts = next.querySelectorAll('option'), want = opts.length ? (opts[0].getAttribute('value') != null ? opts[0].getAttribute('value') : opts[0].textContent) : '';
+    for (var i = 0; i < opts.length; i++) if (opts[i].hasAttribute('selected')) { want = opts[i].getAttribute('value') != null ? opts[i].getAttribute('value') : opts[i].textContent; break; }
+    if (old.value !== want) old.value = want;
+  }
+}
+// Makes parent's children match next's children, reusing nodes by key, else by position and tag.
+function _uiMorph(parent, next) {
+  var keyed = {}, cursor = parent.firstChild, kids = Array.prototype.slice.call(next.childNodes);
+  Array.prototype.forEach.call(parent.childNodes, function(n) { var k = _uiKey(n); if (k && !keyed[k]) keyed[k] = n; });
+  kids.forEach(function(nn) {
+    var k = _uiKey(nn), match = null;
+    if (k) {
+      if (keyed[k] && keyed[k].nodeName === nn.nodeName && keyed[k].parentNode === parent) match = keyed[k];
+      delete keyed[k];
+    } else if (cursor && !_uiKey(cursor) && cursor.nodeType === nn.nodeType && cursor.nodeName === nn.nodeName) match = cursor;
+    if (!match) { parent.insertBefore(nn, cursor); return; }
+    if (match === cursor) cursor = cursor.nextSibling;
+    else parent.insertBefore(match, cursor);
+    _uiPatchNode(match, nn);
+  });
+  while (cursor) { var after = cursor.nextSibling; parent.removeChild(cursor); cursor = after; }
+}
+function _uiParse(html) {
+  var t = document.createElement('template');
+  t.innerHTML = html;
+  return t.content;
+}
+function _uiCaret(el) {
+  try { return typeof el.selectionStart === 'number' ? [el.selectionStart, el.selectionEnd] : null; } catch (e) { return null; }
+}
+// Renders html into el (patched in place when keyed), then puts focus where it belongs: on the
+// element an action named with _uiFocusAfter, else back on the element that had it, found again
+// by its focus key with its caret, if the re-render replaced it.
+function _uiRenderInto(el, html, keyed) {
+  if (!el) return;
+  var had = document.activeElement, hadKey = '', caret = null;
+  if (had && had !== document.body && el.contains(had)) { hadKey = _uiFocusKey(had); caret = _uiCaret(had); }
+  if (keyed) _uiMorph(el, _uiParse(html)); else el.innerHTML = html;
+  // A focus request is consumed by the render that draws its target; render() drops any left over.
+  var target = _uiFocusNext ? _uiFindFocusKey(el, _uiFocusNext) : null;
+  if (target) _uiFocusNext = '';
+  if (!target && hadKey && !(document.activeElement && document.activeElement !== document.body && document.contains(document.activeElement))) {
+    target = _uiFindFocusKey(el, hadKey);
+    if (target && caret && target.setSelectionRange) { try { target.focus({ preventScroll: true }); target.setSelectionRange(caret[0], caret[1]); return; } catch (e) {} }
+  }
+  if (target && target !== document.activeElement) { try { target.focus({ preventScroll: true }); } catch (e) {} }
+}
+// The converted views (T1): Library's courses and flashcards (with the card form), Today's
+// home and its review session. Everything else keeps innerHTML for now.
+function _uiKeyedView() {
+  if (S.tab === 'library') return (S.librarySection === 'docs' || S.librarySection === 'cards') && !S.readingDoc && !S.weekView;
+  if (S.tab !== 'study') return false;
+  if (S.weekPractice && S.studyIntent === 'drill') return false;
+  if (S.todayActive || S.todayBuilding) return true;
+  return !S.studyIntent && !(S.mockExam && (S.mockExam.active || S.mockExam.finished));
+}
+
 var _activeAbort = null;
 var _abortTimeout = null;
 function toast(msg) {
@@ -5338,7 +5485,7 @@ function updateMapSize() {
 // RENDER — UPLOAD
 // ════════════════════════════════════════════
 function docRow(d) {
-  return '<div class="doc-row">'
+  return '<div class="doc-row" data-key="doc:' + esc(d.name) + '">'
        + '<div class="doc-main">'
        + '<p class="row-title clip">' + esc(d.name) + '</p>'
        + metaHTML([d.content.length.toLocaleString() + ' characters'])
@@ -5346,7 +5493,7 @@ function docRow(d) {
        + (S.subjects && S.subjects.length ? '<select class="inp inp-compact doc-course" aria-label="Course for ' + esc(d.name) + '"' + _act('assignDocCourse', [d.name], 'change') + '><option value="">No course</option>'
          + S.subjects.map(function(c) { return '<option value="' + esc(c.id) + '"' + (_docCourse(d.name) && _docCourse(d.name).id === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' : '')
        + '<label class="doc-weeks">Weeks / units<input class="inp" aria-label="Weeks for ' + esc(d.name) + '" value="' + esc(_weekLabels(d.weeks).join(', ')) + '" placeholder="Unassigned"' + _act('setDocWeeks', [d.name], 'change') + '></label>'
-       + '<button class="btn bg btn-sm"' + _act('openReader', [d.name]) + '>Read</button>'
+       + '<button class="btn bg btn-sm" data-key="read:' + esc(d.name) + '"' + _act('openReader', [d.name]) + '>Read</button>'
        + '<button class="btn bg btn-sm btn-danger"' + _act('removeDoc', [d.name]) + '>Remove</button>'
        + '</div>';
 }
@@ -6358,7 +6505,7 @@ function renderToday() {
           { r:3, cls:'rb-good',  lbl:'Good'  },
           { r:4, cls:'rb-easy',  lbl:'Easy'  },
         ].map(function(btn) {
-          return '<button class="rating-btn ' + btn.cls + '"' + _act('rateCard', [fc.id, btn.r]) + (duePreviews[btn.r] ? ' aria-label="' + btn.lbl + ', next review ' + esc(duePreviews[btn.r]) + '"' : '') + '>'
+          return '<button class="rating-btn ' + btn.cls + '" data-key="rate-' + btn.r + '"' + _act('rateCard', [fc.id, btn.r]) + (duePreviews[btn.r] ? ' aria-label="' + btn.lbl + ', next review ' + esc(duePreviews[btn.r]) + '"' : '') + '>'
             + '<span class="rb-label">' + btn.lbl + '</span>'
             + (duePreviews[btn.r] ? '<span class="rb-due">' + esc(duePreviews[btn.r]) + '</span>' : '')
             + '</button>';
@@ -6378,7 +6525,7 @@ function renderToday() {
   } else {
     cardHTML = '<section class="card-face" aria-label="Card">'
       + promptHTML(cardMeta, _richText(fc.front))
-      + '<div class="actions"><button class="btn bp" id="today-reveal" onclick="S.todayFlipped=true;render()">Reveal answer</button>'
+      + '<div class="actions"><button class="btn bp" id="today-reveal" onclick="revealTodayCard()">Reveal answer</button>'
       + '<span class="meta">Recall the answer first. Space also reveals.</span></div>'
       + '</section>';
   }
@@ -7016,7 +7163,7 @@ function renderStudyHome() {
   return '<div class="study-heading"><h1 class="ph">Today</h1><p>Choose a purposeful session inside your existing study block.</p></div>'
     + sectionPicker() + '<div class="study-controls">' + sizePicker + '<p>Other modes offer their own scope or session controls. Use AI only where your course permits it.</p></div>'
     + '<section class="card next-action"><p class="eyebrow">Suggested next action</p><h2>' + (selected ? selected[1] : rec.id === 'reload' ? 'Reload Studium first' : 'Prepare your study material') + '</h2><p>' + esc(rec.reason) + '</p>'
-    + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp"' + _act('studyIntent', [rec.id]) + '>' + rec.cta + '</button></section>'
+    + (selected ? '<p class="mode-meta">' + selected[3] + '</p>' : '') + '<button class="btn bp" data-key="next-action"' + _act('studyIntent', [rec.id]) + '>' + rec.cta + '</button></section>'
     + '<details class="mode-chooser"><summary>Choose a different mode · ' + shown.length + ' options</summary><div class="mode-grid">' + modes + '</div></details>'
     + '<details class="mode-chooser"><summary>Archived practice</summary>'
     + (typeof _greHomeBanner === 'function' ? _greHomeBanner() : '')
@@ -11020,6 +11167,7 @@ function pomoStart() {
     S.workDraft.status = 'running'; S.workDraft.run_started_ms = Date.now(); _saveWorkState();
   }
   _pomoClear(); _pomoTimer = setInterval(_pomoTick, 250);
+  if (S.pomoOpen && typeof _uiFocusAfter === 'function') _uiFocusAfter('#pomo-toggle');
   renderPomo();
   return true;
 }
@@ -11164,7 +11312,7 @@ function renderPomo() {
         + (S.workExport.lastError ? ' · ' + esc(S.workExport.lastError) : '') + ' <button class="btn bg btn-sm" onclick="retryPendingWork()">Retry</button></div>'
       : ((S.workLog || []).length ? '<div style="font-family:var(--sans);font-size:13px;color:var(--ok);margin-top:8px">All Worklog sessions exported</div>' : '');
     var timerControls = closeout || (S.pomo.mode === 'focus' && !S.workDraft) ? '' : '<div class="pomo-ctrls">'
-      + '<button class="btn bp" style="min-width:104px" onclick="pomoToggle()">' + (S.pomo.running ? 'Pause' : 'Start') + '</button>'
+      + '<button class="btn bp" id="pomo-toggle" style="min-width:104px" onclick="pomoToggle()">' + (S.pomo.running ? 'Pause' : 'Start') + '</button>'
       + '<button class="btn bg btn-sm" onclick="pomoReset()" title="Reset the timer">Reset</button>'
       + '<button class="btn bg btn-sm" onclick="pomoSkip()" title="Skip to the next interval">Skip</button>'
       + '<button class="btn bg btn-sm" onclick="pomoToggleSound()" title="Toggle sound" aria-pressed="' + (S.pomoCfg.sound ? 'true' : 'false') + '">' + (S.pomoCfg.sound ? 'Sound on' : 'Sound off') + '</button></div>';
@@ -11178,7 +11326,7 @@ function renderPomo() {
       + timerControls + workBlock + exportHealth
       + '<div class="pomo-stats">Today <b class="ink-primary">' + st.todayMin + ' min</b> · ' + st.todaySessions + ' session' + (st.todaySessions === 1 ? '' : 's') + ' &nbsp;·&nbsp; All-time ' + st.totalSessions + ' · ' + (st.totalMin >= 60 ? (st.totalMin / 60).toFixed(1) + ' h' : st.totalMin + ' min') + '</div></div>';
   }
-  el.innerHTML = mini + panel;
+  if (typeof _uiRenderInto === 'function') _uiRenderInto(el, mini + panel, true); else el.innerHTML = mini + panel;
   preserveIds.forEach(function(id) {
     var field = document.getElementById(id);
     if (field && Object.prototype.hasOwnProperty.call(preserved, id)) field.value = preserved[id];
@@ -11247,7 +11395,8 @@ function render() {
   buildNav();
   rebuildTopbar();
   var views = { study:renderStudy, library:renderLibrary, progress:renderProgress, settings:renderSettings };
-  document.getElementById('view').innerHTML = _storageNoticeHtml() + (views[S.tab] || renderStudy)();
+  _uiRenderInto(document.getElementById('view'), _storageNoticeHtml() + (views[S.tab] || renderStudy)(), _uiKeyedView());
+  _uiFocusNext = '';
   renderMathInView();
   // The split drill view needs the wide column; the practice-book canvas draws after layout.
   var viewEl = document.getElementById('view');
@@ -11270,7 +11419,9 @@ function render() {
   // Wire drop zone (inside Library docs section)
   if (S.tab === 'library' && S.librarySection === 'docs') {
     var dz = document.getElementById('drop-zone');
-    if (dz) {
+    // A patched view keeps the same drop zone across renders: wire it once (C25-T1).
+    if (dz && !dz._wired) {
+      dz._wired = true;
       dz.addEventListener('dragover',  function(e) { e.preventDefault(); dz.classList.add('dg'); });
       dz.addEventListener('dragleave', function()  { dz.classList.remove('dg'); });
       dz.addEventListener('drop',      function(e) { e.preventDefault(); dz.classList.remove('dg'); handleFiles(e.dataTransfer.files); });
@@ -11475,7 +11626,11 @@ async function addPaste() {
   var applied = _applyDocImports(S.docs, [{ name: n, content: t, addedAt: now, sourceModified: now }]);
   setDocs(applied.docs);
   var importSaved=await saveDocs();
-  if (importSaved && importSaved.ok) _weekBeginIntake(applied.imported);
+  if (importSaved && importSaved.ok) {
+    _weekBeginIntake(applied.imported);
+    ['paste-name', 'paste-text'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
+    if (typeof _uiFocusAfter === 'function') _uiFocusAfter(S.weekIntake.length ? '#intake-course-0' : '#paste-text');
+  }
   else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.');
   if (applied.notes.length) toast(applied.notes.join(' '));
   render();
@@ -12848,7 +13003,7 @@ function openNewCard(returnWeek) {
   S.newCardReturnWeek = typeof returnWeek === 'string' ? returnWeek : '';
   if (S.newCardDraft && !S.newCardDraft.dirty && !S.newCardDraft.saving) S.newCardDraft=null;
   else if (S.newCardDraft && S.newCardDraft.dirty) toast('Resuming your unfinished card draft. Save or discard it before starting another.');
-  S.newCardOpen = true; render(); var f = document.getElementById('new-front'); if (f) f.focus();
+  S.newCardOpen = true; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front'); render();
 }
 function closeNewCard(discard) {
   if (S.newCardDraft && S.newCardDraft.saving) return;
@@ -12968,7 +13123,7 @@ function submitCardAttempt(cardId, where) {
   if (field) attempt.text = field.value;
   if (!attempt.text.trim()) { toast('Write an attempt first. A short "I do not recall" is an honest attempt.'); return false; }
   attempt.submitted = true;
-  if (where === 'library') S.fcFlipped = true; else S.todayFlipped = true;
+  if (where === 'library') S.fcFlipped = true; else { S.todayFlipped = true; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('rate-3'); }
   if (typeof _activityInteraction === 'function') _activityInteraction({}, 'reveal');
   render();
   return true;
@@ -13033,8 +13188,9 @@ async function saveNewCard() {
   if (S.newCardDraft===draft && JSON.stringify(draft)===submitted) S.newCardDraft=null;
   // From a week view, a saved card (with no edits left pending) closes the form and returns to the week.
   if (S.newCardReturnWeek && !S.newCardDraft) { S.newCardOpen=false; _returnToWeekAfterCard(); render(); toast(draft.weekScope ? 'Card added to this week\'s practice — it is due for review now.' : 'Card added — it is due for review now.'); return; }
+  if (!S.newCardDraft) ['new-front', 'new-back', 'new-note', 'new-locator', 'new-rubric'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front');
   render(); toast('Card added — it is due for review now.');
-  var f = document.getElementById('new-front'); if (f) f.focus();
 }
 
 function deleteCard(id) {
@@ -13260,7 +13416,8 @@ document.addEventListener('DOMContentLoaded', async function() {
   });
   document.addEventListener('keydown', function(e) {
     var tag = (e.target.tagName || '').toLowerCase();
-    var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a' || e.target.isContentEditable || !!(e.target.closest && e.target.closest('.math-rich [tabindex="0"]'));
+    var editing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable || !!(e.target.closest && e.target.closest('.math-rich [tabindex="0"]'));
+    var typing = editing || tag === 'button' || tag === 'a';
 
     if (e.key === 'Escape' && S.attnOpen) { e.preventDefault(); S.attnOpen = false; rebuildTopbar(); return; }
     if (e.key === 'Escape' && S.pomoOpen) { e.preventDefault(); S.pomoOpen = false; renderPomo(); return; }
@@ -13271,8 +13428,16 @@ document.addEventListener('DOMContentLoaded', async function() {
     if (S.tab === 'study' && !typing && S.todayActive) {
       var todayItem = S.todayQ[S.todayIdx];
       if (todayItem && todayItem.type === 'card') {
-        if (e.key === ' ') { e.preventDefault(); if (!S.todayFlipped && _cardRevealAllowed(S.cards.find(function(c) { return c.id === todayItem.id; }), _cardAttemptFor(todayItem.id))) { S.todayFlipped = true; render(); } }
-        else if (S.todayFlipped) {
+        if (e.key === ' ') { e.preventDefault(); if (!S.todayFlipped && _cardRevealAllowed(S.cards.find(function(c) { return c.id === todayItem.id; }), _cardAttemptFor(todayItem.id))) revealTodayCard(); }
+      }
+    }
+    // C25-T1: focus now rests on a rating button after a reveal, so the rating keys work from a
+    // focused button too (a button does nothing with a digit).
+    if (S.tab === 'study' && !editing && S.todayActive) {
+      var rateItem = S.todayQ[S.todayIdx];
+      if (rateItem && rateItem.type === 'card') {
+        if (S.todayFlipped) {
+          var todayItem = rateItem;
           if (e.key === '1') rateCard(todayItem.id, 1);
           else if (e.key === '2') rateCard(todayItem.id, 2);
           else if (e.key === '3') rateCard(todayItem.id, 3);
