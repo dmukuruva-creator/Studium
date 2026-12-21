@@ -188,7 +188,15 @@ input.inp{height:42px}
 .fu{animation:fadeUp .28s ease both}
 @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
 /* Toast */
-#toast{position:fixed;bottom:24px;right:24px;z-index:500;background:var(--bg);border:1px solid var(--control);border-radius:0;padding:10px 16px;font-family:var(--sans);font-size:15px;color:var(--text);max-width:min(320px,calc(100vw - 48px));transition:opacity .12s;display:none}
+#toast{position:fixed;bottom:24px;right:24px;z-index:500;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(360px,calc(100vw - 48px))}
+.toast{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--control);border-radius:0;padding:10px 16px;font-family:var(--sans);font-size:15px;line-height:20px;color:var(--text)}
+.toast-act{flex-shrink:0}
+.ui-saved{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:12px 0;font-family:var(--sans);font-size:15px;line-height:20px;color:var(--text)}
+.ui-check{display:inline-block;width:6px;height:11px;margin:0 4px 3px 2px;border:solid var(--ok);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ui-fail{margin:12px 0;padding:12px 16px;border:1px solid var(--bad);font-family:var(--sans);font-size:15px;line-height:20px;color:var(--text)}
+.ui-fail p{margin:0 0 8px}
+.ui-fail strong{color:var(--bad)}
+[aria-busy="true"]{cursor:progress}
 /* Empty */
 .empty{text-align:center;padding:48px 24px;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);margin-bottom:16px}
 /* No-key warning */
@@ -603,7 +611,7 @@ textarea.inp.ta-s{height:60px;margin-bottom:var(--space-4)}
     <button class="btn bg btn-sm" style="margin-top:14px;font-size:13px" onclick="cancelGeneration()">Cancel</button>
   </div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 
 <script defer src="vendor/katex/katex.min.js"></script>
@@ -839,6 +847,8 @@ const S = {
   activityLog: [], activityPaused: false, activityError: '', storageNotice: '', activityImportNote: '', restoreRouteNote: '', restoreAiNote: '', restoreNotice: '', newCardOpen: false, newCardDraft: null, newCardReturnWeek: '', readingDoc: '', coursesPanelOpen: false,
   analytics: { sessions: [], currentSession: null },
   streak: { count: 0, lastDate: null },
+  uiSaved: null,           // C25-T2: the inline saved check {key, text, actionHTML} (R2)
+  uiFail: null,            // C25-T2: the inline failure state {key, what, safe, todo} (R4)
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
   reviewJournal: [],       // C23-T4: review rows read from IndexedDB at load and appended on each rating; feeds per-course evidence (not a second store)
   cardAttempts: {},        // C23-T3, keyed by card id since the C23 audit (R4): {cardId,text,submitted,assisted,aiUsed,verified} — open attempts on kind/rubric cards (transient)
@@ -3610,7 +3620,8 @@ var UI_ACTIONS = {
   setSubjectExamDate: function(a, el) { setSubjectExamDate(a[0], el.value || null); },
   setFcFilt: function(a) { setFcFilt(a[0]); },
   saveCardEdit: function(a) { saveCardEdit(a[0]); },
-  deleteCard: function(a) { if (confirm('Delete this card?')) deleteCard(a[0]); },
+  // C25-T2 (R3): deleting a card is reversible, so it is undone, not confirmed.
+  deleteCard: function(a) { deleteCard(a[0]); },
   editCardStart: function(a) { editCardStart(a[0]); },
   unsuspendCard: function(a) { unsuspendCard(a[0]); },
   rephraseLeechCard: function(a) { rephraseLeechCard(a[0]); },
@@ -3657,6 +3668,8 @@ var UI_ACTIONS = {
   setCardAttemptFlag: function(a, el) { setCardAttemptFlag(a[0], a[1], el.checked); },
   submitCardAttempt: function(a) { submitCardAttempt(a[0], a[1]); },
   jumpToSection: function(a) { jumpToSection(a[0]); },
+  uiUndo: function(a) { _uiUndoRun(a[0]); },
+  uiRetry: function(a) { _uiRetry(a[0]); },
 };
 // Returns true when an action ran. Capture phase, so an action runs before any inline handler on
 // an ancestor (the card face flips on click; openSourceDoc stops that).
@@ -4416,6 +4429,8 @@ async function rateCard(cardId, ratingNum, opts) {
     var f = lib.fsrs(lib.generatorParameters());
     var fsrsCard = card.fsrs || lib.createEmptyCard();
     var ratingMap = [null, lib.Rating.Again, lib.Rating.Hard, lib.Rating.Good, lib.Rating.Easy];
+    var snapshot = JSON.stringify(card);
+    var sessionBefore = S.todayActive ? { idx: S.todayIdx, q: S.todayQ.slice(), stats: S.todayStats ? JSON.parse(JSON.stringify(S.todayStats)) : null } : null;
     var out = f.next(fsrsCard, new Date(), ratingMap[ratingNum]);
     var ratedCard = null;
     S.cards = S.cards.map(function(c) {
@@ -4433,13 +4448,26 @@ async function rateCard(cardId, ratingNum, opts) {
     // C23 audit R2: the in-memory journal mirrors the durable reviews store, so a row enters it
     // only after its write succeeded; a refused or skipped write leaves the journal unchanged.
     var reviewSaved = false;
-    await Promise.all([
+    var writes = await Promise.all([
       saveCardRow(ratedCard),
       // A rating the card store refuses must not enter the journal either.
       (typeof _idbUnavailable !== 'undefined' && _idbUnavailable.cards ? Promise.resolve() : _dbAddReview(review).then(function() { reviewSaved = true; })).catch(function(error) {
         console.warn('[studium] review event was not saved:', error && error.message);
       }),
     ]);
+    // C25-T2 (R2): a rating the card store refused is not a rating. The card keeps its previous
+    // schedule, the journal row (if one was written) is removed, and the failure says so.
+    var rowSaved = writes[0];
+    if (rowSaved && rowSaved.ok === false) {
+      S.cards = _cardRestoreFromSnapshot(S.cards, snapshot);
+      if (reviewSaved) { try { await _dbDeleteReview(review.id); } catch (e) {} }
+      _uiFail('review', { what: 'This rating was not saved.', safe: 'The card keeps its previous schedule.', todo: 'Retry, or export a backup if the storage warning stays.' },
+        // Retry is the user's own press, so it goes through the control's action, never a model verdict.
+        function() { return UI_ACTIONS.rateCard([cardId, ratingNum]); });
+      render();
+      return false;
+    }
+    if (S.uiFail && S.uiFail.key === 'review') S.uiFail = null;
     if (typeof _activityRecord === 'function') _activityRecord(activityContext, card, {itemKey:'card:'+cardId,grading:'self',assisted:withAttempt ? review.assisted : null});
     if (withAttempt && S.cardAttempts) delete S.cardAttempts[String(cardId)];
     if (reviewSaved && Array.isArray(S.reviewJournal)) S.reviewJournal.push(review);
@@ -4454,6 +4482,10 @@ async function rateCard(cardId, ratingNum, opts) {
     }
     if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; _todayMaybeConsolidate(); if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
     render();
+    // C25-T2 (R3): one undo, for 8 seconds, restores the card's exact previous state.
+    if (typeof _uiUndo === 'function') _uiUndo('Rated ' + ['', 'Again', 'Hard', 'Good', 'Easy'][ratingNum] + '.', function() {
+      return _undoRating({ cardId: cardId, rating: ratingNum, snapshot: snapshot, reviewId: review.id, reviewSaved: reviewSaved, session: sessionBefore });
+    });
     return true;
   } catch(e) {
     toast('Rating error: ' + e.message);
@@ -4508,6 +4540,16 @@ function submitTypedCard(cardId) {
 }
 
 function suspendCard(cardId) {
+  var before = S.cards.find(function(c) { return c.id === cardId; });
+  if (!before) return;
+  var snapshot = JSON.stringify(before), metaBefore = (S.meta.suspendedCards || []).slice();
+  var sessionBefore = S.todayActive ? { idx: S.todayIdx, flipped: S.todayFlipped } : null;
+  if (typeof _uiUndo === 'function') _uiUndo('Card suspended: it leaves review until you resume it.', function() {
+    S.cards = _cardRestoreFromSnapshot(S.cards, snapshot);
+    S.meta.suspendedCards = metaBefore;
+    if (sessionBefore && S.todayActive) { S.todayIdx = sessionBefore.idx; S.todayFlipped = sessionBefore.flipped; }
+    saveCards(); saveMeta(); render(); return true;
+  });
   S.cards = S.cards.map(function(c) { return c.id === cardId ? Object.assign({}, c, { suspended: true }) : c; });
   S.meta.suspendedCards = Array.from(new Set((S.meta.suspendedCards || []).concat([cardId])));
   saveCards();
@@ -5123,7 +5165,6 @@ function hideSpin() {
 }
 function cancelGeneration() { if (_activeAbort) _activeAbort.abort('cancelled'); hideSpin(); render(); }
 
-let _toastTimer;
 var _mathTimers = [];
 var _keyTimers = {};
 var _gradingStream = null;
@@ -5397,14 +5438,166 @@ function _uiKeyedView() {
   return !S.studyIntent && !(S.mockExam && (S.mockExam.active || S.mockExam.finished));
 }
 
+// ════════════════════════════════════════════
+// C25-T2 — RESPONSE PRIMITIVES (DESIGN_LANGUAGE §0.4: R1–R5, R8; §6.4)
+// ════════════════════════════════════════════
+// R1 acknowledge at once: the control that started the work shows it is busy, in place.
+// Returns the function that clears it.
+function _uiBusy(el) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  if (!el || !el.setAttribute) return function() {};
+  var wasDisabled = !!el.disabled;
+  el.setAttribute('aria-busy', 'true'); el.disabled = true;
+  return function() { if (el.removeAttribute) el.removeAttribute('aria-busy'); el.disabled = wasDisabled; };
+}
+// R2 persist before claiming success, and claim it where the action happened: an inline check
+// in the region named by key, drawn by the view (_uiSavedHTML). Call only after the write is
+// durable. actionHTML is the one next step, built by the caller with _act or a constant handler.
+var _uiSavedTimer = null;
+function _uiSaved(key, text, actionHTML) {
+  S.uiSaved = { key: key, text: String(text || 'Saved.'), actionHTML: actionHTML || '' };
+  clearTimeout(_uiSavedTimer);
+  _uiSavedTimer = setTimeout(function() {
+    if (!S.uiSaved || S.uiSaved.key !== key) return;
+    S.uiSaved = null;
+    var el = document.querySelector('[data-key="' + key + '"]');
+    // Leave it while the user is on its button; it goes with the next render instead.
+    if (el && !el.contains(document.activeElement) && el.parentNode) el.parentNode.removeChild(el);
+  }, 8000);
+}
+function _uiSavedHTML(key) {
+  var s = S.uiSaved;
+  if (!s || s.key !== key) return '';
+  return '<p class="ui-saved" data-key="' + esc(key) + '" role="status"><span class="ui-check" aria-hidden="true"></span>'
+    + '<span>' + esc(s.text) + '</span>' + s.actionHTML + '</p>';
+}
+// R4 every failure has a state: what happened, what is safe, what to do, and Retry.
+var _uiRetryFns = {};
+function _uiFail(region, err, retry) {
+  var e = err && typeof err === 'object' && !(err instanceof Error) ? err : { what: String(err && err.message || err || 'That did not work.') };
+  S.uiFail = { key: region, what: e.what || 'That did not work.', safe: e.safe || '', todo: e.todo || '' };
+  if (typeof retry === 'function') _uiRetryFns[region] = retry; else delete _uiRetryFns[region];
+}
+function _uiFailHTML(key) {
+  var f = S.uiFail;
+  if (!f || f.key !== key) return '';
+  return '<div class="ui-fail" data-key="fail-' + esc(key) + '" role="alert"><p><strong>' + esc(f.what) + '</strong>'
+    + (f.safe ? ' ' + esc(f.safe) : '') + (f.todo ? ' ' + esc(f.todo) : '') + '</p>'
+    + (_uiRetryFns[key] ? '<button class="btn bg btn-sm"' + _act('uiRetry', [key]) + '>Retry</button>' : '') + '</div>';
+}
+function _uiRetry(key) {
+  var fn = _uiRetryFns[key];
+  delete _uiRetryFns[key];
+  if (S.uiFail && S.uiFail.key === key) S.uiFail = null;
+  if (fn) return fn();
+}
+// R8 toasts are for background events only: 5 s, or 8 s with an action; at most three; a new one
+// replaces an older one of the same kind; they pause while hovered or focused; and render()
+// clears them when the view changes, so a confirmation never outlives its context (ST-10).
+var _uiToastSeq = 0, _uiToastList = [];
+function _uiToast(msg, opts) {
+  opts = opts || {};
+  var host = document.getElementById('toast');
+  if (!host || !host.appendChild) return 0;
+  var id = ++_uiToastSeq, kind = opts.kind || '';
+  if (kind) _uiToastList.filter(function(t) { return t.kind === kind; }).forEach(function(t) { _uiToastDismiss(t.id); });
+  while (_uiToastList.length >= 3) _uiToastDismiss(_uiToastList[0].id);
+  var el = document.createElement('div');
+  el.className = 'toast';
+  el.setAttribute('data-toast', String(id));
+  el.innerHTML = '<span>' + esc(msg) + '</span>' + (opts.actionHTML || '');
+  host.appendChild(el);
+  var t = { id: id, kind: kind, el: el, left: opts.actionHTML ? 8000 : 5000, timer: null, since: 0 };
+  var start = function() { clearTimeout(t.timer); t.since = Date.now(); t.timer = setTimeout(function() { _uiToastDismiss(id); }, t.left); };
+  var pause = function() { if (!t.timer) return; clearTimeout(t.timer); t.timer = null; t.left = Math.max(1000, t.left - (Date.now() - t.since)); };
+  if (el.addEventListener) {
+    el.addEventListener('mouseenter', pause); el.addEventListener('focusin', pause);
+    el.addEventListener('mouseleave', start); el.addEventListener('focusout', start);
+  }
+  _uiToastList.push(t);
+  start();
+  return id;
+}
+function _uiToastDismiss(id) {
+  var i = _uiToastList.findIndex(function(t) { return t.id === id; });
+  if (i < 0) return;
+  var t = _uiToastList.splice(i, 1)[0];
+  clearTimeout(t.timer);
+  if (t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el);
+  delete _uiUndoFns[id];
+}
+function _uiToastClear() { _uiToastList.slice().forEach(function(t) { _uiToastDismiss(t.id); }); }
+function _uiToastTexts() { return _uiToastList.map(function(t) { return t.el ? t.el.textContent : ''; }); }
+// R3 undo for reversible actions: an 8 s toast whose Undo runs revert exactly once.
+var _uiUndoFns = {};
+function _uiUndo(label, revert) {
+  var id = _uiToastSeq + 1;
+  _uiUndoFns[id] = revert;
+  var got = _uiToast(label, { kind: 'undo', actionHTML: '<button class="btn bg btn-sm toast-act"' + _act('uiUndo', [id]) + '>Undo</button>' });
+  if (got !== id) { delete _uiUndoFns[id]; return 0; }
+  _uiUndoFns[id] = revert;
+  return id;
+}
+function _uiUndoRun(id) {
+  var fn = _uiUndoFns[id];
+  delete _uiUndoFns[id];
+  _uiToastDismiss(id);
+  return fn ? fn() : false;
+}
+// What the view is, for clearing toasts and inline states when it changes.
+var _uiLastView = '';
+function _uiViewKey() {
+  return [S.tab, S.tab === 'library' ? S.librarySection : '', S.tab === 'study' ? (S.studyIntent || '') + (S.todayActive ? ':review' : '') : '', S.readingDoc || '', S.weekView || ''].join('|');
+}
+function _uiViewChanged() {
+  var key = _uiViewKey();
+  if (key === _uiLastView) return false;
+  var first = !_uiLastView;
+  _uiLastView = key;
+  if (first) return false;
+  _uiToastClear(); S.uiSaved = null; S.uiFail = null; _uiRetryFns = {};
+  return true;
+}
+// A rated card is restored from the JSON taken before the rating, so every FSRS field is the
+// same bytes it was (T2: an undone rating restores the FSRS state exactly).
+function _cardRestoreFromSnapshot(cards, snapshot) {
+  var before = JSON.parse(snapshot);
+  return cards.map(function(c) { return c.id === before.id ? before : c; });
+}
+function _dbDeleteReview(id) {
+  return _queueIdbWrite('reviews', function() { return _dbWrite('reviews', function(os) { return [os.delete(id)]; }); });
+}
+async function _undoRating(u) {
+  var rated = S.cards.find(function(c) { return c.id === u.cardId; });
+  S.cards = _cardRestoreFromSnapshot(S.cards, u.snapshot);
+  var restored = S.cards.find(function(c) { return c.id === u.cardId; });
+  var saved;
+  try { saved = await saveCardRow(restored); } catch (e) { saved = { ok: false }; }
+  if (!saved || saved.ok === false) {
+    if (rated) S.cards = S.cards.map(function(c) { return c.id === u.cardId ? rated : c; });
+    _uiFail('review', { what: 'The undo was not saved.', safe: 'The rating stands as recorded.', todo: 'Rate the card again later if you need to.' });
+    render(); return false;
+  }
+  if (u.reviewSaved) {
+    try { await _dbDeleteReview(u.reviewId); } catch (e) {}
+    if (Array.isArray(S.reviewJournal)) S.reviewJournal = S.reviewJournal.filter(function(r) { return r.id !== u.reviewId; });
+  }
+  if (u.session && S.todayActive) {
+    S.todayIdx = u.session.idx; S.todayQ = u.session.q; S.todayStats = u.session.stats; S.todayFlipped = true;
+    if (typeof _uiFocusAfter === 'function') _uiFocusAfter('rate-' + u.rating);
+  }
+  render();
+  return true;
+}
+function reviewNow() {
+  setTab('study');
+  if (S.tab === 'study') startTodaySession(S.studySize || 'standard');
+}
+
 var _activeAbort = null;
 var _abortTimeout = null;
-function toast(msg) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.style.display = 'block'; el.style.opacity = '1';
-  clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => { el.style.opacity = '0'; setTimeout(() => { el.style.display = 'none'; }, 300); }, 5000);
-}
+// Every older call site keeps toast(msg); it is now a background-event toast (R8).
+function toast(msg) { return _uiToast(msg); }
 
 // ════════════════════════════════════════════
 // FORCE LAYOUT
@@ -5729,7 +5922,7 @@ function renderCards() {
   var header = '<div class="surface-head card-heading"><h1 class="ph">Flashcards</h1>'
     + '<div class="row tight"><button class="btn bp" onclick="openNewCard()">New card</button>'
     + (_aiAllowedForScope() && hasKey(getActiveModel().prov) ? '<button class="btn bg" onclick="genCards()">' + (S.cards.length ? 'Regenerate' : 'Generate with AI') + '</button>' : '')
-    + '</div></div>' + (S.newCardOpen ? renderNewCardForm() : '');
+    + '</div></div>' + (typeof _uiSavedHTML === 'function' ? _uiSavedHTML('card-saved') : '') + (S.newCardOpen ? renderNewCardForm() : '');
 
   var filters = scopedAll.length ? '<div class="row fc-filters">'
     + fBtn('all', 'All', eligible.length)
@@ -6530,7 +6723,7 @@ function renderToday() {
       + '</section>';
   }
 
-  return header + progressBar + leechHTML + cardHTML;
+  return header + progressBar + (typeof _uiFailHTML === 'function' ? _uiFailHTML('review') : '') + leechHTML + cardHTML;
 }
 
 function renderStats() {
@@ -11390,6 +11583,7 @@ function rebuildTopbar() {
 
 function render() {
   _activityViewChanged();
+  if (typeof _uiViewChanged === 'function') _uiViewChanged();
   _mathTimers.forEach(clearTimeout); _mathTimers = [];
   updateMapSize();
   buildNav();
@@ -13041,7 +13235,8 @@ function renderNewCardForm() {
     + '<label class="study-label">Task kind<select class="inp" id="new-kind" onchange="updateNewCardPreview()">' + _cardKindOptions(draft.kind || '') + '</select></label></div>'
     + label('Rubric (optional; shown only after your attempt)') + '<textarea class="inp" id="new-rubric" style="height:56px;margin-bottom:8px" oninput="updateNewCardPreview()" placeholder="e.g. States every hypothesis; quantifiers in the right order.">' + esc(draft.rubric || '') + '</textarea>'
     + '<div class="math-rich" id="new-preview" aria-live="polite" style="border:1px dashed var(--hairline);border-radius:8px;padding:10px;margin-bottom:10px;font-size:15px;min-height:40px;color:var(--text-2)">' + (draft.front || draft.back ? '<p><strong>Front:</strong> ' + _mathNormalize(draft.front) + '</p><p style="margin-top:6px"><strong>Back:</strong> ' + _mathNormalize(draft.back) + '</p>' : 'Preview appears here.') + '</div>'
-    + '<div class="row gap-8"><button class="btn bp" onclick="saveNewCard()"' + (draft.saving ? ' disabled' : '') + '>Add card</button><button class="btn bg" onclick="closeNewCard()">Done · keep draft</button><button class="btn bg" onclick="closeNewCard(true)">Discard draft</button></div></div>';
+    + (typeof _uiFailHTML === 'function' ? _uiFailHTML('card-form') : '')
+    + '<div class="row gap-8"><button class="btn bp" id="new-card-add" onclick="saveNewCard()"' + (draft.saving ? ' disabled' : '') + '>Add card</button><button class="btn bg" onclick="closeNewCard()">Done · keep draft</button><button class="btn bg" onclick="closeNewCard(true)">Discard draft</button></div></div>';
 }
 function updateNewCardPreview() {
   if (S.newCardDraft) ['front','back','note','doc','course','locator','kind','rubric'].forEach(function(key){var field=document.getElementById('new-'+key);if(field && S.newCardDraft[key]!==field.value) { S.newCardDraft.dirty=true; S.newCardDraft[key]=field.value; }});
@@ -13176,24 +13371,37 @@ async function saveNewCard() {
   var card = _newSelfCard(draft, Date.now());
   if (_selfCardDuplicate(S.cards, card.front)) { toast('A card with this front already exists.'); return; }
   var submitted=JSON.stringify(draft);
+  var unbusy = typeof _uiBusy === 'function' ? _uiBusy('new-card-add') : function() {};
   S.cards = S.cards.concat([card]); draft.saving=true;
   var saved;
   try { saved=await saveCards(); } catch(e) { saved={ok:false}; }
-  delete draft.saving;
+  delete draft.saving; unbusy();
   if (!saved || !saved.ok) {
     S.cards=S.cards.filter(function(c){return c!==card;});
-    toast('Card could not be saved. Your draft is retained; resolve the storage warning and try again.'); render(); return;
+    if (typeof _uiFail === 'function') { _uiFail('card-form', { what: 'The card was not saved.', safe: 'Your draft is still here.', todo: 'Retry, or resolve the storage warning first.' }, saveNewCard); render(); }
+    else { toast('Card could not be saved. Your draft is retained; resolve the storage warning and try again.'); render(); }
+    return;
   }
+  if (S.uiFail && S.uiFail.key === 'card-form') S.uiFail = null;
   // Keep any edits made while the durable save was in flight.
   if (S.newCardDraft===draft && JSON.stringify(draft)===submitted) S.newCardDraft=null;
   // From a week view, a saved card (with no edits left pending) closes the form and returns to the week.
   if (S.newCardReturnWeek && !S.newCardDraft) { S.newCardOpen=false; _returnToWeekAfterCard(); render(); toast(draft.weekScope ? 'Card added to this week\'s practice — it is due for review now.' : 'Card added — it is due for review now.'); return; }
   if (!S.newCardDraft) ['new-front', 'new-back', 'new-note', 'new-locator', 'new-rubric'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front');
-  render(); toast('Card added — it is due for review now.');
+  if (typeof _uiSaved === 'function') { _uiSaved('card-saved', 'Card added. It is due for review now.', '<button class="btn bg btn-sm" onclick="reviewNow()">Review now</button>'); render(); }
+  else { render(); toast('Card added — it is due for review now.'); }
 }
 
 function deleteCard(id) {
+  var at = S.cards.findIndex(function(c) { return c.id === id; });
+  if (at < 0) return;
+  var removed = S.cards[at];
+  if (typeof _uiUndo === 'function') _uiUndo('Card deleted.', function() {
+    if (S.cards.some(function(c) { return c.id === id; })) return false;
+    S.cards = S.cards.slice(0, at).concat([removed], S.cards.slice(at));
+    saveCards(); render(); return true;
+  });
   S.cards = S.cards.filter(function(c) { return c.id !== id; });
   var filtered = _filteredCards(S.fcFilt);
   if (S.fcIdx >= filtered.length) S.fcIdx = Math.max(0, filtered.length - 1);

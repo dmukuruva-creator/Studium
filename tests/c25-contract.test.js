@@ -181,6 +181,119 @@ const focus = (w) => focusName(w.doc);
     assert(focus(w) === 'k:next-action', 'focus on ' + focus(w));
   });
 
+
+  // ── T2: response primitives R1–R5, R8 ──────────────────────────────────────────────────
+  // Two new cards and a session, the common start for the rating pins.
+  async function reviewing(opts) {
+    const w = await boot(opts);
+    w.run("S.cards = [_newSelfCard({front: 'F1', back: 'B1'}, 101), _newSelfCard({front: 'F2', back: 'B2'}, 102)]; saveCards();");
+    await settle();
+    await w.run("setTab('study'); startTodaySession('standard')"); await settle();
+    w.run('S.todayFlipped = true; render()');
+    return w;
+  }
+  const undoBtn = (w) => w.doc.querySelector('#toast [data-act="uiUndo"]');
+  const undoId = (w) => { assert(undoBtn(w), 'no undo offered'); return JSON.parse(undoBtn(w).getAttribute('data-args'))[0]; };
+
+  // d6a650e: Add card set no busy state; the button stayed live while the write was in flight.
+  await t('T2 R1 _uiBusy: Add card is busy in the same frame as the click', async () => {
+    const w = await boot();
+    w.run("setLibrarySection('cards'); openNewCard()");
+    w.$('#new-front').value = 'q'; w.$('#new-back').value = 'a';
+    const pending = w.run('saveNewCard()');
+    assert(w.$('#new-card-add') && w.$('#new-card-add').getAttribute('aria-busy') === 'true', 'no busy state before the write settled');
+    await pending; await settle();
+    assert(w.$('#new-card-add').getAttribute('aria-busy') === null, 'busy state left on');
+  });
+  // d6a650e: success was a corner toast ("Card added — …"), not a check where the action happened.
+  await t('T2 R2 _uiSaved: a durable card save shows an inline check with the next step', async () => {
+    const w = await boot();
+    w.run("setLibrarySection('cards'); openNewCard()");
+    w.$('#new-front').value = 'q'; w.$('#new-back').value = 'a';
+    await w.run('saveNewCard()'); await settle();
+    const saved = w.key('card-saved');
+    assert(saved && /Card added/.test(saved.textContent), 'no inline check');
+    assert(saved.querySelector('button') && /Review now/.test(saved.textContent), 'no next step');
+  });
+  // d6a650e: a refused card write toasted, and a refused rating still advanced and counted.
+  await t('T2 R2 a rejected IndexedDB write (and no fallback) shows no success', async () => {
+    const w = await reviewing();
+    const before = w.run('JSON.stringify(S.cards.find(function(c){return c.id===101}))');
+    w.fail.idb = true; w.fail.local = true;
+    const ok = await w.run('rateCard(101, 3)'); await settle(40);
+    assert(ok === false, 'rateCard reported success');
+    assert(w.run('JSON.stringify(S.cards.find(function(c){return c.id===101}))') === before, 'card changed after a refused write');
+    assert(!undoBtn(w), 'an undo was offered for a rating that was not saved');
+    assert(w.key('fail-review') && /not saved/.test(w.key('fail-review').textContent), 'no failure state in the review');
+    w.run("setLibrarySection('cards'); openNewCard()");
+    w.$('#new-front').value = 'q3'; w.$('#new-back').value = 'a3';
+    await w.run('saveNewCard()'); await settle(40);
+    assert(!w.key('card-saved') && w.run('S.uiSaved') === null, 'success shown for a refused card save');
+    assert(w.key('fail-card-form'), 'no failure state in the card form');
+  });
+  // d6a650e: there was no undo after rating (ST-8).
+  await t('T2 R3 undo a rating: the card is byte-identical, the journal row is gone, focus is back on the rating', async () => {
+    const w = await reviewing();
+    const before = w.run('JSON.stringify(S.cards.find(function(c){return c.id===101}))');
+    await w.run('rateCard(101, 3)'); await settle(40);
+    assert(w.run('S.reviewJournal.length') === 1 && w.stores.reviews.size === 1, 'rating not recorded');
+    assert(undoBtn(w), 'no undo offered');
+    const id = undoId(w);
+    await w.run('UI_ACTIONS.uiUndo([' + id + '])'); await settle(40);
+    assert(w.run('JSON.stringify(S.cards.find(function(c){return c.id===101}))') === before, 'card not restored exactly');
+    assert(JSON.stringify(w.stores.cards.get('101')) === JSON.stringify(JSON.parse(before)), 'stored card not restored');
+    assert(w.run('S.reviewJournal.length') === 0 && w.stores.reviews.size === 0, 'review row kept');
+    assert(w.run('S.todayIdx') === 0 && w.run('S.todayFlipped') === true, 'session not back on the card');
+    assert(focus(w) === 'k:rate-3', 'focus on ' + focus(w));
+    assert(await w.run('_uiUndoRun(' + id + ')') === false, 'undo ran twice');
+  });
+  await t('T1 focus 8/10 undo → the rating button that was undone', async () => {
+    const w = await reviewing();
+    await w.run('rateCard(101, 2)'); await settle(40);
+    await w.run('UI_ACTIONS.uiUndo([' + undoId(w) + '])'); await settle(40);
+    assert(focus(w) === 'k:rate-2', 'focus on ' + focus(w));
+  });
+  // d6a650e: deleting a card asked confirm() and could not be undone; suspending had no undo.
+  await t('T2 R3 delete card and suspend (archive) each undo exactly once', async () => {
+    const w = await reviewing();
+    const cards = w.run('JSON.stringify(S.cards)');
+    let asked = 0; w.c.confirm = () => { asked++; return true; };
+    w.run("UI_ACTIONS.deleteCard([101])");
+    assert(asked === 0, 'delete still asks for confirmation');
+    assert(w.run('S.cards.length') === 1, 'not deleted');
+    w.run('UI_ACTIONS.uiUndo([' + undoId(w) + '])'); await settle();
+    assert(w.run('JSON.stringify(S.cards)') === cards, 'delete not undone exactly');
+    w.run('suspendCard(102)');
+    assert(w.run('S.cards.find(function(c){return c.id===102}).suspended') === true, 'not suspended');
+    const sid = undoId(w);
+    w.run('UI_ACTIONS.uiUndo([' + sid + '])'); await settle();
+    assert(w.run('JSON.stringify(S.cards)') === cards, 'suspend not undone exactly');
+    assert(w.run('_uiUndoRun(' + sid + ')') === false, 'undo ran twice');
+  });
+  // d6a650e: a failure was a toast with no state and no retry.
+  await t('T2 R4 _uiFail: what happened, what is safe, and a Retry that runs again', async () => {
+    const w = await boot();
+    w.run("setLibrarySection('cards'); openNewCard(); var __n = 0; _uiFail('card-form', { what: 'The card was not saved.', safe: 'Your draft is still here.', todo: 'Retry.' }, function() { __n++; }); render();");
+    const box = w.key('fail-card-form');
+    assert(box && /not saved/.test(box.textContent) && /draft is still here/.test(box.textContent), 'failure state incomplete');
+    const retry = box.querySelector('[data-act="uiRetry"]');
+    assert(retry, 'no Retry');
+    w.run('UI_ACTIONS.uiRetry(' + retry.getAttribute('data-args') + ')');
+    assert(w.run('__n') === 1 && w.run('S.uiFail') === null, 'Retry did not run once and clear the state');
+  });
+  // d6a650e: one toast slot, 5 s for everything, and it outlived the view (ST-10).
+  await t('T2 R8 toasts: 5 s or 8 s with an action, at most three, none survive a view change', async () => {
+    const w = await boot();
+    w.run("toast('one'); toast('two'); toast('three'); toast('four');");
+    assert(w.doc.querySelectorAll('#toast .toast').length === 3, 'more than three toasts');
+    assert(w.run('_uiToastTexts().join()') === 'two,three,four', 'oldest not dropped first');
+    assert(w.run('_uiToastList[0].left') === 5000, 'plain toast is not 5 s');
+    w.run("_uiUndo('Undo me.', function() {})");
+    assert(w.run('_uiToastList[_uiToastList.length - 1].left') === 8000, 'action toast is not 8 s');
+    w.run("setTab('library')");
+    assert(w.doc.querySelectorAll('#toast .toast').length === 0, 'a toast survived the view change');
+  });
+
   console.log('c25-contract.test.js: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

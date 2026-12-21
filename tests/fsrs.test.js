@@ -221,5 +221,27 @@ ok('stability never goes non-positive', (function () {
   return true;
 })(), 'stability hit zero or below under an alternating schedule');
 
+// C25-T2: an undone rating restores the card's FSRS state exactly. rateCard keeps the card's JSON
+// from before the rating and _cardRestoreFromSnapshot puts it back; every FSRS field must come
+// back as the same bytes, for a new card and for a reviewed one with a lapse. (d6a650e: there was
+// no undo and no _cardRestoreFromSnapshot.)
+(function () {
+  let restore;
+  try { restore = new Function(require('./_grab').grab('_cardRestoreFromSnapshot') + '\nreturn _cardRestoreFromSnapshot;')(); }
+  catch (e) { ok('C25-T2 an undone rating restores the FSRS fields byte-for-byte', false, e.message); return; }
+  const at = new Date('2026-03-01T09:00:00Z');
+  let reviewed = L.createEmptyCard(at);
+  reviewed = f.next(reviewed, at, R.Good).card;
+  reviewed = f.next(reviewed, new Date(reviewed.due), R.Again).card;
+  [['a new card', { id: 1, front: 'q', fsrs: L.createEmptyCard(at) }], ['a lapsed card', { id: 2, front: 'p', fsrs: reviewed }]].forEach(function (pair) {
+    const card = pair[1], before = JSON.stringify(card);
+    const rated = Object.assign({}, card, { fsrs: f.next(card.fsrs, new Date(card.fsrs.due), R.Easy).card, introducedAt: 'x' });
+    const back = restore([{ id: 9 }, rated], before).find(function (c) { return c.id === card.id; });
+    ok('C25-T2 undo restores ' + pair[0] + ' byte-for-byte', JSON.stringify(back) === before && JSON.stringify(back.fsrs) === JSON.stringify(card.fsrs),
+      JSON.stringify(back.fsrs) + ' vs ' + JSON.stringify(card.fsrs));
+    ok('C25-T2 the rating changed ' + pair[0] + ' before the undo', JSON.stringify(rated.fsrs) !== JSON.stringify(card.fsrs));
+  });
+})();
+
 console.log('\nfsrs.test.js: ' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);
