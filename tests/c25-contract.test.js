@@ -540,6 +540,58 @@ const focus = (w) => focusName(w.doc);
     assert(w.run('S.streak.count') === 9 && JSON.parse(w.local.get('sd_streak')).count === 9, 'streak not restored: ' + w.run('JSON.stringify(S.streak)'));
   });
 
+  // ── T7: context defaults ──────────────────────────────────────────────────────────────────
+  async function pasteNote(w, title, text) {
+    w.run("setTab('library'); setLibrarySection('docs')");
+    w.$('#paste-name').value = title; w.$('#paste-text').value = text;
+    await w.run('addPaste()'); await settle(40);
+  }
+  const docCourse = (w, name) => w.run('(_docCourse(' + JSON.stringify(name) + ') || {}).name || ""');
+  // d6a650e: every paste needed a title and then an organise step, even with one course (ST-2).
+  await t('T7 with exactly one course, a paste (title optional) is filed there and organise is skipped', async () => {
+    const w = await boot();
+    w.run("setTab('library')"); w.$('#course-name').value = 'CHEM 52'; w.run('createCourse()');
+    await pasteNote(w, '', 'Le Chatelier principle\nA system at equilibrium shifts to oppose a change.');
+    assert(w.run('S.docs.length') === 1 && w.run('S.docs[0].name') === 'Le Chatelier principle', 'title not taken from the first line: ' + w.run('JSON.stringify(S.docs.map(function(d){return d.name}))'));
+    assert(docCourse(w, 'Le Chatelier principle') === 'CHEM 52', 'not filed in the only course');
+    assert(w.run('S.weekIntake.length') === 0 && !w.doc.querySelector('[aria-label="Confirm course and week"]'), 'organise step shown');
+    const saved = w.key('paste-saved');
+    assert(saved && /Saved to CHEM 52/.test(saved.textContent) && w.key('paste-saved-make'), 'no inline saved state with Make a card');
+  });
+  await t('T7 with two courses, the selected course is the default; with none selected, organise stays', async () => {
+    const w = await boot();
+    w.run("setTab('library')");
+    ['CHEM 52', 'MATH 71'].forEach((n) => { w.$('#course-name').value = n; w.run('createCourse()'); });
+    w.run("S.sectionScope = 'subj:' + S.subjects[1].id");
+    await pasteNote(w, 'Groups', 'A group is a set with an associative operation.');
+    assert(docCourse(w, 'Groups') === 'MATH 71' && w.run('S.weekIntake.length') === 0, 'selected course not used: ' + docCourse(w, 'Groups'));
+    w.run("S.sectionScope = 'all'");
+    await pasteNote(w, 'Unfiled', 'Something general.');
+    assert(docCourse(w, 'Unfiled') === '' && w.run('S.weekIntake.length') === 1, 'ambiguous import was filed without asking');
+    // The organise step is still available for a filed import.
+    w.run("UI_ACTIONS.reorganiseDocs([['Groups']])");
+    assert(w.run('S.weekIntake.length') === 1 && w.run('S.weekIntake[0].name') === 'Groups', 'no way to change course or week');
+  });
+  // d6a650e: a card started from a document opened blank (no source, no course) (ST-4).
+  await t('T7 a card made from an open document defaults its source and course', async () => {
+    const w = await boot();
+    w.run("setTab('library')"); w.$('#course-name').value = 'CHEM 52'; w.run('createCourse()');
+    w.$('#course-name').value = 'MATH 71'; w.run('createCourse()');
+    w.run("S.sectionScope = 'subj:' + S.subjects[0].id");
+    await pasteNote(w, 'Equilibrium', 'Le Chatelier.');
+    w.run("S.sectionScope = 'all'; openReader('Equilibrium')");
+    const btn = w.key('reader-card');
+    assert(btn && btn.getAttribute('data-act') === 'makeCardFrom', 'no Make a card in the reader');
+    w.run('UI_ACTIONS.makeCardFrom(' + btn.getAttribute('data-args') + ')');
+    assert(w.$('#new-doc') && w.$('#new-doc').value === 'Equilibrium', 'source not defaulted: ' + (w.$('#new-doc') || {}).value);
+    assert(w.$('#new-course').value === w.run('S.subjects[0].id'), 'course not defaulted');
+    assert(focus(w) === '#new-front', 'focus on ' + focus(w));
+    w.$('#new-front').value = 'State Le Chatelier.'; w.$('#new-back').value = 'Shifts to oppose a change.';
+    await w.run('saveNewCard()'); await settle(40);
+    const card = w.run('JSON.stringify(S.cards[S.cards.length - 1])');
+    assert(JSON.parse(card).sourceDoc === 'Equilibrium' && JSON.parse(card).courseId === w.run('S.subjects[0].id'), 'saved card lost its defaults: ' + card);
+  });
+
   console.log('c25-contract.test.js: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

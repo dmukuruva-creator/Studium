@@ -2101,8 +2101,58 @@ function renderWeekIntake() {
       + '<label>Weeks / units <input class="inp" value="' + esc(row.weeks) + '" placeholder="3, 4 or Unit 2"' + _act('weekIntakeWeeks', [i], 'input') + '></label></div></div>';
     }).join('') + '<div class="row gap-8"><button class="btn bp" onclick="confirmWeekIntake()">Confirm organization</button><button class="btn bg" onclick="S.weekIntake=[];render()">Later · keep imports</button></div></section>';
 }
-async function confirmWeekIntake() {
-  if (_protectedStoreNames('docs').length || _localRestoreProtected('sd_subjects')) { toast('Reload before organizing these protected documents.'); return; }
+// C25-T7 (P1; ST-2): the course an import belongs to when the context says so: the open week's
+// course, the course chosen as the study scope, or the only course there is. null otherwise.
+function _importDefaultCourse() {
+  var subjects = typeof activeSubjects === 'function' ? activeSubjects() : (S.subjects || []);
+  var id = '';
+  if (S.weekView && String(S.weekView).indexOf('wk:') === 0) id = _weekScopeInfo(S.weekView).courseId;
+  else if (S.sectionScope && String(S.sectionScope).indexOf('subj:') === 0) id = S.sectionScope.slice(5);
+  var c = id ? subjects.find(function(x) { return x.id === id; }) : null;
+  return c || (subjects.length === 1 ? subjects[0] : null);
+}
+// After an import is saved: when one course is the obvious home for every imported document,
+// file them there at once and say so in place; otherwise show the organise step as before.
+async function _intakeOrApply(names) {
+  _weekBeginIntake(names);
+  var c = _importDefaultCourse();
+  if (!c || !S.weekIntake.length || !S.weekIntake.every(function(row) { return !row.course || row.course === c.id; })) {
+    if (typeof _uiFocusAfter === 'function') _uiFocusAfter(S.weekIntake.length ? '#intake-course-0' : '#paste-text');
+    return false;
+  }
+  S.weekIntake.forEach(function(row) { row.course = c.id; });
+  var rows = S.weekIntake.slice();
+  if (!(await _saveIntakeRows())) return false;
+  var first = rows[0].name;
+  if (typeof _uiSaved === 'function') _uiSaved('paste-saved', (rows.length === 1 ? 'Saved to ' : rows.length + ' documents saved to ') + c.name + '.',
+    '<button class="btn bp btn-sm" data-key="paste-saved-make"' + _act('makeCardFrom', [first]) + '>Make a card</button>'
+    + '<button class="btn bg btn-sm"' + _act('reorganiseDocs', [rows.map(function(r) { return r.name; })]) + '>Change course or week</button>');
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('paste-saved-make');
+  return true;
+}
+// The organise step, on demand, for documents already filed.
+function reorganiseDocs(names) {
+  S.uiSaved = null;
+  _weekBeginIntake((names || []).filter(function(n) { return S.docs.some(function(d) { return d.name === n; }); }));
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#intake-course-0');
+  render();
+}
+// C25-T7 (ST-4): a card made from a document starts with that document and its course.
+function makeCardFrom(docName) {
+  if (_cardsProtectedToast()) return;
+  var d = S.docs.find(function(x) { return x.name === docName; });
+  if (!d) return;
+  if (S.newCardDraft && S.newCardDraft.dirty) { toast('Resuming your unfinished card draft. Save or discard it before starting another.'); }
+  else {
+    var c = _docCourse(docName);
+    S.newCardDraft = { dirty: false, front: '', back: '', note: '', kind: '', rubric: '', doc: docName, course: c ? c.id : '', locator: '', section: '', weekScope: '' };
+  }
+  S.uiSaved = null; S.readingDoc = ''; S.weekView = ''; S.tab = 'library'; S.librarySection = 'cards';
+  S.newCardReturnWeek = ''; S.newCardOpen = true;
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front');
+  render();
+}
+async function _saveIntakeRows() {
   S.weekIntake.forEach(function(row) {
     var d = S.docs.find(function(x) { return x.name === row.name; }); if (!d) return;
     d.weeks = _weekLabels(row.weeks);
@@ -2112,9 +2162,15 @@ async function confirmWeekIntake() {
   });
   bumpDocsVersion(); var coursesSaved=saveSubjects();
   var saved = await saveDocs();
-  if (coursesSaved===false || !saved || !saved.ok) { toast('The organisation was not fully saved. Keep this page open: what you chose is still here. Resolve the storage notice at the top, then confirm again.'); render(); return; }
+  if (coursesSaved===false || !saved || !saved.ok) { toast('The organisation was not fully saved. Keep this page open: what you chose is still here. Resolve the storage notice at the top, then confirm again.'); render(); return false; }
+  S.weekIntake = [];
+  return true;
+}
+async function confirmWeekIntake() {
+  if (_protectedStoreNames('docs').length || _localRestoreProtected('sd_subjects')) { toast('Reload before organizing these protected documents.'); return; }
   var first = S.weekIntake[0] && S.weekIntake[0].name;
-  S.weekIntake = []; if (first && typeof _uiFocusAfter === 'function') _uiFocusAfter('read:' + first);
+  if (!(await _saveIntakeRows())) return;
+  if (first && typeof _uiFocusAfter === 'function') _uiFocusAfter('read:' + first);
   toast('Course and week saved.'); render();
 }
 async function setDocWeeks(name, value) {
@@ -3750,6 +3806,8 @@ var UI_ACTIONS = {
   submitCardAttempt: function(a) { submitCardAttempt(a[0], a[1]); },
   jumpToSection: function(a) { jumpToSection(a[0]); },
   uiUndo: function(a) { _uiUndoRun(a[0]); },
+  makeCardFrom: function(a) { makeCardFrom(a[0]); },
+  reorganiseDocs: function(a) { reorganiseDocs(a[0]); },
   // C25-T6: the summary's one learning act.
   summaryNext: function(a) {
     endTodaySession();
@@ -5866,7 +5924,8 @@ function renderReader(doc) {
   }).join('');
   return '<button class="btn bg btn-sm back-link" onclick="closeReader()">&#x2190; Library</button>'
     + '<div class="surface-head"><div><h1 class="ph clip-wrap">' + esc(doc.name) + '</h1>'
-    + metaHTML([course ? _courseChip(course) : 'No course', course && course.ai === 'allowed' ? 'AI allowed' : 'manual only', 'read-only']) + '</div></div>'
+    + metaHTML([course ? _courseChip(course) : 'No course', course && course.ai === 'allowed' ? 'AI allowed' : 'manual only', 'read-only']) + '</div>'
+    + '<button class="btn bg btn-sm" data-key="reader-card"' + _act('makeCardFrom', [doc.name]) + '>Make a card</button></div>'
     + toc + body;
 }
 function renderCoursesPanel() {
@@ -5940,9 +5999,10 @@ function renderUpload() {
     + '<input type="file" id="file-inp" multiple accept=".txt,.md,.pdf,.tex" hidden onchange="handleFiles(this.files)">'
     + '<div class="card">'
     + '<label class="sh" for="paste-text">Paste text</label>'
-    + '<input class="inp stack" id="paste-name" placeholder="Document title&hellip;" aria-label="Document title">'
+    + '<input class="inp stack" id="paste-name" placeholder="Title (optional: the first line is used)" aria-label="Document title, optional">'
     + '<textarea class="inp stack paste-area" id="paste-text" placeholder="Paste notes, exercises, or study material&hellip;"></textarea>'
     + '<button class="btn bp" onclick="addPaste()">Add to Library</button>'
+    + (typeof _uiSavedHTML === 'function' ? _uiSavedHTML('paste-saved') : '')
     + '</div>'
     + renderWeekIntake()
     + (S.docs.length
@@ -12036,21 +12096,26 @@ function removeDoc(name) {
   render();
 }
 
+function _titleFromText(text) {
+  var line = String(text || '').split('\n').map(function(l) { return l.replace(/^[#>*\-\s]+/, '').trim(); }).find(Boolean) || 'Pasted notes';
+  return line.length > 60 ? line.slice(0, 57).replace(/\s+\S*$/, '') + '…' : line;
+}
 async function addPaste() {
   if (typeof _protectedStoreNames === 'function' && _protectedStoreNames('docs').length) {
     toast('Documents are protected until Studium reloads, so a pasted document would not be kept — see the notice at the top.'); return;
   }
   var n = (document.getElementById('paste-name').value || '').trim();
   var t = (document.getElementById('paste-text').value || '').trim();
-  if (!n || !t) { toast('Please enter both a title and some text.'); return; }
+  if (!t) { toast('Paste some text first. A title is optional.'); return; }
+  // C25-T7: the title is optional; without one the first line names the document.
+  if (!n) n = _titleFromText(t);
   var now = Date.now();
   var applied = _applyDocImports(S.docs, [{ name: n, content: t, addedAt: now, sourceModified: now }]);
   setDocs(applied.docs);
   var importSaved=await saveDocs();
   if (importSaved && importSaved.ok) {
-    _weekBeginIntake(applied.imported);
     ['paste-name', 'paste-text'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
-    if (typeof _uiFocusAfter === 'function') _uiFocusAfter(S.weekIntake.length ? '#intake-course-0' : '#paste-text');
+    if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported);
   }
   else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.');
   if (applied.notes.length) toast(applied.notes.join(' '));
@@ -12393,7 +12458,7 @@ async function handleFiles(files) {
   var importSaved=await saveDocs();
   _recordExtractWarnings(warnings);
   // One toast, so a later one cannot hide an earlier one: a storage failure outranks the summary.
-  if (importSaved && importSaved.ok) { _weekBeginIntake(applied.imported); toast(_importSummary(applied.imported.length, poorPages, applied.notes)); }
+  if (importSaved && importSaved.ok) { if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported); toast(_importSummary(applied.imported.length, poorPages, applied.notes)); }
   else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.' + (applied.notes.length ? ' ' + applied.notes.join(' ') : ''));
   render();
 }
