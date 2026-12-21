@@ -336,6 +336,7 @@ input.inp{height:42px}
 .progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0}.progress-data {border-top:1px solid var(--hairline);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--text)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--accent);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
 @media(max-width:600px){#content{padding:18px 14px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
 .segmented-chooser{display:inline-flex;margin:12px auto 0;border:1px solid var(--control);border-radius:4px;overflow:hidden}.segment-btn{border:0;border-right:1px solid var(--control);padding:7px 16px;background:transparent;color:var(--text-2);font:600 13px var(--sans);cursor:pointer}.segment-btn:last-child{border-right:0}.segment-btn.active{background:var(--surface);color:var(--text);position:relative}.segment-btn.active:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent)}
+.reader-compose{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.85fr);gap:18px;align-items:start}.reader-compose>.reader-note,.reader-compose>.reader-form{min-width:0}@media(max-width:900px){.reader-compose{grid-template-columns:1fr}}
 .today-course-groups{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:10px}.today-course-group{display:inline-flex;align-items:center;gap:6px;border-left:2px solid var(--course,var(--control));padding:3px 8px;font:400 13px var(--sans);color:var(--text-2)}
 /* C16 rework — one themed chevron for every dropdown, same inset as the text */
 :root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2353524E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ADABA4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
@@ -916,7 +917,7 @@ const S = {
   uiSaved: null,           // C25-T2: the inline saved check {key, text, actionHTML} (R2)
   uiFail: null,            // C25-T2: the inline failure state {key, what, safe, todo} (R4)
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
-  reviewSuspended: false, todayItemStartedAt: 0,
+  reviewSuspended: false, todayItemStartedAt: 0, firstUsePending: false,
   reviewJournal: [],       // C23-T4: review rows read from IndexedDB at load and appended on each rating; feeds per-course evidence (not a second store)
   cardAttempts: {},        // C23-T3, keyed by card id since the C23 audit (R4): {cardId,text,submitted,assisted,aiUsed,verified} — open attempts on kind/rubric cards (transient)
   todayAns: '', todayResult: null, todayGrading: null, todayBuilding: false, todayNotice: '',
@@ -2153,8 +2154,9 @@ function reorganiseDocs(names) {
   render();
 }
 // C25-T7 (ST-4): a card made from a document starts with that document and its course.
-function makeCardFrom(docName) {
+function makeCardFrom(docName, firstUse) {
   if (_cardsProtectedToast()) return;
+  if (!firstUse) S.firstUsePending = false;
   var d = S.docs.find(function(x) { return x.name === docName; });
   if (!d) return;
   if (S.newCardDraft && S.newCardDraft.dirty) { toast('Resuming your unfinished card draft. Save or discard it before starting another.'); }
@@ -2162,7 +2164,7 @@ function makeCardFrom(docName) {
     var c = _docCourse(docName);
     S.newCardDraft = { dirty: false, front: '', back: '', note: '', kind: '', rubric: '', doc: docName, course: c ? c.id : '', locator: '', section: '', weekScope: '', fromDoc: true };
   }
-  S.uiSaved = null; S.readingDoc = ''; S.weekView = ''; S.tab = 'library'; S.librarySection = 'cards';
+  S.uiSaved = null; S.readingDoc = docName; S.weekView = ''; S.tab = 'library'; S.librarySection = 'docs';
   S.newCardReturnWeek = ''; S.newCardOpen = true;
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front');
   render();
@@ -2228,6 +2230,7 @@ function renderWeekView() {
   var count = _weekQuestions(S.weekView).length;
   var allowed = _aiAllowedForDocs(info.docNames);
   return '<button class="btn bg btn-sm" onclick="S.weekView=\'\';render()">← Courses</button><h1 class="ph mt-16">' + esc(info.label) + '</h1>'
+    + (typeof _uiSavedHTML === 'function' ? _uiSavedHTML('week-card-saved') : '')
     + '<p class="mode-meta">' + (rows.length-gaps.length) + ' of ' + rows.length + ' sections have practice · ' + gaps.length + ' gaps. Saved material is not a measure of mastery.</p>'
     + (gaps.length ? '<p class="mode-meta">Needs material: ' + gaps.map(function(r) { return esc(r.section.doc+' / '+r.section.path) + ' <button class="btn bg btn-sm"' + _act('writeWeekCard', [r.section.id]) + '>Write card</button>'; }).join(' · ') + '</p>' : '')
     + '<div class="row" style="gap:8px;flex-wrap:wrap;margin:14px 0"><button class="btn bp" onclick="startWeekPractice()"' + (count ? '' : ' disabled') + '>Practice saved material (' + count + ')</button>'
@@ -4862,7 +4865,7 @@ function endTodaySession() {
   if (typeof activityEnd === 'function') activityEnd(S.todayIdx >= S.todayQ.length ? 'completed' : 'interrupted');
   S.todayActive = false; S.reviewSuspended = false; S.todayItemStartedAt = 0; S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false;
   S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayStats = null; S.todayNotice = '';
-  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('next-action');
+  if (typeof _uiFocusAfter === 'function') _uiFocusAfter('today-continue');
   render();
 }
 // C25-T1: the reveal moves focus to Good, as Anki does; 1–4 still rate from there.
@@ -6057,6 +6060,7 @@ async function acceptCourseSuggestion(docName) {
     }
   }
   course.docNames = course.docNames || []; if (course.docNames.indexOf(docName) < 0) course.docNames.push(docName);
+  if (S.firstUsePending && S.newCardDraft && S.newCardDraft.doc === docName) S.newCardDraft.course = course.id;
   var coursesSaved = saveSubjects(), docsSaved = await saveDocs();
   if (coursesSaved === false || !docsSaved || !docsSaved.ok) { course.docNames = course.docNames.filter(function(n) { return n !== docName; }); if (created) S.subjects = (S.subjects || []).filter(function(c) { return c !== course; }); toast('Course suggestion was not saved. The note remains manual only.'); }
   render();
@@ -6077,8 +6081,8 @@ function renderReader(doc) {
   return '<button class="btn bg btn-sm back-link" onclick="closeReader()">&#x2190; Library</button>'
     + '<div class="surface-head"><div><h1 class="ph clip-wrap">' + esc(doc.name) + '</h1>'
     + metaHTML([course ? _courseChip(course) : 'No course', course && course.ai === 'allowed' ? 'AI allowed' : 'manual only', 'read-only']) + '</div>'
-    + '<button class="btn bg btn-sm" data-key="reader-card"' + _act('makeCardFrom', [doc.name]) + '>Make a card</button></div>'
-    + suggestHTML + toc + body;
+    + (S.newCardOpen ? '<button class="btn bg btn-sm" onclick="closeNewCard()">Close card composer</button>' : '<button class="btn bg btn-sm" data-key="reader-card"' + _act('makeCardFrom', [doc.name]) + '>Make a card</button>') + '</div>'
+    + suggestHTML + (S.newCardOpen ? '<div class="reader-compose"><div class="reader-note">' + toc + body + '</div><aside class="reader-form"><h2 class="sh">Make a card</h2>' + renderNewCardForm() + _uiSavedHTML('card-saved') + '</aside></div>' : toc + body);
 }
 function renderCoursesPanel() {
   var rows = (S.subjects || []).map(function(c) {
@@ -6894,6 +6898,13 @@ function suggestCoursesLocally() {
   else toast('No unambiguous course matches. Choose a course for each note.');
   render();
 }
+function _todayOtherModesHTML() {
+  var modes = studyModeDefinitions().filter(function(d) { return d[0] !== 'review'; }).map(function(d) {
+    var available = studyModeAvailable(d[0]);
+    return '<article class="card mode-card"><h3>' + d[1] + '</h3><p>' + d[2] + '</p><button class="btn bg btn-sm"' + (available ? _act('studyIntent', [d[0]]) : ' disabled') + '>' + (available ? 'Open ' + d[1].toLowerCase() : studyModeUnavailableReason(d[0])) + '</button></article>';
+  }).join('');
+  return '<details class="mode-chooser"><summary>Other study modes</summary><div class="mode-grid">' + modes + '</div></details>';
+}
 function renderToday() {
   var plan = examSchedulePlan();
   var scopedCards = _cardsForScope();
@@ -6984,7 +6995,7 @@ function renderToday() {
       var continueText = dueCount ? 'Continue: ' + dueCount + ' card' + (dueCount === 1 ? '' : 's') + ' due · ' + estimate
         : 'Continue: ' + newCount + ' new card' + (newCount === 1 ? '' : 's') + ' · ' + estimate;
       startArea = '<div class="today-start" style="margin-bottom:20px">'
-        + '<button id="today-continue" class="btn bp" style="padding:14px 28px;font-size:16px" onclick="startTodaySession(S.studySize||\'standard\')">' + esc(continueText) + '</button>'
+        + '<button id="today-continue" data-key="today-continue" class="btn bp" style="padding:14px 28px;font-size:16px" onclick="startTodaySession(S.studySize||\'standard\')">' + esc(continueText) + '</button>'
         + (courseGroups ? '<div class="today-course-groups" aria-label="Cards due by course">' + courseGroups + '</div>' : '')
         + (sessionDesc ? '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin-top:8px">' + esc(sessionDesc) + '</p>' : '')
         + '<div class="segmented-chooser" role="group" aria-label="Session length">'
@@ -6998,11 +7009,11 @@ function renderToday() {
       startArea = '<div style="text-align:center;padding:32px 0">'
         + '<p style="font-family:var(--sans);font-size:22px;font-weight:700;color:var(--accent);margin-bottom:8px">All caught up</p>'
         + '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin-bottom:16px">No cards due · no weak topics</p>'
-        + '<button class="btn bg" onclick="setLibrarySection(\'cards\')">Generate more cards</button>'
+        + '<button id="today-continue" data-key="today-continue" class="btn bg" onclick="setLibrarySection(\'cards\')">Generate more cards</button>'
         + '</div>';
     }
 
-    return header + startArea + countdown + readinessHTML + statsGrid + weakStr + noCards;
+    return header + startArea + countdown + readinessHTML + statsGrid + weakStr + noCards + _todayOtherModesHTML();
   }
 
   // ── Session active ─────────────────────────────────────────────────────
@@ -7692,7 +7703,7 @@ function renderStudy() {
   if (S.studyIntent === 'drill') return renderDrill();
   if (S.studyIntent === 'quant') return renderQuant();
   if (S.studyIntent === 'gre') return renderGRE();
-  return renderStudyHome();
+  return renderToday();
 }
 
 // C24-T1: the study-mode buttons name their intent in data-args (see UI_ACTIONS.studyIntent)
@@ -12379,7 +12390,7 @@ async function addPaste() {
   if (importSaved && importSaved.ok) {
     ['paste-name', 'paste-text'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
     if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported);
-    if (firstUse && applied.imported.length) { S.tab = 'library'; S.librarySection = 'docs'; S.readingDoc = applied.imported[0]; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('reader-card'); }
+    if (firstUse && applied.imported.length) { S.firstUsePending = true; if (typeof makeCardFrom === 'function') makeCardFrom(applied.imported[0], true); else { S.tab='library'; S.librarySection='docs'; S.readingDoc=applied.imported[0]; } }
   }
   else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.');
   if (applied.notes.length) toast(applied.notes.join(' '));
@@ -12723,7 +12734,7 @@ async function handleFiles(files) {
   var importSaved=await saveDocs();
   _recordExtractWarnings(warnings);
   // One toast, so a later one cannot hide an earlier one: a storage failure outranks the summary.
-  if (importSaved && importSaved.ok) { if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported); if (firstUse && applied.imported.length) { S.tab = 'library'; S.librarySection = 'docs'; S.readingDoc = applied.imported[0]; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('reader-card'); } toast(_importSummary(applied.imported.length, poorPages, applied.notes)); }
+  if (importSaved && importSaved.ok) { if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported); if (firstUse && applied.imported.length) { S.firstUsePending = true; if (typeof makeCardFrom === 'function') makeCardFrom(applied.imported[0], true); else { S.tab='library'; S.librarySection='docs'; S.readingDoc=applied.imported[0]; } } toast(_importSummary(applied.imported.length, poorPages, applied.notes)); }
   else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.' + (applied.notes.length ? ' ' + applied.notes.join(' ') : ''));
   render();
 }
@@ -13754,7 +13765,7 @@ function openNewCard(returnWeek) {
   S.newCardReturnWeek = typeof returnWeek === 'string' ? returnWeek : '';
   if (S.newCardDraft && !S.newCardDraft.dirty && !S.newCardDraft.saving) S.newCardDraft=null;
   else if (S.newCardDraft && S.newCardDraft.dirty) toast('Resuming your unfinished card draft. Save or discard it before starting another.');
-  S.newCardOpen = true; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front'); render();
+  S.firstUsePending = false; S.newCardOpen = true; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front'); render();
 }
 function closeNewCard(discard) {
   if (S.newCardDraft && S.newCardDraft.saving) return;
@@ -13779,8 +13790,8 @@ function renderNewCardForm() {
   var courseOpts = '<option value="">No course</option>' + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === draft.course ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
   // C25 audit C9: each field has a real <label for> (WCAG 1.3.1), styled as before.
   var label = function(t, id) { return '<label class="sh" for="' + id + '" style="display:block;margin-bottom:4px">' + t + '</label>'; };
-  // C25 audit C11: Cmd+Enter or Ctrl+Enter anywhere in the form saves the card.
-  return '<div class="card mb-16" id="new-card-form" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key===\'Enter\'){event.preventDefault();saveNewCard()}">'
+  // C26: Enter in Back saves; Shift+Enter inserts a line; Cmd/Ctrl+Enter saves from either field.
+  return '<div class="card mb-16" id="new-card-form" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key===\'Enter\'||event.key===\'Enter\'&&event.target&&event.target.id===\'new-back\'&&!event.shiftKey&&!event.altKey){event.preventDefault();saveNewCard()}">'
     + '<p class="sh mb-6">New card — written by you</p>'
     + (week ? '<p class="mode-meta">For ' + esc(week.label) + '. Choose its source document to include this card in weekly practice.</p>' : '')
     + '<p class="mode-meta mb-10">Use $…$ for inline maths and $$…$$ for a separate equation. Wide equations scroll horizontally. Nothing here is sent to AI.</p>'
@@ -13942,13 +13953,14 @@ async function saveNewCard() {
     return;
   }
   if (S.uiFail && S.uiFail.key === 'card-form') S.uiFail = null;
+  if (S.firstUsePending) { S.firstUsePending = false; S.newCardDraft = null; S.newCardOpen = false; S.readingDoc = ''; S.tab = 'study'; S.studyIntent = null; await startTodaySession('quick'); return; }
   // Keep any edits made while the durable save was in flight.
   var cleared = S.newCardDraft===draft && JSON.stringify(draft)===submitted;
   // C25 audit C10: a card made from a note keeps that note (and its course and kind) for the next
   // card; only the text fields start empty.
   if (cleared) S.newCardDraft = draft.fromDoc ? { dirty: false, front: '', back: '', note: '', kind: draft.kind, rubric: '', doc: draft.doc, course: draft.course, locator: '', section: '', weekScope: draft.weekScope, fromDoc: true } : null;
   // From a week view, a saved card (with no edits left pending) closes the form and returns to the week.
-  if (S.newCardReturnWeek && !S.newCardDraft) { S.newCardOpen=false; _returnToWeekAfterCard(); render(); toast(draft.weekScope ? 'Card added to this week\'s practice — it is due for review now.' : 'Card added — it is due for review now.'); return; }
+  if (S.newCardReturnWeek && !S.newCardDraft) { S.newCardOpen=false; _returnToWeekAfterCard(); render(); var weekSavedText = draft.weekScope ? "Card added to this week's practice. It is due for review now." : 'Card added. It is due for review now.'; if (typeof _uiSaved === 'function') { _uiSaved('week-card-saved', weekSavedText); render(); } else toast(weekSavedText); return; }
   if (cleared) ['new-front', 'new-back', 'new-note', 'new-locator', 'new-rubric'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter('#new-front');
   var backToNote = draft.fromDoc && S.docs.some(function(d) { return d.name === draft.doc; }) ? '<button class="btn bg btn-sm" data-key="card-saved-back"' + _act('openReader', [draft.doc]) + '>Back to the note</button>' : '';

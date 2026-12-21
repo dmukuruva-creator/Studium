@@ -143,7 +143,7 @@ const focus = (w) => focusName(w.doc);
     w.$('#paste-text').value = 'Le Chatelier: a system at equilibrium shifts to oppose a change.';
     await w.run('addPaste()'); await settle();
     const f = focus(w);
-    assert(f === 'k:reader-card', 'focus on ' + f);
+    assert(f === '#new-front', 'focus on ' + f);
     assert(w.run("S.docs.some(function(d){return d.name==='Equilibrium'})"), 'the note was not saved');
   });
   await t('T1 focus 3/10 confirm organisation → the organised note\'s Read control', async () => {
@@ -176,9 +176,9 @@ const focus = (w) => focusName(w.doc);
     assert(w.run('S.reviewJournal.length') === 1, 'the rating key did nothing from a focused button');
     assert(focus(w) === 'k:summary-next', 'focus on ' + focus(w));
   });
-  await t('T1 focus 10/10 end session → the suggested next action', async () => {
+  await t('C26 focus end session → the suggested Today action', async () => {
     w.run('endTodaySession()');
-    assert(focus(w) === 'k:next-action', 'focus on ' + focus(w));
+    assert(focus(w) === 'k:today-continue', 'focus on ' + focus(w));
   });
 
 
@@ -557,7 +557,7 @@ const focus = (w) => focusName(w.doc);
     assert(docCourse(w, 'Le Chatelier principle') === 'CHEM 52', 'not filed in the only course');
     assert(w.run('S.weekIntake.length') === 0 && !w.doc.querySelector('[aria-label="Confirm course and week"]'), 'organise step shown');
     assert(w.run("S.readingDoc === 'Le Chatelier principle'"), 'first import did not open the note');
-    assert(w.key('reader-card'), 'reader does not offer Make a card');
+    assert(w.$('#new-card-form') && w.$('#new-doc'), 'first-use reader did not open the card composer');
   });
   await t('T7 with two courses, the selected course is the default; with none selected, organise stays', async () => {
     const w = await boot();
@@ -580,7 +580,7 @@ const focus = (w) => focusName(w.doc);
     w.$('#course-name').value = 'MATH 71'; w.run('createCourse()');
     w.run("S.sectionScope = 'subj:' + S.subjects[0].id");
     await pasteNote(w, 'Equilibrium', 'Le Chatelier.');
-    w.run("S.sectionScope = 'all'; openReader('Equilibrium')");
+    w.run("S.firstUsePending=false; closeNewCard(); S.sectionScope = 'all'; openReader('Equilibrium')");
     const btn = w.key('reader-card');
     assert(btn && btn.getAttribute('data-act') === 'makeCardFrom', 'no Make a card in the reader');
     w.run('UI_ACTIONS.makeCardFrom(' + btn.getAttribute('data-args') + ')');

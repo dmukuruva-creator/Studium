@@ -474,6 +474,13 @@ const tasks404 = (u) => /\/tasks\/today/.test(u) ? Promise.resolve({ ok: false, 
     w.run("setTab('library')");
     assert(asked === 0 && w.run('S.tab') === 'library', 'asked ' + asked + ' time(s); tab ' + w.run('S.tab'));
   });
+  await t('C26 saving a week card confirms inline after returning to its week', async () => {
+    const w = await boot();
+    w.run("S.subjects=[{id:'chem',name:'CHEM',docNames:['N'],examDate:null,ai:'manual',color:1}]; S.docs=[{name:'N',content:'Note.',weeks:['1']}]; setDocs(S.docs); S.tab='library'; S.librarySection='cards'; S.weekView='wk:chem:1'; S.newCardOpen=true; S.newCardReturnWeek='wk:chem:1'; S.newCardDraft={dirty:false,front:'Question',back:'Answer',note:'',kind:'',rubric:'',doc:'N',course:'chem',locator:'',section:'',weekScope:'wk:chem:1'}; render()");
+    await w.run('saveNewCard()'); await settle(40);
+    assert(w.run("S.weekView === 'wk:chem:1'") && w.key('week-card-saved'), 'no inline confirmation in the returned week');
+    assert(!w.run("_uiToastTexts().some(function(t){return /Card added/.test(t)})"), 'a success toast still covered the week');
+  });
   await t('C26 Enter on the session summary takes its suggested next learning step', async () => {
     const w = await reviewing();
     w.run('S.todayIdx = S.todayQ.length; render()');
@@ -501,6 +508,19 @@ const tasks404 = (u) => /\/tasks\/today/.test(u) ? Promise.resolve({ ok: false, 
     assert(w.run('S.tab') === 'study' && w.run('S.todayActive') && !w.run('S.reviewSuspended'), 'session did not resume');
   });
 
+  await t('C26 default Today exposes first-use paste and file input directly', async () => {
+    const w = await boot();
+    assert(w.$('#paste-text') && w.$('#drop-zone') && /Start with your notes/.test(w.$('#view').textContent || w.$('#view').innerHTML), 'empty profile did not land on first-use Today');
+  });
+  await t('C26 Enter saves a note-linked two-field card composer', async () => {
+    const w = await boot();
+    w.run("S.docs=[{name:'Equilibrium',content:'Le Chatelier.'}]; setDocs(S.docs); openReader('Equilibrium'); makeCardFrom('Equilibrium')");
+    w.$('#new-front').value = 'Question'; w.$('#new-back').value = 'Answer';
+    const form = w.$('#new-card-form'), handler = form.getAttribute('onkeydown');
+    w.c.__form = form; w.c.__event = { key:'Enter', target:w.$('#new-back'), preventDefault(){} };
+    await w.run('(function(event){' + handler + '}).call(__form,__event)'); await settle(30);
+    assert(w.run('S.cards.length') === 1 && w.run("S.cards[0].sourceDoc === 'Equilibrium'"), 'Enter did not save the linked card');
+  });
   await t('C26 first use suggests an existing course locally and keeps it manual only', async () => {
     const w = await boot();
     w.run("S.subjects=[{id:'chem',name:'CHEM 052',docNames:[],examDate:null,ai:'manual',color:1}]; S.docs=[{name:'CHEM 052 chapter.pdf',content:'# CHEM 052 Chapter Notes.'}]; saveSubjects(); setDocs(S.docs); openReader(S.docs[0].name);");
