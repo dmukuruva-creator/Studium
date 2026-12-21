@@ -20,9 +20,9 @@ previous edition of this file is in git, before commit `C20-T6`.
 - Cycle 21 passed Gate 2 on 2026-12-19 through `/gate2`, with a recorded prediction (`.cycle/cycles/cycle-21/REPORT.md`).
 - Cycle 22 passed Gate 2 on 2026-12-19 (`.cycle/cycles/cycle-22/REPORT.md`).
 - Cycle 23 (daily-use readiness, card kind and rubric, attempt before feedback, evidence by course, threat review) passed Gate 2 on 2026-12-20 (`.cycle/cycles/cycle-23/REPORT.md`); additions 1, 3, 4 and 5 kept, addition 2 reverted in cycle 24.
-- Cycle 24 (threat-review fixes: session token, app-only static serving and headers, no data in inline handlers, themes write safety, restore keeps AI routing, erase all data) is produced and audited, with the audit fixes committed, and waits at Gate 2. Commits `0e0db30`..HEAD on `cycles/gre-coach-2026-10-30`.
-- **Restore caution, as of cycle 24 (still to be gated):** a restore now refuses hostile card, bank, course and review ids before writing anything, and no longer changes AI routing (base URL, model, routing mode, automatic fallback, vision OCR); differences are listed in the restore summary in Settings. Course AI permissions are restored as saved in the backup, and the summary counts the courses that allow AI. Until Gate 2 approves cycle 24, still restore only backups you made yourself.
-- **Token limit (decision pending for David):** the session token stops blind and cross-site requests, not other local programs (same user, other macOS accounts, sandboxed apps with network access), and the cookie is not port-isolated. See README, Server security notes.
+- Cycle 24 (threat-review fixes: session token, app-only static serving and headers, no data in inline handlers, themes write safety, restore keeps AI routing, erase all data) is closed at Gate 2. T1–T6 were accepted; documented token/CSP limits remain, and separate audit-seat outputs were unavailable in this checkout. See `.cycle/cycles/cycle-24/REPORT.md`. Commits `0e0db30`..HEAD on `cycles/gre-coach-2026-10-30`.
+- **Restore:** C24 Gate 2 approved the restore hardening. It refuses hostile card, bank, course and review ids before writing anything, and preserves local AI routing settings; differing backup values appear in the restore summary. Course AI permissions are restored as saved in the backup.
+- **Accepted C24 token limit:** the session token stops blind and cross-site requests, not other local programs (same user, other macOS accounts, sandboxed apps with network access), and the cookie is not port-isolated. See README, Server security notes and C24 Gate 2 report.
 - **Cycle 19** was closed on 2026-12-18. Its real-study pilot was not run and is now System task
   `T-0282` (window 2027-01-05 to 2027-01-31).
 
@@ -52,6 +52,9 @@ under `vendor/pdfjs/wasm/`; a scanned JBIG2 page renders only with them (measure
 - **Imported mathematics:** compare it with the original notes (quantifiers, subscripts, column
   order, assumptions) before relying on OCR or text extraction.
 - **Live AI output:** GRE coach response quality has not been measured.
+- **C24 assurance:** prediction was recorded after findings were disclosed, and separate outputs from five audit seats are unavailable in this checkout. The 69-script suite, saved 9/9 walkthrough and browser security check support the Gate 2 decision, but do not substitute for the missing independent reports. Broader visual, keyboard and accessibility pressure testing remains open.
+- **Restricted-workspace rerun (2026-12-20):** `./install_studium.sh --here --check` passes (`2b954f116361`). `node --test tests/*.test.js` passes 55 of 58 test files; `bundle-freshness`, `launch`, and `offline` cannot complete because this environment denies temporary filesystem copies and loopback listeners (`EPERM`). The Python server suite also cannot collect several tests that require local listeners. This is an execution-environment limitation; the earlier full C24 run remains the cycle's recorded evidence.
+- **Security limits:** C24 intentionally retains `'unsafe-inline'` in script CSP and its per-launch cookie does not isolate ports or defend against same-user processes. These are accepted residuals in C24's Gate 2 report.
 - **Your decisions:** deleting the archived July bundle (`.local-archive/`) and removing the
   Quant Prep compatibility symlink.
 
