@@ -491,6 +491,7 @@ input.inp[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointe
 .eyebrow{font-family:var(--sans)}
 .results-head{margin:0 0 var(--space-5)}
 .results-head .results-lede{margin:0 0 var(--space-1)}
+.results-due{font:400 15px/22px var(--sans);color:var(--text-2);margin:0 0 var(--space-1)}
 .figures{display:flex;flex-wrap:wrap;margin:0 0 var(--space-2)}
 .topic-list{font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);margin:0 0 var(--space-4);max-width:var(--measure)}
 .recs{margin:0;padding-left:1.2em;font:400 var(--fs-body)/var(--lh-body) var(--serif);color:var(--text);max-width:var(--measure)}
@@ -3749,6 +3750,13 @@ var UI_ACTIONS = {
   submitCardAttempt: function(a) { submitCardAttempt(a[0], a[1]); },
   jumpToSection: function(a) { jumpToSection(a[0]); },
   uiUndo: function(a) { _uiUndoRun(a[0]); },
+  // C25-T6: the summary's one learning act.
+  summaryNext: function(a) {
+    endTodaySession();
+    if (a[0] === 'drill') goStudyIntent('drill');
+    else if (a[0] === 'due') startTodaySession('standard');
+    else if (a[0] === 'card') { setTab('library'); setLibrarySection('cards'); openNewCard(); }
+  },
   uiRetry: function(a) { _uiRetry(a[0]); },
 };
 // Returns true when an action ran. Capture phase, so an action runs before any inline handler on
@@ -4554,6 +4562,9 @@ async function rateCard(cardId, ratingNum, opts) {
     recordStreak();
     if (S.todayActive && S.todayStats) {
       S.todayStats.cards++;
+      // C25-T6: what each rating changed, for the summary (card learning state and next due).
+      var fromState = card.fsrs ? _cardLearningState(card) : 'new';
+      (S.todayStats.changes = S.todayStats.changes || []).push({ id: cardId, from: fromState, to: _cardLearningState(ratedCard), due: ratedCard.fsrs && ratedCard.fsrs.due ? new Date(ratedCard.fsrs.due).toISOString() : null });
       var curItem = S.todayQ[S.todayIdx];
       if (ratingNum === 1 && curItem && !curItem.consolidation) {
         S.todayStats.again++;
@@ -4775,6 +4786,44 @@ function _recordTodaySessionQuiz(q, result) {
   }
 }
 
+// C25-T6: a card's learning state in words. FSRS states 0-3 are New, Learning, Review and
+// Relearning; a card with no reviews is new.
+var LEARNING_STATE_LABELS = { 'new': 'new', learning: 'learning', review: 'in review', relearning: 'relearning' };
+function _cardLearningState(card) {
+  var f = card && card.fsrs;
+  if (!f || !f.reps) return 'new';
+  return ['new', 'learning', 'review', 'relearning'][Number(f.state)] || 'review';
+}
+// The changes a session made: one line per kind of move (e.g. "2 cards moved from new to
+// learning"), and the earliest next due time among the cards rated.
+function _sessionChanges(changes) {
+  var groups = {}, order = [], next = null;
+  (changes || []).forEach(function(c) {
+    var latest = (changes || []).filter(function(x) { return x.id === c.id; }).pop();
+    if (latest !== c) return;
+    var first = (changes || []).find(function(x) { return x.id === c.id; });
+    var key = first.from + '>' + c.to;
+    if (!groups[key]) { groups[key] = { from: first.from, to: c.to, n: 0 }; order.push(key); }
+    groups[key].n++;
+    if (c.due && (!next || c.due < next)) next = c.due;
+  });
+  return { moves: order.map(function(k) { return groups[k]; }), nextDue: next };
+}
+function _moveText(m) {
+  var n = m.n + ' card' + (m.n === 1 ? '' : 's');
+  return m.from === m.to ? n + ' stayed ' + LEARNING_STATE_LABELS[m.to]
+    : n + ' moved from ' + LEARNING_STATE_LABELS[m.from] + ' to ' + LEARNING_STATE_LABELS[m.to];
+}
+function _dueText(iso, nowMs) {
+  if (!iso) return '';
+  var d = new Date(iso), now = new Date(nowMs || Date.now());
+  var time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  var day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  var days = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - day0) / 86400000);
+  if (days <= 0) return 'today at ' + time;
+  if (days === 1) return 'tomorrow at ' + time;
+  return d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) + ' at ' + time;
+}
 function renderSessionSummary() {
   if (typeof activityEnd === 'function') activityEnd('completed');
   var st = S.todayStats || { start: Date.now(), quiz: [], cards: 0, again: 0, byTopic: {} };
@@ -4793,12 +4842,14 @@ function renderSessionSummary() {
   }).length;
   var insights = getScopedAnalyticsInsights();
   var hasExam = !!(S.meta.examDate) || (S.subjects || []).some(function(s) { return s.examDate; });
-  var recs = [];
-  if (stillWeak.length) recs.push('Revisit soon: <strong>' + stillWeak.slice(0, 3).map(esc).join(', ') + '</strong>');
-  else if (insights.weakTopics.length) recs.push('Still weak overall: <strong>' + insights.weakTopics.slice(0, 3).map(function(w) { return esc(w.topic); }).join(', ') + '</strong>');
-  if (dueSoon) recs.push('<strong>' + dueSoon + '</strong> card' + (dueSoon !== 1 ? 's' : '') + ' due within 24h — a short session tomorrow keeps the streak honest');
-  if (!hasExam) recs.push('Set an exam date in Settings to unlock readiness tracking and deadline-aware scheduling');
-  if (!recs.length) recs.push('All caught up. Generate fresh cards or widen your scope to keep extending coverage.');
+  // C25-T6 (ST-7, D-H): one learning act, the loop's next step; never a settings action and no
+  // streak. Weak topics first, then cards due now, then making new cards.
+  var dueNow = _cardsForScope().filter(function(c) { return !c.suspended && c.fsrs && c.fsrs.due && new Date(c.fsrs.due) <= Date.now() && c.fsrs.reps; }).length;
+  var nextAct = stillWeak.length
+    ? { text: 'Practise what was shaky: ' + stillWeak.slice(0, 3).join(', ') + '.', label: 'Practise weak topics', kind: 'drill' }
+    : dueNow ? { text: dueNow + ' card' + (dueNow === 1 ? ' is' : 's are') + ' due again now.', label: 'Review them', kind: 'due' }
+    : { text: 'Nothing else is due. Turn something you read today into a card.', label: 'Make a card', kind: 'card' };
+  var changes = _sessionChanges(st.changes);
 
   // C21-T2: the summary is a results surface (DESIGN_SPEC §4 .results/.figure/.meta): a
   // sentence, then figures in the serif with tabular numerals, then words. No colour carries
@@ -4808,8 +4859,10 @@ function renderSessionSummary() {
   };
   var topicList = function(arr) { return '<p class="topic-list">' + arr.map(esc).join(' · ') + '</p>'; };
 
-  var html = '<div class="results-head"><h2 class="results-lede">Session complete.</h2>'
-    + metaHTML([durMin + ' min', S.streak.count + '-day streak', st.consolidationAdded ? 'consolidation done' : ''])
+  var lede = changes.moves.length ? changes.moves.map(_moveText).join('; ') + '.' : 'Session complete.';
+  var html = '<div class="results-head"><h2 class="results-lede">' + esc(lede.charAt(0).toUpperCase() + lede.slice(1)) + '</h2>'
+    + (changes.nextDue ? '<p class="results-due">Next card due ' + esc(_dueText(changes.nextDue)) + '.</p>' : '')
+    + metaHTML([durMin + ' min', st.consolidationAdded ? 'consolidation done' : ''])
     + '</div>';
 
   html += '<div class="figures">'
@@ -4825,13 +4878,11 @@ function renderSessionSummary() {
       + '</div>';
   }
 
-  html += '<div class="note"><span class="kind">Recommended next</span><ul class="recs">'
-    + recs.map(function(r) { return '<li>' + r + '</li>'; }).join('')
-    + '</ul></div>';
+  html += '<div class="note"><span class="kind">Next</span><p>' + esc(nextAct.text) + '</p></div>';
 
   html += '<div class="actions">'
     + '<button class="btn bp" data-key="summary-next" onclick="endTodaySession()">Done</button>'
-    + (stillWeak.length ? '<button class="btn bg" onclick="endTodaySession();goStudyIntent(\'drill\')">Practice weak topics</button>' : '')
+    + '<button class="btn bg" data-key="summary-act"' + _act('summaryNext', [nextAct.kind]) + '>' + esc(nextAct.label) + '</button>'
     + '</div>';
   return html;
 }
@@ -6656,12 +6707,8 @@ function renderToday() {
         + '</p>'
       : '';
 
-    var streakBar = S.streak.count >= 2
-      ? '<div class="card" style="margin-bottom:14px;display:flex;align-items:center;gap:10px">'
-        + '<div class="streak-dot"></div>'
-        + '<p style="font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text-2)">' + S.streak.count + '-day streak</p>'
-        + '</div>'
-      : '';
+    // C25-T6 (D-H): the streak is still recorded (S.streak, sd_streak, backups) but not shown.
+    var streakBar = '';
 
     var noCards = !S.cards.length && S.docs.length
       ? '<div class="card" style="margin-bottom:14px;text-align:center;padding:28px">'
@@ -6853,7 +6900,6 @@ function renderStats() {
   }
   function band(pct) { return pct >= 70 ? 'v-ok' : pct >= 40 ? 'v-partial' : 'v-bad'; }
 
-  var streakDisplay = S.streak.count >= 1 ? S.streak.count + (S.streak.count === 1 ? ' day' : ' days') : '—';
   var trendHTML = '';
   if (insights.trend) {
     var td = insights.trend.delta;
@@ -6864,7 +6910,6 @@ function renderStats() {
     + scard(insights.accuracy + '%', 'Accuracy', trendHTML)
     + scard(insights.avgScore.toFixed(1) + '/3', 'Avg Score')
     + scard(eligibleCards.length ? mastered + '/' + eligibleCards.length : '—', 'Cards Mastered')
-    + scard(streakDisplay, 'Streak')
     + '</div>';
   var masteryProvenance = metaHTML([esc(_scopeInfo().label), mastered + '/' + eligibleCards.length + ' eligible cards', esc(masteryRuleText())], 'provenance');
 
@@ -10036,7 +10081,7 @@ function renderQuantActive() {
   var statsBar = '<div class="qz-stats"><div class="qz-stats-row">'
     + stat(sess.correct + '/' + sess.answered, 'Score', 'var(--text)')
     + stat(acc === null ? '—' : acc + '%', 'Accuracy', accCol)
-    + stat(String(sess.streakCur), 'Streak', sess.streakCur >= 3 ? 'var(--text-2)' : 'var(--text-2)')
+    + stat(String(sess.streakCur), 'Correct in a row', 'var(--text-2)')
     + stat(sess.answered ? String(qpm) : '—', 'Q/min', 'var(--text-2)')
     + stat(seenCount + '/' + bankTotal, 'Seen', 'var(--text-2)')
     + timeChip
@@ -10110,7 +10155,7 @@ function renderQuantSummary() {
     + bigStat(acc + '%', 'Accuracy', accCol)
     + bigStat(qpm, 'Q/min', 'var(--text-2)')
     + bigStat(avgSec + 's', 'Avg time', 'var(--text-2)')
-    + bigStat(String(sess.streakBest), 'Best streak', 'var(--text-2)')
+    + bigStat(String(sess.streakBest), 'Longest correct run', 'var(--text-2)')
     + '</div></div>';
 
   // Per-topic + calibration breakdown for THIS session, straight from the
@@ -11743,7 +11788,8 @@ function rebuildTopbar() {
 function _statusContext() {
   if (S.readingDoc) return { docNames: [S.readingDoc], course: _docCourse(S.readingDoc) };
   if (S.todayActive && S.todayQ && S.todayQ[S.todayIdx]) {
-    var card = S.cards.find(function(c) { return c.id === S.todayQ[S.todayIdx]; }) || null;
+    var item = S.todayQ[S.todayIdx];
+    var card = item && item.type === 'card' ? S.cards.find(function(c) { return c.id === item.id; }) || null : null;
     if (card) {
       var course = _cardCourseOf(card);
       if (course) return { docNames: (course.docNames || []).slice(), course: course };

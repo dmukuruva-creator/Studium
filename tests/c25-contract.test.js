@@ -397,6 +397,9 @@ const focus = (w) => focusName(w.doc);
     w.run("S.cfg.anthropicKey = ''; render()");
     assert(bar() === 'On this Mac', 'allowed course without a key: ' + bar());
     assert(!FORBIDDEN.test(w.$('#topbar-model').innerHTML), 'the model name is still in the top bar');
+    // A card under review from that course: its course decides.
+    w.run("S.readingDoc = ''; S.subjects[0].ai = 'manual'; S.cards = [_newSelfCard({front: 'F', back: 'B'}, 801)]; S.cards[0].courseId = S.subjects[0].id; S.cfg.anthropicKey = '__saved__'; setTab('study'); startTodaySession('standard')");
+    assert(w.run('S.todayActive') && bar() === 'AI off for this course', 'manual course card under review: ' + bar());
   });
   function S_name(w) { return w.run('_docCourse(S.docs[0].name) && _docCourse(S.docs[0].name).name') === 'CHEM 52'; }
   // d6a650e: empty states named no action ("Upload documents first", "No data yet").
@@ -475,6 +478,66 @@ const focus = (w) => focusName(w.doc);
     assert(w.run('S.workDraft') === null && w.run('S.workLog.length') === 1 && posts.length === 1, 'a discarded block was logged');
     w.run('UI_ACTIONS.uiUndo([' + JSON.parse(w.doc.querySelector('#toast [data-act="uiUndo"]').getAttribute('data-args'))[0] + '])');
     assert(w.run('S.workDraft && S.workDraft.id') === id, 'undo did not restore the block');
+  });
+
+  // ── T6: reflection instead of celebration ──────────────────────────────────────────────────
+  // d6a650e: the summary led with "Session complete." and an N-day streak, and recommended
+  // setting an exam date in Settings.
+  await t('T6 the summary after a two-card session names both state changes and a due time', async () => {
+    // Card 101 is new; card 102 is in learning (one Again an hour ago). Both are rated Good.
+    const w = await boot();
+    w.run("var L = window._fsrsLib, f = L.fsrs(L.generatorParameters()), past = new Date(Date.now() - 3600000);"
+      + "S.cards = [_newSelfCard({front: 'F1', back: 'B1'}, 101), _newSelfCard({front: 'F2', back: 'B2'}, 102)];"
+      + "S.cards[1].fsrs = f.next(L.createEmptyCard(past), past, L.Rating.Again).card; saveCards();");
+    await settle();
+    await w.run("setTab('study'); startTodaySession('standard')"); await settle();
+    const order = w.run('JSON.stringify(S.todayQ.map(function(q){return q.id}))');
+    const st = (id) => w.run('(function(c){return c.fsrs && c.fsrs.reps ? ["new","learning","review","relearning"][c.fsrs.state] : "new"})(S.cards.find(function(c){return c.id===' + id + '}))');
+    const before = JSON.parse(order).map(st);
+    assert(before.sort().join() === 'learning,new', 'setup: ' + before.join());
+    for (const id of JSON.parse(order)) { w.run('S.todayFlipped = true; render()'); await w.run('rateCard(' + id + ', 3)'); await settle(40); }
+    const head = w.doc.querySelector('#view .results-head');
+    assert(head, 'no summary');
+    const text = head.textContent;
+    const words = { new: 'new', learning: 'learning', review: 'in review', relearning: 'relearning' };
+    assert(st(101) === 'review' && st(102) === 'review', 'FSRS outcome changed: ' + st(101) + ', ' + st(102));
+    assert(text.includes('1 card moved from new to ' + words[st(101)]) && text.includes('1 card moved from learning to ' + words[st(102)]), 'state changes not named: ' + text);
+    assert(/Next card due (today|tomorrow) at \d/.test(text) || /Next card due \w+day, /.test(text), 'no due time: ' + text);
+    assert(!/streak/i.test(w.doc.querySelector('#view').textContent), 'the summary shows a streak');
+  });
+  await t('T6 the summary offers one learning act and no settings action', async () => {
+    const w = await reviewing();
+    await w.run('rateCard(101, 3)'); await settle(40);
+    w.run('S.todayFlipped = true; render()');
+    await w.run('rateCard(102, 3)'); await settle(40);
+    const view = w.doc.querySelector('#view');
+    const act = w.key('summary-act');
+    assert(act && act.getAttribute('data-act') === 'summaryNext', 'no single learning act');
+    assert(view.querySelectorAll('.actions button').length === 2, 'more than Done and one act');
+    assert(!/Settings/.test(view.textContent), 'a settings action is offered: ' + view.textContent.slice(0, 300));
+  });
+  await t('T6 no streak in user-visible text (Today, Progress, review summary, Quant summary)', async () => {
+    const w = await boot();
+    w.run("S.streak = { count: 6, lastDate: new Date().toDateString() }; S.cards = [_newSelfCard({front: 'F', back: 'B'}, 701)]; saveCards();"); await settle();
+    const seen = [];
+    const look = (label) => { if (/streak/i.test(w.doc.body.textContent)) seen.push(label); };
+    w.run("setTab('study')"); look('Today');
+    w.run("setTab('progress')"); ['overview', 'learning', 'activity', 'worklog'].forEach((v) => { w.run("setProgressView('" + v + "')"); look('Progress ' + v); });
+    // Quant drill labels (rendered only mid-drill): every stat label literal is checked.
+    const quant = [...SRC.matchAll(/(?:\bstat|bigStat|scard)\((?:[^()'\n]|\([^()\n]*\))*, '([^'\n]*)'/g)].map((m) => m[1]).filter((l) => /streak/i.test(l));
+    if (quant.length) seen.push('labels: ' + quant.join(', '));
+    assert(!seen.length, 'streak shown in ' + seen.join('; '));
+  });
+  await t('T6 control: a backup with a stored streak restores it unchanged (data kept, only hidden)', async () => {
+    const w = await boot();
+    const backup = { version: 7, exportedAt: '2026-12-20T12:00:00.000Z', docs: [], cards: [], cmap: null, hist: [], subjects: [], subjectDocKey: '', extractWarnings: [], coverage: {},
+      quantBanks: [], quantBankFile: 'problems.json', quantLog: [], quantItemStats: {}, quantThemeAcks: [], nextInterview: null, speedLog: [], checkpointLog: [], pomoLog: [],
+      pomoCfg: { focus: 25, short: 5, long: 15, longEvery: 4, sound: true }, workLog: [], workDraft: null, workExport: { pending: 0, lastError: '' },
+      streak: { count: 9, lastDate: 'Sat Dec 19 2026' }, meta: {}, profile: { level: '', goal: '' }, cfg: { activeModel: 'claude-sonnet-5' },
+      analytics: { sessions: [], currentSession: null }, activityLog: [], activityPaused: false };
+    w.c.__file = { text: async () => JSON.stringify(backup) };
+    await w.run('importBackup(__file)'); await settle(40);
+    assert(w.run('S.streak.count') === 9 && JSON.parse(w.local.get('sd_streak')).count === 9, 'streak not restored: ' + w.run('JSON.stringify(S.streak)'));
   });
 
   console.log('c25-contract.test.js: ' + passed + ' passed, ' + failed + ' failed');
