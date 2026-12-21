@@ -143,8 +143,8 @@ const focus = (w) => focusName(w.doc);
     w.$('#paste-text').value = 'Le Chatelier: a system at equilibrium shifts to oppose a change.';
     await w.run('addPaste()'); await settle();
     const f = focus(w);
-    assert(f === '#intake-course-0' || f === 'k:paste-saved-make', 'focus on ' + f);
-    assert(w.$('#paste-text').value === '' && w.$('#paste-name').value === '', 'paste fields not cleared');
+    assert(f === 'k:reader-card', 'focus on ' + f);
+    assert(w.run("S.docs.some(function(d){return d.name==='Equilibrium'})"), 'the note was not saved');
   });
   await t('T1 focus 3/10 confirm organisation → the organised note\'s Read control', async () => {
     // T7 skips this step when nothing is ambiguous; it is forced here with a second course.
@@ -556,8 +556,8 @@ const focus = (w) => focusName(w.doc);
     assert(w.run('S.docs.length') === 1 && w.run('S.docs[0].name') === 'Le Chatelier principle', 'title not taken from the first line: ' + w.run('JSON.stringify(S.docs.map(function(d){return d.name}))'));
     assert(docCourse(w, 'Le Chatelier principle') === 'CHEM 52', 'not filed in the only course');
     assert(w.run('S.weekIntake.length') === 0 && !w.doc.querySelector('[aria-label="Confirm course and week"]'), 'organise step shown');
-    const saved = w.key('paste-saved');
-    assert(saved && /Saved to CHEM 52/.test(saved.textContent) && w.key('paste-saved-make'), 'no inline saved state with Make a card');
+    assert(w.run("S.readingDoc === 'Le Chatelier principle'"), 'first import did not open the note');
+    assert(w.key('reader-card'), 'reader does not offer Make a card');
   });
   await t('T7 with two courses, the selected course is the default; with none selected, organise stays', async () => {
     const w = await boot();

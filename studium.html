@@ -128,6 +128,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
 #topbar-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:600px){.results{display:block;overflow-x:auto}#topbar{padding:0 16px;gap:0 12px}.brand{display:none}#nav{flex:1 1 100%;gap:16px;justify-content:space-between}.topbar-status{flex:1 1 100%;justify-content:flex-start;padding:6px 0 8px}}
 #content{flex:1;overflow-y:auto;padding:32px}
+.session-bar{position:fixed;z-index:30;left:0;right:0;bottom:0;display:none;align-items:center;gap:18px;padding:10px 24px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--control);box-shadow:none}
+.session-bar.active{display:flex}.session-bar-label{font:600 14px var(--sans);color:var(--text);min-width:180px}.session-bar-spacer{flex:1}
+#app.session-active #content{padding-bottom:92px}
+@media(max-width:600px){.session-bar{padding:8px 12px calc(8px + env(safe-area-inset-bottom));gap:8px;flex-wrap:wrap}.session-bar-label{min-width:0;flex:1 1 45%}.session-bar .pomo-panel{right:0;top:auto;bottom:calc(100% + 8px)}#app.session-active #content{padding-bottom:112px}}
 #view{max-width:820px;margin:0 auto}
 /* Cards */
 .card{background:var(--bg);border:1px solid var(--hairline);border-radius:0;padding:24px;margin-bottom:16px}
@@ -329,6 +333,8 @@ input.inp{height:42px}
 .mode-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.mode-card {margin:0;display:flex;flex-direction:column}.mode-card .btn {margin-top:auto;align-self:flex-start;white-space:normal;text-align:left}.mode-card p {font-size:15px}.mode-card .mode-meta {font-size:13px}
 .progress-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}.progress-tiles>div {min-width:0}.progress-data {border-top:1px solid var(--hairline);padding-top:18px;margin-top:24px}summary {cursor:pointer;font:600 13px/1.6 var(--sans);color:var(--text)}summary:focus-visible,button:focus-visible,select:focus-visible {outline:2px solid var(--accent);outline-offset:2px}.btn:disabled {opacity:.55;cursor:not-allowed}
 @media(max-width:600px){#content{padding:18px 14px}.card{padding:18px}.fc-front,.fc-back{padding:18px}.card-controls{flex-wrap:wrap}.card-controls .rating-btn{min-width:48px}.card-heading{gap:12px;flex-wrap:wrap}.card-heading>.row{flex-wrap:wrap}.mode-grid {grid-template-columns:1fr}.progress-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}.progress-tabs .btn {flex:1;padding:9px 10px}.study-controls,.progress-filters {align-items:stretch}.study-label {width:100%}.study-label select {width:100%}.card {overflow-wrap:anywhere}}
+.segmented-chooser{display:inline-flex;margin:12px auto 0;border:1px solid var(--control);border-radius:4px;overflow:hidden}.segment-btn{border:0;border-right:1px solid var(--control);padding:7px 16px;background:transparent;color:var(--text-2);font:600 13px var(--sans);cursor:pointer}.segment-btn:last-child{border-right:0}.segment-btn.active{background:var(--surface);color:var(--text);box-shadow:inset 0 -2px var(--accent)}
+.today-course-groups{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:10px}.today-course-group{display:inline-flex;align-items:center;gap:6px;border-left:2px solid var(--course,var(--control));padding:3px 8px;font:400 13px var(--sans);color:var(--text-2)}
 /* C16 rework — one themed chevron for every dropdown, same inset as the text */
 :root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2353524E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}:root[data-theme="slate"]{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ADABA4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 select.inp{-webkit-appearance:none;appearance:none;height:42px;background-image:var(--chev);background-repeat:no-repeat;background-position:right 14px center;background-size:12px 12px;padding-right:40px!important;text-overflow:ellipsis;cursor:pointer}
@@ -659,6 +665,7 @@ textarea.inp.ta-s{height:60px;margin-bottom:var(--space-4)}
     </header>
     <div id="content"><main id="view" tabindex="-1"></main></div>
   </div>
+  <div id="session-bar" class="session-bar" role="region" aria-label="Active review session"><span id="session-bar-label" class="session-bar-label"></span><span id="session-pomo"></span><span class="session-bar-spacer"></span><button id="session-return" class="btn bg btn-sm" onclick="resumeReviewSession()">Return to session</button></div>
 </div>
 
 <div id="spinner" style="display:none" role="status" aria-live="polite">
@@ -907,6 +914,7 @@ const S = {
   uiSaved: null,           // C25-T2: the inline saved check {key, text, actionHTML} (R2)
   uiFail: null,            // C25-T2: the inline failure state {key, what, safe, todo} (R4)
   todayQ: [], todayIdx: 0, todayFlipped: false, todayActive: false,
+  reviewSuspended: false, todayItemStartedAt: 0,
   reviewJournal: [],       // C23-T4: review rows read from IndexedDB at load and appended on each rating; feeds per-course evidence (not a second store)
   cardAttempts: {},        // C23-T3, keyed by card id since the C23 audit (R4): {cardId,text,submitted,assisted,aiUsed,verified} — open attempts on kind/rubric cards (transient)
   todayAns: '', todayResult: null, todayGrading: null, todayBuilding: false, todayNotice: '',
@@ -1258,6 +1266,7 @@ function _activityWrapAI(fn) {
   };
 }
 function _activityViewChanged() {
+  if (S.reviewSuspended) return;
   if (!_activity.current) return;
   var mode = S.tab === 'study' ? (S.todayActive || S.todayBuilding ? 'review' : S.studyIntent) : (S.tab === 'library' && S.librarySection === 'cards' ? 'review' : null);
   if (mode !== _activity.current.mode) activityEnd('interrupted');
@@ -1681,6 +1690,7 @@ async function loadState() {
   var emptyList = function(v) { return !v || !v.length; };
   await resolveStore('docs', 'sd_docs', reads[0], emptyList, function(v) { setDocs(v || []); },
     function() { return _dbPutAll('docs', S.docs); });
+  S.weekIntake = (lsGet('sd_weekintake') || []).filter(function(row) { return row && typeof row.name === 'string' && S.docs.some(function(d) { return d.name === row.name; }); });
   await resolveStore('cards', 'sd_cards', reads[1], emptyList, function(v) { S.cards = v || []; },
     function() { return _dbPutAll('cards', S.cards); });
   await resolveStore('cmap', 'sd_cmap', reads[2], function(v) { return !v; }, function(v) { S.cmap = v || null; },
@@ -2090,6 +2100,7 @@ function _weekBeginIntake(names) {
     return { name: name, course: (_docCourse(name) || {}).id || _inferWeekCourse(d), weeks: (Array.isArray(d.weeks) ? _weekLabels(d.weeks) : _inferWeeks(d)).join(', ') };
   }).filter(Boolean);
   S.weekView = ''; S.readingDoc = ''; S.tab = 'library'; S.librarySection = 'docs';
+  lsSet('sd_weekintake', S.weekIntake);
 }
 function renderWeekIntake() {
   if (!S.weekIntake.length) return '';
@@ -2099,7 +2110,7 @@ function renderWeekIntake() {
       + '<label>Course <select class="inp" id="intake-course-' + i + '" aria-label="Course for imported ' + esc(row.name) + '"' + _act('weekIntakeCourse', [i], 'change') + '><option value="">No course</option>'
       + (S.subjects || []).map(function(c) { return '<option value="' + esc(c.id) + '"' + (c.id === row.course ? ' selected' : '') + '>' + esc(c.name) + (c.ai === 'allowed' ? ' · AI allowed' : '') + '</option>'; }).join('') + '</select></label>'
       + '<label>Weeks / units <input class="inp" value="' + esc(row.weeks) + '" placeholder="3, 4 or Unit 2"' + _act('weekIntakeWeeks', [i], 'input') + '></label></div></div>';
-    }).join('') + '<div class="row gap-8"><button class="btn bp" onclick="confirmWeekIntake()">Confirm organization</button><button class="btn bg" onclick="S.weekIntake=[];render()">Later · keep imports</button></div></section>';
+    }).join('') + '<div class="row gap-8"><button class="btn bp" onclick="confirmWeekIntake()">Confirm organization</button><button class="btn bg" onclick="S.weekIntake=[];lsSet(\'sd_weekintake\',[]);render()">Later · keep imports</button></div></section>';
 }
 // C25-T7 (P1; ST-2): the course an import belongs to when the context says so: the open week's
 // course, the course chosen as the study scope, or the only course there is. null otherwise.
@@ -2166,6 +2177,7 @@ async function _saveIntakeRows() {
   var saved = await saveDocs();
   if (coursesSaved===false || !saved || !saved.ok) { toast('The organisation was not fully saved. Keep this page open: what you chose is still here. Resolve the storage notice at the top, then confirm again.'); render(); return false; }
   S.weekIntake = [];
+  lsSet('sd_weekintake', []);
   return true;
 }
 async function confirmWeekIntake() {
@@ -3814,6 +3826,7 @@ var UI_ACTIONS = {
   jumpToSection: function(a) { jumpToSection(a[0]); },
   uiUndo: function(a) { return _uiUndoRun(a[0]); },
   makeCardFrom: function(a) { makeCardFrom(a[0]); },
+  acceptCourseSuggestion: function(a) { acceptCourseSuggestion(a[0]); },
   reorganiseDocs: function(a) { reorganiseDocs(a[0]); },
   // C25-T6: the summary's one learning act.
   summaryNext: function(a) {
@@ -4596,6 +4609,7 @@ async function rateCard(cardId, ratingNum, opts) {
       id: String(Date.now()) + String(Math.random()).slice(2),
       cardId: cardId, rating: ratingNum,
       ts: new Date().toISOString(), state: out.card.state,
+      elapsedSec: S.todayActive && S.todayItemStartedAt ? Math.max(0, Math.round((Date.now() - S.todayItemStartedAt) / 1000)) : undefined,
     };
     var withAttempt = _cardNeedsAttempt(card);
     if (withAttempt) Object.assign(review, _attemptProvenance(_cardAttemptFor(cardId), card));
@@ -4639,7 +4653,7 @@ async function rateCard(cardId, ratingNum, opts) {
         S.todayStats.missed.push({ type: 'card', consolidation: true, id: cardId });
       }
     }
-    if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; _todayMaybeConsolidate(); if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
+    if (S.todayActive) { S.todayIdx++; S.todayItemStartedAt = Date.now(); S.todayFlipped = false; _todayMaybeConsolidate(); if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
     var idxAfter = S.todayIdx;
     render();
     // C25-T2 (R3): one undo, for 8 seconds, restores the card's exact previous state.
@@ -4734,7 +4748,7 @@ async function suspendCard(cardId) {
     Array.from(new Set(metaBefore.concat([cardId]))),
     { what: 'The card was not suspended.', safe: 'It stays in review.', todo: 'Export a backup if the storage warning stays.' });
   if (!ok) return false;
-  if (S.todayActive) { S.todayIdx++; S.todayFlipped = false; if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
+  if (S.todayActive) { S.todayIdx++; S.todayItemStartedAt = Date.now(); S.todayFlipped = false; if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus()); }
   var idxAfter = S.todayIdx;
   render();
   if (typeof _uiUndo === 'function') _uiUndo('Card suspended: it leaves review until you resume it.', async function() {
@@ -4833,6 +4847,8 @@ async function startTodaySession(size) {
   S.todayQ = queue;
   S.todayBuilding = false;
   S.todayActive = true;
+  S.reviewSuspended = false;
+  S.todayItemStartedAt = Date.now();
   // C25 audit C12: focus lands on the first item's control, not on <body>.
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus());
   render();
@@ -4842,7 +4858,7 @@ function endTodaySession() {
   var pending = document.getElementById('today-q-ans') || document.getElementById('typed-card-ans');
   if (pending && pending.value.trim() && !S.todayResult && !confirm('End this session with an unsubmitted answer?')) return;
   if (typeof activityEnd === 'function') activityEnd(S.todayIdx >= S.todayQ.length ? 'completed' : 'interrupted');
-  S.todayActive = false; S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false;
+  S.todayActive = false; S.reviewSuspended = false; S.todayItemStartedAt = 0; S.todayQ = []; S.todayIdx = 0; S.todayFlipped = false;
   S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.todayStats = null; S.todayNotice = '';
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter('next-action');
   render();
@@ -5077,7 +5093,7 @@ async function todaySubmitQ() {
 
 function todayNextQ() {
   S.todayAns = ''; S.todayResult = null; S.todayGrading = null; S.missedQOffer = null;
-  S.todayIdx++;
+  S.todayIdx++; S.todayItemStartedAt = Date.now();
   _todayMaybeConsolidate();
   if (typeof _uiFocusAfter === 'function') _uiFocusAfter(_todayEntryFocus());
   render();
@@ -6015,6 +6031,34 @@ function openReader(docName, sectionId) {
   if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start' });
 }
 function closeReader() { S.readingDoc = ''; render(); }
+function _suggestCourseForDoc(doc) {
+  if (!doc) return { course:null, name:'' };
+  var first = String(doc.content || '').split(/\r?\n/).map(function(line) { return line.replace(/^\s{0,3}#+\s*/, '').trim(); }).find(Boolean) || '';
+  var base = String(doc.name || '').replace(/\.[a-z0-9]{1,6}$/i, '').trim();
+  var norm = function(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var hay = norm(base + ' ' + first), list = S.subjects || [];
+  var exact = list.filter(function(c) { var n = norm(c.name); return n && (norm(base).indexOf(n) >= 0 || norm(first).indexOf(n) >= 0); });
+  return { course: exact.length === 1 ? exact[0] : null, name: (first && first.length <= 60 ? first : base).slice(0,60), ambiguous: exact.length > 1, hay:hay };
+}
+async function acceptCourseSuggestion(docName) {
+  var doc = S.docs.find(function(d) { return d.name === docName; }); if (!doc || _docCourse(docName)) return;
+  var suggestion = _suggestCourseForDoc(doc), course = suggestion.course, created = false;
+  if (!course) {
+    var name = suggestion.name || 'New course';
+    var dupe = (S.subjects || []).find(function(c) { return c.name.toLowerCase() === name.toLowerCase(); });
+    if (dupe) course = dupe;
+    else {
+      var id = 'subj' + Date.now(), baseId=id, seq=2;
+      while ((S.subjects || []).some(function(c) { return c.id === id; })) id=baseId+'_'+seq++;
+      course = { id:id, name:name, docNames:[], examDate:null, ai:'manual', color:((S.subjects || []).length % COURSE_HUES.length)+1 };
+      S.subjects = (S.subjects || []).concat([course]); created = true;
+    }
+  }
+  course.docNames = course.docNames || []; if (course.docNames.indexOf(docName) < 0) course.docNames.push(docName);
+  var coursesSaved = saveSubjects(), docsSaved = await saveDocs();
+  if (coursesSaved === false || !docsSaved || !docsSaved.ok) { course.docNames = course.docNames.filter(function(n) { return n !== docName; }); if (created) S.subjects = (S.subjects || []).filter(function(c) { return c !== course; }); toast('Course suggestion was not saved. The note remains manual only.'); }
+  render();
+}
 function renderReader(doc) {
   var secs = studySections().filter(function(x) { return x.doc === doc.name; });
   var course = _docCourse(doc.name);
@@ -6025,11 +6069,14 @@ function renderReader(doc) {
     return '<section id="sec-' + esc(x.id) + '" class="reader-sec"><h3 class="reader-h' + (x.level <= 1 ? ' is-top' : '') + ' math-rich">' + _mathNormalize(x.title) + '</h3>'
       + '<div class="rich math-rich">' + _mathNormalize(x.content) + '</div></section>';
   }).join('');
+  var suggestion = !course ? _suggestCourseForDoc(doc) : null;
+  var suggestHTML = suggestion ? '<p class="help" role="status">' + (suggestion.course ? 'Suggested from the note title: ' + esc(suggestion.course.name) + ' (manual only).' : 'No course match. Create a manual-only course from this title?')
+    + '<button class="btn bg btn-sm"' + _act('acceptCourseSuggestion', [doc.name]) + '>' + (suggestion.course ? 'Use this course' : 'Create manual-only course') + '</button></p>' : '';
   return '<button class="btn bg btn-sm back-link" onclick="closeReader()">&#x2190; Library</button>'
     + '<div class="surface-head"><div><h1 class="ph clip-wrap">' + esc(doc.name) + '</h1>'
     + metaHTML([course ? _courseChip(course) : 'No course', course && course.ai === 'allowed' ? 'AI allowed' : 'manual only', 'read-only']) + '</div>'
     + '<button class="btn bg btn-sm" data-key="reader-card"' + _act('makeCardFrom', [doc.name]) + '>Make a card</button></div>'
-    + toc + body;
+    + suggestHTML + toc + body;
 }
 function renderCoursesPanel() {
   var rows = (S.subjects || []).map(function(c) {
@@ -6041,7 +6088,7 @@ function renderCoursesPanel() {
       + '<select class="inp inp-compact" aria-label="AI permission for ' + esc(c.name) + '"' + _act('setCourseAi', [c.id], 'change') + '>'
       + '<option value="manual"' + (c.ai === 'allowed' ? '' : ' selected') + '>AI: manual only</option><option value="allowed"' + (c.ai === 'allowed' ? ' selected' : '') + '>AI: allowed</option></select>'
       + '<button class="btn bg btn-sm"' + _act('renameCourse', [c.id]) + '>Rename</button>'
-      + '<button class="btn bno btn-sm"' + _act('deleteCourse', [c.id]) + '>Delete</button></span></div>';
+      + '<details class="course-more"><summary>More</summary><button class="btn bno btn-sm"' + _act('deleteCourse', [c.id]) + '>Delete course</button></details></span></div>';
   }).join('');
   return '<details class="card" id="courses-panel" ontoggle="S.coursesPanelOpen=this.open"' + ((S.subjects || []).length && !S.coursesPanelOpen ? '' : ' open') + '><summary>Courses · AI permission</summary>'
     + '<p class="help block-top">Each course is <strong>manual only</strong> until you allow AI. Manual-only notes and cards are never sent to an AI provider; documents in no course are manual only. Allow AI only where the course policy permits it.</p>'
@@ -6079,8 +6126,8 @@ function renderUpload() {
     S.docs.forEach(function(d) { docListHTML += docRow(d); });
   }
 
-  var organizeBtn = S.docs.some(function(d) { return !_docCourse(d.name); }) && hasKey(getActiveModel().prov)
-    ? '<button class="btn bg btn-sm" onclick="genSubjects()" title="Sends filenames only, never note text">Suggest courses (AI · filenames only)</button>'
+  var organizeBtn = S.docs.some(function(d) { return !_docCourse(d.name); })
+    ? '<button class="btn bg btn-sm" onclick="suggestCoursesLocally()">Match courses from titles</button>'
     : '';
 
   var extractWarnHTML = '';
@@ -6094,6 +6141,7 @@ function renderUpload() {
   return extractWarnHTML + '<div class="surface-head"><h1 class="ph">Courses and documents</h1>'
     + organizeBtn
     + '</div>'
+    + '<details class="card"><summary>How AI works with your notes</summary><p class="help block-top">Notes stay on this Mac. New courses are manual only. Material can be sent only after you allow AI for a course and ask a question that uses it. A course match changes organization only and never changes its AI setting.</p></details>'
     + renderCoursesPanel()
     + '<div class="drop" id="drop-zone" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}" onclick="document.getElementById(\'file-inp\').click()">'
     + '<p class="help">Drop files here or click to browse</p>'
@@ -6800,9 +6848,50 @@ function lmOnTouchEnd(){ lmOnUp(); }
 // ════════════════════════════════════════════
 // RENDER — ANALYTICS
 // ════════════════════════════════════════════
+function _todayEstimateText(count) {
+  var seconds = (S.reviewJournal || []).filter(function(r) { return !r.voided && Number.isFinite(Number(r.elapsedSec)) && Number(r.elapsedSec) > 0; }).map(function(r) { return Number(r.elapsedSec); }).sort(function(a,b) { return a-b; });
+  if (seconds.length < 20) return 'not enough history';
+  var mid = Math.floor(seconds.length / 2), median = seconds.length % 2 ? seconds[mid] : (seconds[mid - 1] + seconds[mid]) / 2;
+  var minutes = Math.max(1, Math.round(Math.max(0, count) * median / 60));
+  return 'about ' + minutes + ' min';
+}
+function _todayDueCourseSummary(cards) {
+  var groups = {};
+  (cards || []).forEach(function(card) {
+    var course = _cardCourseOf(card), key = course ? String(course.id || course.name) : 'unassigned';
+    if (!groups[key]) groups[key] = { course:course, name:course ? course.name : 'No course', count:0 };
+    groups[key].count++;
+  });
+  return Object.keys(groups).map(function(key) { return groups[key]; }).sort(function(a,b) { return a.name.localeCompare(b.name); }).map(function(g) {
+    var n = _courseHue(g.course);
+    return '<span class="today-course-group' + (n ? ' c-' + n : '') + '">' + _courseDot(g.course) + esc(g.name) + ' · ' + g.count + '</span>';
+  }).join('');
+}
+
 // ════════════════════════════════════════════
 // RENDER — TODAY
 // ════════════════════════════════════════════
+function renderFirstUseImport() {
+  return '<div class="drop" id="drop-zone" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}" onclick="document.getElementById(\'file-inp\').click()"><p class="help">Drop files here or click to browse</p>' + metaHTML(['.txt','.md','.tex','.pdf']) + '</div>'
+    + '<input type="file" id="file-inp" multiple accept=".txt,.md,.tex,.pdf" hidden onchange="handleFiles(Array.from(this.files||[]));this.value=\'\'">'
+    + '<label class="sh" for="paste-text">Paste notes</label><input class="inp stack" id="paste-name" placeholder="Title (optional)" aria-label="Document title, optional">'
+    + '<textarea class="inp stack paste-area" id="paste-text" placeholder="Paste notes, exercises, or study material…"></textarea><button class="btn bp" onclick="addPaste()">Add notes</button>';
+}
+function suggestCoursesLocally() {
+  var norm = function(v) { return String(v || '').toLowerCase().replace(/\.[a-z0-9]{1,6}$/i, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var courses = S.subjects || [], assigned = 0;
+  if (!courses.length) { toast('Add a course first. Notes remain unassigned and manual only.'); return; }
+  S.docs.forEach(function(doc) {
+    if (_docCourse(doc.name)) return;
+    var title = norm(doc.name) + ' ' + norm(String(doc.content || '').split(/\r?\n/).slice(0, 2).join(' '));
+    var matches = courses.map(function(c) { var name = norm(c.name); return { c:c, hit: name && (title.indexOf(name) >= 0 || name.split(' ').filter(function(w){return w.length>2;}).some(function(w){return title.split(' ').indexOf(w)>=0;})) }; }).filter(function(x){return x.hit;});
+    if (matches.length !== 1) return;
+    var c = matches[0].c; c.docNames = c.docNames || []; c.docNames.push(doc.name); assigned++;
+  });
+  if (assigned) { saveSubjects(); toast('Matched ' + assigned + ' note' + (assigned === 1 ? '' : 's') + ' by title. Course AI settings were unchanged.'); }
+  else toast('No unambiguous course matches. Choose a course for each note.');
+  render();
+}
 function renderToday() {
   var plan = examSchedulePlan();
   var scopedCards = _cardsForScope();
@@ -6884,18 +6973,22 @@ function renderToday() {
 
     var startArea;
     if (!S.docs.length && !S.cards.length) {
-      startArea = empty(SVG_ICONS.book, 'Nothing to review yet', 'Review starts with a card. Write one, or add notes in Library and make cards from them.', EMPTY_TO_LIBRARY);
+      startArea = '<div class="card"><h2 class="sh">Start with your notes</h2><p class="help">Drop a file or paste notes to begin. Notes stay manual only until you choose a course policy.</p>' + renderFirstUseImport() + '</div>';
     } else if (total > 0 || insights.weakTopics.length) {
       var sessionDesc = (dueCount + newCount > 0 ? dueCount + ' due + ' + newCount + ' new' : '')
         + (insights.weakTopics.length ? (dueCount + newCount > 0 ? ' · ' : '') + insights.weakTopics.length + ' weak-topic Q' + (insights.weakTopics.length > 1 ? 's' : '') : '');
-      startArea = '<div style="text-align:center;margin-bottom:20px">'
-        + '<button class="btn bp" style="padding:14px 40px;font-size:16px" onclick="startTodaySession(\'standard\')">'
-        + 'Start focus session</button>'
-        + (sessionDesc ? '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin-top:10px">' + esc(sessionDesc) + '</p>' : '')
-        + '<div class="row" style="gap:8px;justify-content:center;margin-top:12px">'
-        + '<button class="btn bg btn-sm" onclick="startTodaySession(\'quick\')" title="~8 items">Quick</button>'
-        + '<button class="btn bg btn-sm" onclick="startTodaySession(\'standard\')" title="~16 items">Standard</button>'
-        + '<button class="btn bg btn-sm" onclick="startTodaySession(\'deep\')" title="~30 items">Deep</button>'
+      var estimate = _todayEstimateText(dueCount || newCount);
+      var courseGroups = _todayDueCourseSummary(due);
+      var continueText = dueCount ? 'Continue: ' + dueCount + ' card' + (dueCount === 1 ? '' : 's') + ' due · ' + estimate
+        : 'Continue: ' + newCount + ' new card' + (newCount === 1 ? '' : 's') + ' · ' + estimate;
+      startArea = '<div class="today-start" style="margin-bottom:20px">'
+        + '<button id="today-continue" class="btn bp" style="padding:14px 28px;font-size:16px" onclick="startTodaySession(S.studySize||\'standard\')">' + esc(continueText) + '</button>'
+        + (courseGroups ? '<div class="today-course-groups" aria-label="Cards due by course">' + courseGroups + '</div>' : '')
+        + (sessionDesc ? '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin-top:8px">' + esc(sessionDesc) + '</p>' : '')
+        + '<div class="segmented-chooser" role="group" aria-label="Session length">'
+        + '<button class="segment-btn' + ((S.studySize || 'standard') === 'quick' ? ' active' : '') + '" onclick="S.studySize=\'quick\';render()">Quick</button>'
+        + '<button class="segment-btn' + ((S.studySize || 'standard') === 'standard' ? ' active' : '') + '" onclick="S.studySize=\'standard\';render()">Standard</button>'
+        + '<button class="segment-btn' + ((S.studySize || 'standard') === 'deep' ? ' active' : '') + '" onclick="S.studySize=\'deep\';render()">Deep</button>'
         + '</div>'
         + '<p class="small-muted mt-8">Warm-up → interleaved recall → consolidation of misses</p>'
         + '</div>';
@@ -6907,7 +7000,7 @@ function renderToday() {
         + '</div>';
     }
 
-    return header + countdown + readinessHTML + statsGrid + weakStr + noCards + startArea;
+    return header + startArea + countdown + readinessHTML + statsGrid + weakStr + noCards;
   }
 
   // ── Session active ─────────────────────────────────────────────────────
@@ -6988,7 +7081,7 @@ function renderToday() {
     + '</div>';
 
   var srcMeta = fc.authored === 'self' && (fc.sourceLocator || fc.sourceDoc)
-    ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-doc"' + _act('openReader', [fc.sourceDoc]) + '>' + esc(fc.sourceDoc) + '</button>' : '')
+    ? ((fc.sourceLocator || fc.sourceDoc) ? 'Source: ' + esc(fc.sourceLocator || '') + (fc.sourceDoc ? (fc.sourceLocator ? ' · ' : '') + '<button type="button" class="src-doc"' + _act('openReader', [fc.sourceDoc]) + '>' + esc(fc.sourceDoc) + '</button>' : '') : '')
     : '';
   var fcCourse = typeof _cardCourseOf === 'function' ? _cardCourseOf(fc) : null;
   var cardMeta = [fcCourse ? _courseChip(fcCourse) : '', fc.topic ? esc(fc.topic) : '', fc.sourceSection ? _srcCiteLink(fc.sourceSection, fc.sourceDoc, fc.sourceSectionId).replace('class="src-cite"', 'class="src-cite" style="margin:0"') : '', srcMeta];
@@ -11818,7 +11911,11 @@ function _workBindFieldsHTML() {
     + '<input class="inp" id="work-project" maxlength="500" placeholder="Project" aria-label="Project"></div>';
 }
 function renderPomo() {
-  var el = document.getElementById('topbar-pomo'); if (!el) return;
+  var inReview = !!(S.todayActive || S.reviewSuspended);
+  var top = document.getElementById('topbar-pomo');
+  var el = document.getElementById(inReview ? 'session-pomo' : 'topbar-pomo');
+  if (inReview && top) top.textContent = '';
+  if (!el) return;
   var preserveIds = ['work-task-select', 'work-task', 'work-lane', 'work-project', 'work-est', 'work-focus', 'work-problems', 'work-correct', 'work-proofs', 'work-pages', 'work-cards', 'work-note'];
   var preserved = {};
   preserveIds.forEach(function(id) { var field = document.getElementById(id); if (field) preserved[id] = field.value; });
@@ -11995,6 +12092,8 @@ function render() {
   rebuildTopbar();
   var views = { study:renderStudy, library:renderLibrary, progress:renderProgress, settings:renderSettings };
   _uiRenderInto(document.getElementById('view'), _storageNoticeHtml() + (views[S.tab] || renderStudy)(), _uiKeyedView());
+  _renderReviewSessionBar();
+  if (S.todayActive || S.reviewSuspended) renderPomo();
   _uiFocusNext = '';
   renderMathInView();
   // The split drill view needs the wide column; the practice-book canvas draws after layout.
@@ -12016,7 +12115,7 @@ function render() {
   }
 
   // Wire drop zone (inside Library docs section)
-  if (S.tab === 'library' && S.librarySection === 'docs') {
+  if ((S.tab === 'library' && S.librarySection === 'docs') || (S.tab === 'study' && !S.todayActive && !S.docs.length && !S.cards.length)) {
     var dz = document.getElementById('drop-zone');
     // A patched view keeps the same drop zone across renders: wire it once (C25-T1).
     if (dz && !dz._wired) {
@@ -12055,6 +12154,43 @@ function render() {
     var qin = document.getElementById('quant-input');
     if (qin) qin.focus();
     else { var qn = document.getElementById('quant-next'); if (qn) qn.focus(); }
+  }
+}
+
+function _renderReviewSessionBar() {
+  var bar = document.getElementById('session-bar');
+  if (!bar) return;
+  var active = !!(S.todayActive || S.reviewSuspended);
+  bar.classList.toggle('active', active);
+  var app = document.getElementById('app');
+  if (app) app.classList.toggle('session-active', active);
+  if (!active) return;
+  var total = S.todayQ.length || (S.todayStats && S.todayStats.mainLen) || 0;
+  var current = Math.min(total, Math.max(1, (S.todayIdx || 0) + 1));
+  var label = document.getElementById('session-bar-label');
+  if (label) label.textContent = 'Review · ' + current + ' of ' + total;
+  var back = document.getElementById('session-return');
+  if (back) {
+    if (S.tab === 'study' && !S.reviewSuspended) back.setAttribute('hidden', '');
+    else back.removeAttribute('hidden');
+  }
+}
+function _suspendReviewForNavigation() {
+  if (!S.todayActive || S.tab !== 'study') return false;
+  var answer = document.getElementById('today-q-ans');
+  if (answer && String(answer.value || '').trim()) S.todayAns = answer.value;
+  S.reviewSuspended = true;
+  return true;
+}
+function resumeReviewSession() {
+  if (!S.todayActive && !S.reviewSuspended) return;
+  S.reviewSuspended = false;
+  S.tab = 'study';
+  S.studyIntent = null;
+  var c = document.getElementById('content'); if (c) c.scrollTop = 0;
+  render();
+  if (S.todayAns && S.todayQ[S.todayIdx] && S.todayQ[S.todayIdx].type === 'quiz') {
+    var field = document.getElementById('today-q-ans'); if (field) field.value = S.todayAns;
   }
 }
 
@@ -12099,6 +12235,7 @@ function _quantTeardown() {
 }
 
 function confirmStudyNavigation() {
+  if (S.todayActive && S.tab === 'study') return true;
   if (S.tab !== 'study') return true;
   var typed = ['week-answer','q-ans','typed-card-ans','today-q-ans','exam-ans','eb-text','solve-in','quant-input'].some(function(id) {
     var el = document.getElementById(id); return el && String(el.value || '').trim();
@@ -12107,11 +12244,13 @@ function confirmStudyNavigation() {
   return !(typed || active || (S.ans && !S.result)) || confirm('Leave this study view? An in-progress answer or session may be interrupted.');
 }
 function setTab(id) {
-  if (id !== S.tab && !confirmStudyNavigation()) return;
+  if (id !== S.tab && S.todayActive && S.tab === 'study') _suspendReviewForNavigation();
+  else if (id !== S.tab && !confirmStudyNavigation()) return;
+  if (id === 'study') { S.reviewSuspended = false; S.readingDoc = ''; }
   if (id !== S.tab && S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
   if (id !== S.tab) S.newCardReturnWeek = ''; // C23 audit R5: leaving the week cancels the return to it
   S.tab = id;
-  if (id !== 'study') { S.studyIntent = null; _quantTeardown(); }
+  if (id !== 'study') { S.studyIntent = null; if (!S.reviewSuspended) _quantTeardown(); }
   var c = document.getElementById('content');
   if (c) c.scrollTop = 0;
   render();
@@ -12138,7 +12277,8 @@ function goStudyIntent(intent) {
 }
 function setLibrarySection(sec) {
   if (S.tab === 'study') {
-    if (!confirmStudyNavigation()) return;
+    if (S.todayActive) _suspendReviewForNavigation();
+    else if (!confirmStudyNavigation()) return;
     if (S.weekPractice) { activityEnd('interrupted'); S.weekPractice=null; }
     S.studyIntent = null;
     _quantTeardown();
@@ -12228,12 +12368,14 @@ async function addPaste() {
   // C25-T7: the title is optional; without one the first line names the document.
   if (!n) n = _titleFromText(t);
   var now = Date.now();
+  var firstUse = !S.docs.length && !S.cards.length;
   var applied = _applyDocImports(S.docs, [{ name: n, content: t, addedAt: now, sourceModified: now }]);
   setDocs(applied.docs);
   var importSaved=await saveDocs();
   if (importSaved && importSaved.ok) {
     ['paste-name', 'paste-text'].forEach(function(id) { var f = document.getElementById(id); if (f) f.value = ''; });
     if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported);
+    if (firstUse && applied.imported.length) { S.tab = 'library'; S.librarySection = 'docs'; S.readingDoc = applied.imported[0]; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('reader-card'); }
   }
   else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.');
   if (applied.notes.length) toast(applied.notes.join(' '));
@@ -12571,12 +12713,13 @@ async function handleFiles(files) {
     }
     return { name: f.name, content: text, addedAt: Date.now(), sourceModified: Number(f.lastModified) || Date.now(), sourceFingerprint: fingerprint };
   }));
+  var firstUse = !S.docs.length && !S.cards.length;
   var applied = _applyDocImports(S.docs, results);
   setDocs(applied.docs);
   var importSaved=await saveDocs();
   _recordExtractWarnings(warnings);
   // One toast, so a later one cannot hide an earlier one: a storage failure outranks the summary.
-  if (importSaved && importSaved.ok) { if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported); toast(_importSummary(applied.imported.length, poorPages, applied.notes)); }
+  if (importSaved && importSaved.ok) { if (typeof _intakeOrApply === 'function') await _intakeOrApply(applied.imported); else _weekBeginIntake(applied.imported); if (firstUse && applied.imported.length) { S.tab = 'library'; S.librarySection = 'docs'; S.readingDoc = applied.imported[0]; if (typeof _uiFocusAfter === 'function') _uiFocusAfter('reader-card'); } toast(_importSummary(applied.imported.length, poorPages, applied.notes)); }
   else toast('Imported notes are in memory but could not be saved. Resolve the storage warning before closing this page.' + (applied.notes.length ? ' ' + applied.notes.join(' ') : ''));
   render();
 }
@@ -14074,6 +14217,11 @@ document.addEventListener('DOMContentLoaded', async function() {
     var editing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable || !!(e.target.closest && e.target.closest('.math-rich [tabindex="0"]'));
     var typing = editing || tag === 'button' || tag === 'a';
 
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && !editing) {
+      var undoIds = Object.keys(_uiUndoFns).filter(function(id) { return _uiUndoKeep[id] > Date.now(); }).sort(function(a,b) { return Number(b)-Number(a); });
+      if (undoIds.length) { e.preventDefault(); _uiUndoRun(undoIds[0]); return; }
+    }
+    if (e.key === 'Enter' && S.tab === 'study' && S.todayActive && !typing && S.todayIdx >= S.todayQ.length) { e.preventDefault(); endTodaySession(); return; }
     if (e.key === 'Escape' && S.attnOpen) { e.preventDefault(); S.attnOpen = false; rebuildTopbar(); return; }
     if (e.key === 'Escape' && S.pomoOpen) { e.preventDefault(); S.pomoOpen = false; renderPomo(); return; }
     if (e.ctrlKey && e.key === 'Enter' && S.tab === 'study' && S.studyIntent === 'drill' && !S.weekPractice && !S.result && _gradingStream === null) { submitQ(); return; }

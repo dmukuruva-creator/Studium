@@ -350,8 +350,7 @@ const tasks404 = (u) => /\/tasks\/today/.test(u) ? Promise.resolve({ ok: false, 
     w.$('#paste-text').value = 'Any note'; await w.run('addPaste()'); await settle(40);
     assert(w.run('_docAiAllowed(S.docs[0].name)') === false, 'the note became AI-eligible without a choice');
     assert(w.run('S.weekIntake.length') === 1, 'no organise step');
-    const sel = w.$('#intake-course-0');
-    assert(sel && /AI allowed/.test(sel.textContent), 'the organise step does not name AI allowed: ' + (sel && sel.textContent));
+    assert(w.run("S.readingDoc === S.docs[0].name") && w.run('S.weekIntake.length') === 1, 'first import did not open the note while retaining its organization draft');
     const w2 = await boot();
     w2.run("S.subjects = [{ id: 'subjA', name: 'AI COURSE', docNames: [], examDate: null, ai: 'allowed' }, { id: 'subjB', name: 'MANUAL', docNames: [], examDate: null, ai: 'manual' }]; saveSubjects(); S.sectionScope = 'subj:subjA'; setTab('library'); setLibrarySection('docs')");
     w2.$('#paste-text').value = 'Problem set 3 solutions'; await w2.run('addPaste()'); await settle(40);
@@ -475,11 +474,27 @@ const tasks404 = (u) => /\/tasks\/today/.test(u) ? Promise.resolve({ ok: false, 
     w.run("setTab('library')");
     assert(asked === 0 && w.run('S.tab') === 'library', 'asked ' + asked + ' time(s); tab ' + w.run('S.tab'));
   });
-  await t('C13 control: leaving a session in progress still asks', async () => {
+  await t('C26 navigation suspends an active review without a confirmation', async () => {
     const w = await reviewing();
     let asked = 0; w.c.confirm = () => { asked++; return false; };
     w.run("setTab('library')");
-    assert(asked === 1 && w.run('S.tab') === 'study', 'asked ' + asked);
+    assert(asked === 0 && w.run('S.tab') === 'library' && w.run('S.reviewSuspended'), 'session did not suspend cleanly');
+    w.run('resumeReviewSession()');
+    assert(w.run('S.tab') === 'study' && w.run('S.todayActive') && !w.run('S.reviewSuspended'), 'session did not resume');
+  });
+
+  await t('C26 first use suggests an existing course locally and keeps it manual only', async () => {
+    const w = await boot();
+    w.run("S.subjects=[{id:'chem',name:'CHEM 052',docNames:[],examDate:null,ai:'manual',color:1}]; S.docs=[{name:'CHEM 052 chapter.pdf',content:'# CHEM 052 Chapter Notes.'}]; saveSubjects(); setDocs(S.docs); openReader(S.docs[0].name);");
+    assert(/Use this course/.test(w.$('#view').textContent || w.$('#view').innerHTML), 'no local course suggestion');
+    await w.run("acceptCourseSuggestion(S.docs[0].name)"); await settle(30);
+    assert(w.run("_docCourse(S.docs[0].name).id") === 'chem' && w.run("S.subjects[0].ai") === 'manual', 'suggestion changed AI policy or was not applied');
+  });
+  await t('C26 no course match creates a manual-only course from the note title', async () => {
+    const w = await boot();
+    w.run("S.docs=[{name:'New Lecture.md',content:'# Lecture 7: Thermodynamics\\nNotes.'}]; setDocs(S.docs); openReader(S.docs[0].name);");
+    await w.run("acceptCourseSuggestion(S.docs[0].name)"); await settle(30);
+    assert(w.run("S.subjects.length") === 1 && w.run("S.subjects[0].name") === 'Lecture 7: Thermodynamics' && w.run("S.subjects[0].ai") === 'manual', 'course was not created safely');
   });
 
   // ── D14–D18: nits ──────────────────────────────────────────────────────────────────────────
