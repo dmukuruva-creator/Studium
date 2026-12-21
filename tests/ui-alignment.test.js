@@ -85,7 +85,7 @@ test('every dropdown uses one themed chevron at the text inset; compact dropdown
 });
 test('Quant section links are pills; top-bar model pill is a legible button matching the timer height', () => {
   assert.match(grab('renderQuantHome'), /<a class="seg-link" href="#/);
-  assert.match(html, /class="tb-model" title="Active model/);
+  assert.match(html, /class="tb-model" title="' \+ esc\(status\.detail\)/);  // C25-T4: status line
   assert.match(html, /\.tb-model\{[^}]*min-height:30px[^}]*color:var\(--text\)/);
   assert.match(html, /\.pomo-chip\{min-height:30px\}/);
 });

@@ -356,6 +356,77 @@ const focus = (w) => focusName(w.doc);
     assert(!w.doc.querySelector('#view b'), 'a stored colour reached the markup');
   });
 
+  // ── T4: microcopy and the status line ─────────────────────────────────────────────────────
+  const FORBIDDEN = /TODAY\.md|\.jsonl|claude-|gpt-|Sonnet/;
+  // Every view a student uses, filled with synthetic data, with Settings left out (the model
+  // family belongs there). d6a650e: the top bar read "Sonnet 5" and Progress named worklog.jsonl.
+  await t('T4 no internal identifier in user-visible text (TODAY.md, .jsonl, claude-, gpt-, Sonnet)', async () => {
+    const w = await boot();
+    w.run("S.cfg.activeModel = 'claude-sonnet-5'; S.cfg.anthropicKey = '__saved__';");
+    w.run("setTab('library')"); w.$('#course-name').value = 'CHEM 52'; w.run('createCourse()');
+    w.$('#paste-name').value = 'Equilibrium'; w.$('#paste-text').value = 'Synthetic note.\nLine two.';
+    await w.run('addPaste()'); await settle(40);
+    w.run("S.cards = [_newSelfCard({front: 'F', back: 'B'}, 501)]; S.cards[0].courseId = S.subjects[0].id; saveCards()"); await settle();
+    w.run("S.workLog = [{ id: 'wl_1', kind: 'pomodoro', status: 'completed', ts_start: '2026-12-01T10:00:00Z', ts_end: '2026-12-01T10:25:00Z', planned_min: 25, actual_min: 25, pauses: 0, task: 'Read', lane: 'math', project: 'X', focus: 4, export_state: 'exported' }]");
+    const seen = [];
+    const look = (label) => { const txt = w.doc.body.textContent; const m = FORBIDDEN.exec(txt); if (m) seen.push(label + ': ' + m[0]); };
+    w.run("setTab('study')"); look('Today');
+    w.run("setTab('library'); setLibrarySection('docs')"); look('Library');
+    w.run("setLibrarySection('cards')"); look('Cards');
+    w.run("openReader(S.docs[0].name)"); look('Reader');
+    w.run("S.readingDoc = ''; setTab('study'); startTodaySession('standard')"); look('Review');
+    w.run("S.todayFlipped = true; render()"); look('Review answer');
+    w.run("S.todayActive = false; setTab('progress')"); look('Progress');
+    ['learning', 'activity', 'worklog'].forEach((v) => { w.run("setProgressView('" + v + "')"); look('Progress ' + v); });
+    assert(!seen.length, seen.join('; '));
+  });
+  // d6a650e: the top bar showed the model's short name whatever was open.
+  await t('T4 status line: AI off for a manual course, AI on for an allowed one, On this Mac otherwise', async () => {
+    const w = await boot();
+    const bar = () => w.$('#topbar-model').textContent.trim();
+    w.run("S.cfg.activeModel = 'claude-sonnet-5'; S.cfg.anthropicKey = '__saved__';");
+    w.run("setTab('library')"); w.$('#course-name').value = 'CHEM 52'; w.run('createCourse()');
+    w.$('#paste-name').value = 'Notes'; w.$('#paste-text').value = 'Synthetic.';
+    await w.run('addPaste()'); await settle(40);
+    w.run("setTab('study')");
+    assert(bar() === 'On this Mac', 'nothing open: ' + bar());
+    w.run("S.subjects[0].docNames = [S.docs[0].name]; setTab('library'); openReader(S.docs[0].name)");
+    assert(S_name(w) && bar() === 'AI off for this course', 'manual course: ' + bar());
+    w.run("S.subjects[0].ai = 'allowed'; render()");
+    assert(bar() === 'AI on · asks before sending', 'allowed course: ' + bar());
+    w.run("S.cfg.anthropicKey = ''; render()");
+    assert(bar() === 'On this Mac', 'allowed course without a key: ' + bar());
+    assert(!FORBIDDEN.test(w.$('#topbar-model').innerHTML), 'the model name is still in the top bar');
+  });
+  function S_name(w) { return w.run('_docCourse(S.docs[0].name) && _docCourse(S.docs[0].name).name') === 'CHEM 52'; }
+  // d6a650e: empty states named no action ("Upload documents first", "No data yet").
+  await t('T4 empty states give the reason and one action', async () => {
+    const w = await boot();
+    const emptyBtn = () => { const e = w.doc.querySelector('#view .empty'); return e && e.querySelector('button') ? e.querySelector('button').textContent : ''; };
+    w.run("setTab('library'); setLibrarySection('docs')");
+    assert(emptyBtn() === 'Paste notes', 'Library: ' + emptyBtn());
+    w.run("setLibrarySection('cards')");
+    assert(emptyBtn() === 'New card', 'Cards: ' + emptyBtn());
+    const quiz = w.run('renderQuiz()');
+    assert(/No documents to work from yet/.test(quiz) && />Go to Library</.test(quiz), 'quiz with no documents: no action');
+    w.run("S.cards = [_newSelfCard({front: 'F', back: 'B'}, 601)]; setTab('library'); setLibrarySection('cards'); setFcFilt('due')");
+    const e = w.doc.querySelector('#view .empty');
+    assert(!e || emptyBtn() === 'Show all cards', 'filtered Cards: ' + emptyBtn());
+  });
+  // d6a650e: AI failures were "<Thing> failed: " + the raw provider message (often "HTTP 429").
+  await t('T4 errors say what happened, what is safe and what to do', async () => {
+    const w = await boot();
+    const cases = [[new Error('HTTP 429'), /busy/, /Wait a minute/], [new Error('invalid x-api-key'), /did not accept the API key/, /Check the key in Settings/],
+      [new Error('Failed to fetch'), /could not reach/, /Check the connection/], [Object.assign(new Error('x'), { name: 'AbortError' }), /stopped/, /./]];
+    cases.forEach(([err, why, todo]) => {
+      w.c.__e = err;
+      const msg = w.run("_failText('Card drafting', __e, 'No cards were added.')");
+      assert(why.test(msg) && /No cards were added\./.test(msg) && todo.test(msg) && !/HTTP 429|x-api-key/.test(msg), msg);
+    });
+    const raw = [...SRC.matchAll(/toast\('(?!Import failed)[^']*failed: ' \+ e\.message\)/g)].map((m) => m[0]);
+    assert(!raw.length, 'raw provider errors still toasted: ' + raw.slice(0, 3).join(' | '));
+  });
+
   console.log('c25-contract.test.js: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

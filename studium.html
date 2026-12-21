@@ -1348,7 +1348,7 @@ function lsSet(k, v) {
     var now = Date.now();
     if (now - _lsWarned > 60000) {
       _lsWarned = now;
-      try { if (typeof toast === 'function') toast('Storage full — some data may not have saved. Export a backup (Settings) and clear old documents.'); } catch (e2) {}
+      try { if (typeof toast === 'function') toast('This Mac\'s browser storage is full, so the last change may not be saved. What is already saved is safe. Export a backup in Settings, then remove documents you no longer need.'); } catch (e2) {}
     }
     return false;
   }
@@ -2111,7 +2111,7 @@ async function confirmWeekIntake() {
   });
   bumpDocsVersion(); var coursesSaved=saveSubjects();
   var saved = await saveDocs();
-  if (coursesSaved===false || !saved || !saved.ok) { toast('Organization could not be fully saved. Keep this page open and resolve the storage warning.'); render(); return; }
+  if (coursesSaved===false || !saved || !saved.ok) { toast('The organisation was not fully saved. Keep this page open: what you chose is still here. Resolve the storage notice at the top, then confirm again.'); render(); return; }
   var first = S.weekIntake[0] && S.weekIntake[0].name;
   S.weekIntake = []; if (first && typeof _uiFocusAfter === 'function') _uiFocusAfter('read:' + first);
   toast('Course and week saved.'); render();
@@ -2121,7 +2121,7 @@ async function setDocWeeks(name, value) {
   var d = S.docs.find(function(x) { return x.name === name; }); if (!d) return;
   d.weeks = _weekLabels(value); bumpDocsVersion();
   var saved = await saveDocs();
-  if (!saved || !saved.ok) toast('Week assignment could not be saved. Resolve the storage warning.');
+  if (!saved || !saved.ok) toast('The week was not saved. The documents are unchanged. Resolve the storage notice at the top, then assign the week again.');
   render();
 }
 function _weekMaterial(scope) {
@@ -4495,7 +4495,7 @@ function fsrsComputeTodayQueue() {
 
 async function rateCard(cardId, ratingNum, opts) {
   var lib = fsrsLib();
-  if (!lib) { toast('FSRS library not loaded yet — reload the page'); return; }
+  if (!lib) { toast('The scheduler has not loaded, so this rating was not recorded. Your cards are unchanged. Reload Studium, then rate again.'); return; }
   var card = S.cards.find(function(c) { return c.id === cardId; });
   if (!card) return;
   // C23-T3: no rating before the attempt on a task card, and no rating from an unverified model verdict.
@@ -4568,7 +4568,7 @@ async function rateCard(cardId, ratingNum, opts) {
     });
     return true;
   } catch(e) {
-    toast('Rating error: ' + e.message);
+    toast(_failText('The rating', e, 'The card keeps its previous schedule.'));
     return false;
   } finally {
     rateCard.pending.delete(cardId);
@@ -4598,7 +4598,7 @@ async function rephraseLeechCard(cardId) {
     toast('Card rephrased. Review the new wording.');
     render();
   } catch(e) {
-    toast('Rephrase failed: ' + e.message);
+    toast(_failText('Rephrasing', e, 'The question is unchanged.'));
   } finally { hideSpin(); }
 }
 
@@ -5217,12 +5217,17 @@ function badge(label, col) {
   return '<span class="bdg">' + esc(label) + '</span>';
 }
 
-function empty(icon, title, sub) {
+// An empty state names the reason and offers one action (C25-T4). actionHTML is built by the
+// caller from constant markup; nothing from the data goes into it.
+function empty(icon, title, sub, actionHTML) {
   return '<div class="empty fu">'
-       + '<p style="font-family:var(--serif);font-size:17px;color:var(--text);margin-bottom:6px;font-style:italic">' + esc(title) + '</p>'
+       + '<p style="font-family:var(--serif);font-size:17px;color:var(--text);margin-bottom:6px">' + esc(title) + '</p>'
        + (sub ? '<p class="small-label">' + esc(sub) + '</p>' : '')
+       + (actionHTML ? '<div class="block-top">' + actionHTML + '</div>' : '')
        + '</div>';
 }
+var EMPTY_TO_LIBRARY = '<button class="btn bg btn-sm" onclick="setTab(\'library\')">Go to Library</button>';
+function _focusPaste() { var f = document.getElementById('paste-text'); if (f) f.focus(); }
 
 function noKeyWarn() {
   return '<div class="nokey">No AI provider configured \u2014 open <strong>Settings</strong> to add an Anthropic, OpenAI or Google key, or a local OpenAI-compatible endpoint.</div>';
@@ -5518,6 +5523,27 @@ function _uiKeyedView() {
   return !S.studyIntent && !(S.mockExam && (S.mockExam.active || S.mockExam.finished));
 }
 
+// ════════════════════════════════════════════
+// C25-T4: an error in the user's terms. Provider and transport messages are translated into
+// what happened and what to do; anything already in plain words passes through, shortened.
+function _plainError(e) {
+  var msg = String((e && e.message) || e || '').trim();
+  if ((e && e.name === 'AbortError') || /abort/i.test(msg)) return { why: 'it was stopped', todo: '' };
+  if (/No API key/i.test(msg)) return { why: 'no API key is set for this model', todo: 'Add one in Settings.' };
+  if (/\b401\b|\b403\b|invalid.{0,20}key|authenticat|x-api-key|permission denied/i.test(msg)) return { why: 'the provider did not accept the API key', todo: 'Check the key in Settings.' };
+  if (/\b429\b|rate.?limit|overloaded|\b529\b|quota/i.test(msg)) return { why: 'the provider is busy or the limit was reached', todo: 'Wait a minute, then retry.' };
+  if (/failed to fetch|networkerror|network|load failed|timed? ?out/i.test(msg)) return { why: 'Studium could not reach the provider', todo: 'Check the connection, then retry.' };
+  if (/\bHTTP 5\d\d\b|\b50[0-4]\b/.test(msg)) return { why: 'the provider had an internal error', todo: 'Retry in a moment.' };
+  if (/^HTTP \d+$/.test(msg)) return { why: 'the request was refused (' + msg + ')', todo: 'Retry, or check Settings.' };
+  if (!msg) return { why: 'of an unknown error', todo: 'Retry.' };
+  return { why: msg.length > 160 ? msg.slice(0, 157) + '…' : msg.replace(/\.$/, ''), todo: '' };
+}
+// "<What> did not finish: <why>. <What is safe> <What to do>"
+function _failText(what, e, safe) {
+  var p = _plainError(e);
+  if (p.why === 'it was stopped') return what + ' stopped. ' + (safe || 'Nothing was changed.');
+  return what + ' did not finish: ' + p.why + '. ' + (safe || 'Nothing was changed.') + (p.todo ? ' ' + p.todo : ' Retry when ready.');
+}
 // ════════════════════════════════════════════
 // C25-T2 — RESPONSE PRIMITIVES (DESIGN_LANGUAGE §0.4: R1–R5, R8; §6.4)
 // ════════════════════════════════════════════
@@ -5870,14 +5896,14 @@ function renderUpload() {
     + renderWeekIntake()
     + (S.docs.length
         ? '<div class="card"><p class="sh">Documents &middot; ' + S.docs.length + '</p>' + docListHTML + '</div>'
-        : empty(SVG_ICONS.file, 'No documents yet', 'Upload files or paste text to begin'));
+        : empty(SVG_ICONS.file, 'No documents yet', 'Notes you paste or files you drop above become material to read and review.', '<button class="btn bg btn-sm" onclick="_focusPaste()">Paste notes</button>'));
 }
 
 // ════════════════════════════════════════════
 // RENDER — QUIZ
 // ════════════════════════════════════════════
 function renderQuiz() {
-  if (!S.docs.length) return empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in the Library tab');
+  if (!S.docs.length) return empty(SVG_ICONS.book, 'No documents to work from yet', 'This draws on notes in your Library, and it is empty.', EMPTY_TO_LIBRARY);
 
   var warn = !hasKey(getActiveModel().prov) ? noKeyWarn() : '';
   var ctx = studyContext();
@@ -5900,7 +5926,7 @@ function renderQuiz() {
     // C21-T3: the scope box sits above the quiz header, so nothing comes between the
     // header and the question.
     return warn + picker + header + _batchEstimateHtml(ctx, planned)
-      + empty(SVG_ICONS.check, 'Ready to quiz?', 'Click Generate to pull questions from your documents');
+      + empty(SVG_ICONS.check, 'No questions yet', 'Questions are drawn from the documents in this scope. Use the button above to make a set.');
   }
 
   // Cloze: the blank is a plain rule in the sentence; the kind is stated in the label line.
@@ -6026,7 +6052,8 @@ function renderCards() {
   S.fcIdx = Math.max(0, Math.min(S.fcIdx, filtered.length - 1));
   var fc = filtered[S.fcIdx];
   if (!fc) {
-    return warn + header + picker + filters + empty(SVG_ICONS.cards, S.cards.length ? 'No cards in this filter' : 'No cards yet', S.cards.length ? '' : 'Write your own with New card' + (_aiAllowedForScope() ? ', or generate from AI-allowed notes' : ''));
+    return warn + header + picker + filters + (S.cards.length ? empty(SVG_ICONS.cards, 'No cards match this filter', 'Your other cards are unchanged.', '<button class="btn bg btn-sm" onclick="setFcFilt(\'all\')">Show all cards</button>')
+      : empty(SVG_ICONS.cards, 'No cards yet', 'Cards you write' + (_aiAllowedForScope() ? ' or draft from AI-allowed notes' : '') + ' appear here and are due for review at once.', '<button class="btn bg btn-sm" onclick="openNewCard()">New card</button>'));
   }
 
   var card;
@@ -6110,7 +6137,7 @@ function lmTint(hex, mix, to) {
 }
 
 function renderMap() {
-  if (!S.docs.length) return empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in the Library tab');
+  if (!S.docs.length) return empty(SVG_ICONS.book, 'No documents to work from yet', 'This draws on notes in your Library, and it is empty.', EMPTY_TO_LIBRARY);
 
   var warn = !hasKey(getActiveModel().prov) ? noKeyWarn() : '';
 
@@ -6123,7 +6150,7 @@ function renderMap() {
 
   var scope = sectionPicker();
   if (!S.cmap) {
-    return warn + header + scope + empty(SVG_ICONS.network, 'Visualize your knowledge', 'Click Generate Map to build an interactive concept graph');
+    return warn + header + scope + empty(SVG_ICONS.network, 'No concept map yet', 'A map links the ideas in the documents in this scope. Use Generate Map above to draw one.');
   }
 
   var legend = '<div class="row" style="flex-wrap:wrap;gap:10px;margin:8px 0 10px 2px">'
@@ -6645,7 +6672,7 @@ function renderToday() {
 
     var startArea;
     if (!S.docs.length && !S.cards.length) {
-      startArea = empty(SVG_ICONS.book, 'Add your study material', 'Write your own cards or add notes in Library to get started');
+      startArea = empty(SVG_ICONS.book, 'Nothing to review yet', 'Review starts with a card. Write one, or add notes in Library and make cards from them.', EMPTY_TO_LIBRARY);
     } else if (total > 0 || insights.weakTopics.length) {
       var sessionDesc = (dueCount + newCount > 0 ? dueCount + ' due + ' + newCount + ' new' : '')
         + (insights.weakTopics.length ? (dueCount + newCount > 0 ? ' · ' : '') + insights.weakTopics.length + ' weak-topic Q' + (insights.weakTopics.length > 1 ? 's' : '') : '');
@@ -6846,7 +6873,7 @@ function renderStats() {
     + '<div><p class="row-title">Mistakes to review</p>' + metaHTML([mistakeCount + ' low-score answers in history']) + '</div>'
     + '<button class="btn bno btn-sm" onclick="redoMistakes()">Redo mistakes</button></div></div>' : '';
 
-  if (!insights.attempts) return header + grid + masteryProvenance + redoBtn + empty(SVG_ICONS.chart, 'No data yet', 'Complete some quiz questions to start tracking progress and weaknesses');
+  if (!insights.attempts) return header + grid + masteryProvenance + redoBtn + empty(SVG_ICONS.chart, 'No answers recorded yet', 'Progress appears after you answer questions or review cards.', '<button class="btn bg btn-sm" onclick="setTab(\'study\')">Go to Today</button>');
 
   var tl = attempts.slice(-20);
   var tlHTML = '<div class="tl">' + tl.map(function(h) {
@@ -6996,7 +7023,7 @@ async function startSolve() {
     S.solveResult = r;
     if (typeof _activityRecord === 'function') _activityRecord(activityContext, {}, {kind:'resource',grading:'ai',assisted:true});
   } catch (e) {
-    toast('Solve failed: ' + e.message);
+    toast(_failText('The worked solution', e, 'Your attempt is kept.'));
   } finally {
     S.solveBusy = false; render();
   }
@@ -8320,7 +8347,7 @@ function importQuantBank() {
   var nameEl = document.getElementById('quant-bank-name');
   var name = (nameEl && nameEl.value.trim()) || 'Bank ' + (S.quantBanks.length + 1);
   var items = parseQuantBank(S.quantImport);
-  if (!items.length) { toast('No question/answer pairs found. Use JSON, "Q:/A:", or "question | answer" per line.'); return; }
+  if (!items.length) { toast('No question and answer pairs were found, so nothing was imported. Put each pair on its own line as "Q: … A: …" or "question | answer", then import again.'); return; }
   S.quantBanks.push({ id: Date.now(), name: name, items: items, createdAt: Date.now() });
   S.quantImport = '';
   saveQuantBanks();
@@ -8359,7 +8386,7 @@ async function importQuantProblemBank(file) {
     toast((existing ? 'Refreshed' : 'Loaded') + ' ' + items.length + ' drillable item' + (items.length === 1 ? '' : 's') + (skipped ? ' (' + skipped + ' without answers skipped).' : '.'));
     render();
   } catch (e) {
-    toast('Problem Bank import failed: ' + ((e && e.message) || 'unknown error'));
+    toast(_failText('The question bank import', e, 'Your existing banks are unchanged.'));
   }
 }
 
@@ -8913,7 +8940,7 @@ function noteQuantTheme(topic) {
       dismissQuantTheme(topic);   // also ack locally so it won't re-prompt
       loadQuantThemes();
     } else {
-      toast((j && j.error) || 'Could not update the themes doc.');
+      toast(_failText('Noting the theme', (j && j.error) || 'the themes file could not be updated', 'Nothing was written.'));
     }
   }).catch(function() { toast('Themes doc unreachable — is the local server running?'); });
 }
@@ -9457,7 +9484,7 @@ function _greExposureFlush() {
       // record queued and says so, so exposure is never lost silently (hardening audit A2).
       if (!res.ok && res.status !== 422) {
         _greExposureBusy = false;
-        if (typeof toast === 'function') toast('GRE exposure could not be written to 05 Logs/form_exposure.csv (HTTP ' + res.status + '). It stays queued and will retry.');
+        if (typeof toast === 'function') toast('The GRE practice log was not updated (HTTP ' + res.status + '). The entry stays queued on this Mac and will be sent again automatically.');
         return;
       }
       if (res.ok || res.status === 422) {
@@ -9969,7 +9996,7 @@ function renderQuantHome() {
         + '</div></div>';
     }).join('');
   } else {
-    banks = empty(SVG_ICONS.check || '', 'No banks yet', 'Paste a question bank above to start drilling');
+    banks = empty(SVG_ICONS.check || '', 'No question banks yet', 'A bank you paste or load above appears here, ready to drill.');
   }
 
   // Returning-user view: setup prose collapses once a bank is loaded (the drill,
@@ -10331,7 +10358,7 @@ function renderWorklogOps() {
   var draft = S.workDraft ? '<p class="list-foot is-warn">Active draft: ' + esc(S.workDraft.task || 'unlabeled') + ' · ' + esc(S.workDraft.status || 'unknown') + '</p>' : '';
   return '<div class="card list-card">'
     + '<div class="list-head"><div><p class="sh">Worklog export</p>'
-    + metaHTML(['One-way → System/metrics/worklog.jsonl']) + '</div>'
+    + metaHTML(['Sent one way to your weekly metrics']) + '</div>'
     + (pending.length ? '<button class="btn bg btn-sm" onclick="retryPendingWork()">Retry ' + pending.length + '</button>' : '<span class="verdict v-ok">All durable</span>') + '</div>'
     + draft + rows + '</div>';
 }
@@ -10443,7 +10470,7 @@ function setExamConfig(key, val) {
 function renderExamConfig() {
   var back = '<button class="btn bg btn-sm back-link" onclick="goStudyIntent(null)">&#x2190; Study modes</button>';
   var header = '<h1 class="ph">Timed test</h1>';
-  if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
+  if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'No documents to work from yet', 'This draws on notes in your Library, and it is empty.', EMPTY_TO_LIBRARY);
 
   var cfg = S.examConfig || {};
   var docName = cfg.docName || '';
@@ -10523,7 +10550,7 @@ async function startMockExam() {
       config: { docName: cfg.docName || null, sectionId: cfg.sectionId || null, size: size },
     };
     S.tab = 'study';
-  } catch(e) { toast('Exam generation failed: ' + e.message); }
+  } catch(e) { toast(_failText('The practice exam', e, 'No exam was started.')); }
   finally { hideSpin(); render(); }
 }
 
@@ -10636,7 +10663,7 @@ function finishMockExam() {
   me.endTime = Date.now();
   _scoreExam(me).catch(function(e) {
     me.report = { items: [], byTopic: {}, score: 0, max: me.questions.length * 3, loading: false };
-    toast('Grading failed: ' + (e.message || 'unknown error'));
+    toast(_failText('Grading', e, 'Your answers are kept and are not marked wrong.'));
     render();
   });
   render();
@@ -10797,7 +10824,7 @@ function renderLearnNew() {
   var back = '<button class="btn bg btn-sm back-link" onclick="goStudyIntent(null)">&#x2190; Study modes</button>';
   var header = '<div class="surface-head"><h1 class="ph">Understand a section</h1></div>';
 
-  if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
+  if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'No documents to work from yet', 'This draws on notes in your Library, and it is empty.', EMPTY_TO_LIBRARY);
 
   var guide = S.studyGuide;
 
@@ -10846,7 +10873,7 @@ async function genStudyGuide(sectionTitle) {
   var secs = studySections();
   var sec = secs.find(function(s) { return s.title === sectionTitle; });
   var text = sec ? sec.content : '';
-  if (!text) { toast('Section content not found.'); return; }
+  if (!text) { toast('This section has no text to study. The document may have changed; open it in Library and choose another section.'); return; }
   if (_aiDenied([sec.doc])) return;
   var activityContext = typeof _activityContext === 'function' ? _activityContext('learn', 'guide:' + Date.now(), sec.id) : null;
   S.studyGuide = { sectionTitle: sectionTitle, content: '', loading: true };
@@ -10861,7 +10888,7 @@ async function genStudyGuide(sectionTitle) {
     if (typeof _activityRecord === 'function') _activityRecord(activityContext, {sourceDoc:sec.doc,sourceSection:sec.title,sourceSectionId:sec.id}, {kind:'resource',grading:'ai',assisted:true});
   } catch(e) {
     S.studyGuide = null;
-    toast('Study guide failed: ' + e.message);
+    toast(_failText('The study guide', e));
   }
   render();
 }
@@ -10882,7 +10909,7 @@ async function explainSection() {
     );
     g.explainResult = raw.trim();
     g.explaining = false;
-  } catch(e) { g.explaining = false; toast('Explanation failed: ' + e.message); }
+  } catch(e) { g.explaining = false; toast(_failText('The explanation', e)); }
   render();
 }
 
@@ -10893,7 +10920,7 @@ function renderExplainBack() {
   var back = '<button class="btn bg btn-sm back-link" onclick="goStudyIntent(null)">&#x2190; Study modes</button>';
   var header = '<h1 class="ph">Explain from memory</h1>';
 
-  if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'Upload documents first', 'Add study material in Library');
+  if (!S.docs.length) return back + header + empty(SVG_ICONS.book, 'No documents to work from yet', 'This draws on notes in your Library, and it is empty.', EMPTY_TO_LIBRARY);
 
   var eb = S.explainBack;
   var secs = studySections();
@@ -10971,7 +10998,7 @@ async function analyzeExplanation() {
     if (typeof _activityRecord === 'function') _activityRecord(activityContext, {sourceDoc:sec ? sec.doc : '',sourceSection:topic,sourceSectionId:sec ? sec.id : '',question:topic}, {grading:'unverified',assisted:null});
   } catch(e) {
     S.explainBack = { topic: topic, userText: userText, loading: false, result: null };
-    toast('Analysis failed: ' + e.message);
+    toast(_failText('The analysis', e, 'Your answer is kept.'));
   }
   render();
 }
@@ -11231,7 +11258,7 @@ function _saveWorkState() {
     // Same 60-second throttle as lsSet: the running timer retries every minute.
     if (typeof toast === 'function' && (typeof _lsWarned === 'undefined' || Date.now() - _lsWarned > 60000)) {
       if (typeof _lsWarned !== 'undefined') _lsWarned = Date.now();
-      toast('Storage full — the Worklog was not saved. Export a backup (Settings) and clear old documents.');
+      toast('Browser storage is full, so this focus block was not logged. Earlier blocks are safe. Export a backup in Settings, then remove documents you no longer need.');
     }
     return false;
   }
@@ -11662,9 +11689,35 @@ function rebuildTopbar() {
     }
   }
   renderPomo();
+  // C25-T4: the top bar says what happens to the user's material, not which model is set.
+  // The model family is in Settings and in item details.
+  var status = _statusLine(am);
   document.getElementById('topbar-model').innerHTML =
-    '<button type="button" class="tb-model" title="Active model · open Settings" aria-label="Active model: ' + esc(am.name) + ' — open Settings" onclick="setTab(\'settings\')">'
-    + esc(am.short) + '</button>';
+    '<button type="button" class="tb-model" title="' + esc(status.detail) + ' Open Settings to change it." aria-label="' + esc(status.text + '. ' + status.detail) + ' Open Settings." onclick="setTab(\'settings\')">'
+    + esc(status.text) + '</button>';
+}
+// C25-T4: the material in front of the user, for the status line: an open document, the card
+// under review, a week, or a chosen study scope. null when nothing in particular is open.
+function _statusContext() {
+  if (S.readingDoc) return { docNames: [S.readingDoc], course: _docCourse(S.readingDoc) };
+  if (S.todayActive && S.todayQ && S.todayQ[S.todayIdx]) {
+    var card = S.cards.find(function(c) { return c.id === S.todayQ[S.todayIdx]; }) || null;
+    if (card) {
+      var course = _cardCourseOf(card);
+      if (course) return { docNames: (course.docNames || []).slice(), course: course };
+      if (card.sourceDoc) return { docNames: [card.sourceDoc], course: null };
+    }
+  }
+  var scope = S.weekView && String(S.weekView).indexOf('wk:') === 0 ? S.weekView : (S.sectionScope && S.sectionScope !== 'all' ? S.sectionScope : '');
+  if (scope) { var info = _scopeInfo(scope); if (info.type !== 'all') return { docNames: info.docNames, course: null }; }
+  return null;
+}
+function _statusLine(am) {
+  var ctx = _statusContext();
+  var allowed = ctx ? (ctx.docNames.length ? _aiAllowedForDocs(ctx.docNames) : !!(ctx.course && ctx.course.ai === 'allowed')) : false;
+  if (ctx && !allowed) return { state: 'off', text: 'AI off for this course', detail: 'Nothing from this course is sent to an AI provider.' };
+  if (ctx && allowed && am && hasKey(am.prov)) return { state: 'on', text: 'AI on · asks before sending', detail: 'This course allows AI; material leaves this Mac only when you ask for help.' };
+  return { state: 'local', text: 'On this Mac', detail: 'Your notes and cards are stored on this Mac.' };
 }
 
 function render() {
@@ -12285,8 +12338,8 @@ async function genQuiz() {
       discarded = got.discarded; unattributed = got.unattributed || 0;
       queue = queue.concat(got.fresh);
     } catch(e) {
-      if (!queue.length) { toast('Question generation failed: ' + e.message); hideSpin(); render(); return; }
-      toast('New questions were not generated (' + String(e.message).slice(0, 80) + '); continuing with ' + queue.length + ' from your bank.');
+      if (!queue.length) { toast(_failText('New questions', e, 'No questions were added.')); hideSpin(); render(); return; }
+      toast('New questions were not made (' + _plainError(e).why + '). The quiz continues with ' + queue.length + ' from your bank.');
     }
   }
   _bankMarkServed(queue.filter(function(q) { return q.bankKey; }).map(function(q) { return { key: q.bankKey, qid: q.bankQid }; }), now);
@@ -12531,12 +12584,12 @@ async function focusFollowUp() {
       parse: function(raw) { return validItems(unwrapStructuredOutput(pj(raw)), ['question','answer'], ['hint','topic','sourceSection','sourceDoc','level']); },
     });
     var fixed = _validateAndFixSections(items);
-    if (!fixed.length) { toast('Could not generate a follow-up — try again.'); return; }
+    if (!fixed.length) { toast('No usable follow-up came back. Nothing was changed; retry when ready.'); return; }
     var followUp = Object.assign({ id: Date.now() }, fixed[0]);
     // Insert right after the current question, then advance to it.
     S.queue.splice(S.qi + 1, 0, followUp);
     nextQ();
-  } catch(e) { toast('Follow-up failed: ' + e.message); }
+  } catch(e) { toast(_failText('The follow-up question', e)); }
   finally { hideSpin(); }
 }
 
@@ -12557,7 +12610,7 @@ async function practiceWeakTopic(topic) {
     });
     S.queue = _validateAndFixSections(pwItems).map(function(q, i) { return Object.assign({ id: Date.now()+i }, q); });
     S.qi = 0; S.ans = ''; S.result = null; _gradingStream = null;
-  } catch(e) { toast('Question generation failed: ' + e.message); }
+  } catch(e) { toast(_failText('New questions', e, 'No questions were added.')); }
   finally { hideSpin(); render(); }
 }
 
@@ -12601,7 +12654,7 @@ async function genCloze() {
       return Object.assign({ id: Date.now() + i, type: 'cloze', question: q.sentence }, q);
     });
     S.qi = 0; S.ans = ''; S.result = null; S.missedQOffer = null; _hintShown = false;
-  } catch(e) { toast('Cloze generation failed: ' + e.message); }
+  } catch(e) { toast(_failText('Cloze cards', e, 'No cards were added.')); }
   finally { hideSpin(); render(); }
 }
 
@@ -12658,7 +12711,7 @@ async function genCards() {
     saveCards();
     if (newCards.length) toast(newCards.length + ' new card' + (newCards.length > 1 ? 's' : '') + ' added.');
     else toast('No new cards (all were already in your deck).');
-  } catch(e) { toast('Flashcard generation failed: ' + e.message); }
+  } catch(e) { toast(_failText('Card drafting', e, 'No cards were added.')); }
   finally { hideSpin(); render(); }
 }
 
@@ -12732,7 +12785,7 @@ async function genMap() {
     });
     S.cmap = { nodes: nodes, edges: edges };
     S.cmapSel = null; LM.sel = null; LM.canvas = null; saveCmap();
-  } catch(e) { toast('Map generation failed: ' + e.message); }
+  } catch(e) { toast(_failText('The concept map', e, 'The previous map is kept.')); }
   finally { hideSpin(); render(); }
 }
 
@@ -12762,7 +12815,7 @@ async function genSubjects() {
     });
     saveSubjects();
     toast('Courses suggested. New courses start as manual only — allow AI per course in Courses.');
-  } catch(e) { toast('Subject organization failed: ' + e.message); }
+  } catch(e) { toast(_failText('Organising by course', e, 'Your documents and courses are unchanged.')); }
   finally { hideSpin(); render(); }
 }
 
@@ -13240,7 +13293,7 @@ async function importBackup(file) {
     toast(S.restoreNotice + ' (also shown in Settings)');
     render();
   } catch(e) {
-    toast('Import failed: ' + e.message);
+    toast('Import failed: ' + e.message)  // C25-T4: restore errors already say what is safe ("Nothing was restored") and which record to fix;
     if (typeof _storageNoticeSync === 'function') { _storageNoticeSync(); render(); }
   }
 }

@@ -25,7 +25,7 @@ const ctx = {
 vm.createContext(ctx);
 for (const n of ['_trimQuantLog', '_mergeQuantLog', '_mergeItemStats', '_quantMergeFromStorage', '_greExposureRecords',
   '_greExposureQueue', '_greExposureFlush', '_greBackupPrefs', '_applyGREPrefs', 'saveQuantLog', 'logQuantSession',
-  '_quantLogOnPageHide', '_quantItemKey', '_sameBankContent', 'importQuantProblemBank', 'parseQuantBank',
+  '_quantLogOnPageHide', '_quantItemKey', '_sameBankContent', 'importQuantProblemBank', '_failText', '_plainError', 'parseQuantBank',
   '_quantItemFromObject', '_quantList', '_quantRawEntryCount', 'saveQuantBanks', '_quantLogId', '_quantOutputDelta', '_isGREBank', '_isGRESession', 'resetQuantLog']) {
   vm.runInContext(grab(n), ctx);
 }

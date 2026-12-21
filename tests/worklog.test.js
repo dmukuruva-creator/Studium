@@ -144,7 +144,7 @@ function ok(name, condition, detail) {
   install('metaHTML'); install('renderWorklogOps');
   context.S.workDraft = null; context.S.workLog = [{ ...valid, export_state: 'error', export_error: 'disk unavailable' }];
   const ops = context.renderWorklogOps();
-  ok('Progress exposes record identity and retry state', ops.includes('wl_123') && ops.includes('Retry 1') && ops.includes('System/metrics/worklog.jsonl'));
+  ok('Progress exposes record identity and retry state', ops.includes('wl_123') && ops.includes('Retry 1') && ops.includes('weekly metrics') && !ops.includes('worklog.jsonl'));  // C25-T4: no file names in user-visible text
 
   console.log('\nworklog.test.js: ' + passed + ' passed, ' + failed + ' failed\n');
   process.exit(failed ? 1 : 0);

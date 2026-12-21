@@ -453,7 +453,8 @@ test('C18-T3 Settings states the contract honestly', () => {
 test('C18-T4 the active-model indicator is a labelled, focusable button', () => {
   const src = grab('rebuildTopbar');
   assert.doesNotMatch(src, /<div title="Active: /);
-  assert.match(src, /<button type="button" class="tb-model" title="Active model · open Settings" aria-label="Active model: ' \+ esc\(am\.name\) \+ ' — open Settings"/);
+  // C25-T4: the indicator became the status line; it is still a labelled button to Settings.
+  assert.match(src, /<button type="button" class="tb-model" title="' \+ esc\(status\.detail\) \+ ' Open Settings to change it\." aria-label="' \+ esc\(status\.text \+ '\. ' \+ status\.detail\) \+ ' Open Settings\."/);
 });
 
 function gqStubs(onGenerate, section) {
