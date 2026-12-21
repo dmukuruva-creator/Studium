@@ -427,6 +427,56 @@ const focus = (w) => focusName(w.doc);
     assert(!raw.length, 'raw provider errors still toasted: ' + raw.slice(0, 3).join(' | '));
   });
 
+  // ── T5: focus in one click ────────────────────────────────────────────────────────────────
+  const tasks404 = (u) => /\/tasks\/today/.test(u) ? Promise.resolve({ ok: false, status: 404, json: async () => ({ error: 'Task source not found: TODAY.md' }) })
+    : /\/worklog\/export/.test(u) ? Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true }) }) : Promise.reject(new Error('no network in tests'));
+  // d6a650e: the chip opened a form that required a task, lane and project before Start (ST-6).
+  await t('T5 one activation starts a 25-minute focus block', async () => {
+    const w = await boot({ fetch: tasks404 });
+    const chip = w.$('#topbar-pomo button');
+    assert(chip && chip.getAttribute('onclick') === 'pomoQuickStart()', 'the first control does not start focus: ' + (chip && chip.getAttribute('onclick')));
+    chip.focus(); w.run(chip.getAttribute('onclick'));
+    assert(w.run('S.pomo.running') === true && w.run('S.pomo.mode') === 'focus', 'not running');
+    assert(w.run('S.pomo.remainingMs') === 25 * 60000 && w.run('S.workDraft.planned_min') === 25, 'not a 25-minute block');
+    assert(w.run('S.workDraft.unbound') === true && w.run('_validateWorkDraft(S.workDraft)') === true, 'draft is not a valid unbound block');
+  });
+  await t('T1 focus 9/10 start focus → the running timer', async () => {
+    const w = await boot({ fetch: tasks404 });
+    const chip = w.$('#pomo-quick'); assert(chip, 'no one-click start');
+    chip.focus(); w.run('pomoQuickStart()');
+    assert(focus(w) === '#pomo-chip', 'focus on ' + focus(w));
+  });
+  // d6a650e: a 404 task source rendered "Task source not found: TODAY.md" in the panel.
+  await t('T5 a missing task source is silent', async () => {
+    const w = await boot({ fetch: tasks404 });
+    w.run('pomoTogglePanel()'); await settle(40);
+    const idle = w.$('#topbar-pomo').textContent;
+    assert(!/TODAY\.md|not found|could not/i.test(idle), 'error text in the idle panel: ' + idle.slice(0, 200));
+    w.run('pomoQuickStart()'); w.run("workOpenCloseout('abandoned')"); await settle(40);
+    const panel = w.$('#topbar-pomo').textContent;
+    assert(w.run('S.workTasksState') === 'absent', 'state ' + w.run('S.workTasksState'));
+    assert(!/TODAY\.md|not found|could not/i.test(panel) && !w.$('#topbar-pomo .ink-warn'), 'error text rendered: ' + panel.slice(0, 200));
+    assert(/Log this block/.test(panel), 'no Log this block step');
+  });
+  await t('T5 Log this block exports the same Worklog record; Do not log records nothing and undoes', async () => {
+    const posts = [];
+    const w = await boot({ fetch: (u, o) => { if (/\/worklog\/export/.test(u)) posts.push(JSON.parse(o.body)); return tasks404(u, o); } });
+    w.run('pomoQuickStart()'); w.run("workOpenCloseout('abandoned')"); await settle(20);
+    w.$('#work-focus').value = '4'; w.$('#work-task').value = 'Problem set 4'; w.$('#work-lane').value = w.run('WORK_LANES[0]'); w.$('#work-project').value = 'MATH 71';
+    w.run('workFinishCloseout()'); await settle(40);
+    assert(posts.length === 1, 'exports: ' + posts.length);
+    const rec = posts[0];
+    w.c.__rec = rec;
+    assert(w.run('_validateWorkRecord(__rec).ok') === true && !('unbound' in rec), 'record shape changed: ' + Object.keys(rec).join(','));
+    assert(rec.task === 'Problem set 4' && rec.project === 'MATH 71' && rec.src === 'adhoc' && rec.status === 'abandoned' && rec.focus === 4, JSON.stringify(rec));
+    w.run('pomoQuickStart()'); w.run("workOpenCloseout('completed')"); await settle(20);
+    const id = w.run('S.workDraft.id');
+    w.run('workDiscardBlock()');
+    assert(w.run('S.workDraft') === null && w.run('S.workLog.length') === 1 && posts.length === 1, 'a discarded block was logged');
+    w.run('UI_ACTIONS.uiUndo([' + JSON.parse(w.doc.querySelector('#toast [data-act="uiUndo"]').getAttribute('data-args'))[0] + '])');
+    assert(w.run('S.workDraft && S.workDraft.id') === id, 'undo did not restore the block');
+  });
+
   console.log('c25-contract.test.js: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

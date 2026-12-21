@@ -11191,8 +11191,10 @@ function _validateWorkDraft(raw) {
     && ['running', 'paused', 'closeout'].indexOf(raw.status) >= 0
     && !!raw.ts_start && !isNaN(new Date(raw.ts_start).getTime())
     && Number(raw.planned_min) >= 1 && Number(raw.planned_min) <= 1440
-    && !!String(raw.task || '').trim() && WORK_LANES.indexOf(raw.lane) >= 0
-    && !!String(raw.project || '').trim();
+    // C25-T5: a block started in one click is unbound until "Log this block"; it carries no
+    // task yet. The Worklog record itself is still validated in full (_validateWorkRecord).
+    && (raw.unbound === true ? !raw.task && !raw.lane && !raw.project
+      : !!String(raw.task || '').trim() && WORK_LANES.indexOf(raw.lane) >= 0 && !!String(raw.project || '').trim());
 }
 function _restoreWorkDraft(draft, nowMs) {
   if (!_validateWorkDraft(draft)) return null;
@@ -11359,11 +11361,13 @@ async function loadWorkTasks(force) {
   try {
     var response = await fetch('/tasks/today', { headers: { 'Accept': 'application/json' } });
     var payload = await response.json().catch(function() { return {}; });
+    // C25-T5: no task source is an ordinary state, not an error; nothing is shown for it.
+    if (response.status === 404) { S.workTasks = []; S.workTasksState = 'absent'; renderPomo(); return; }
     if (!response.ok) throw new Error(payload.error || ('HTTP ' + response.status));
     S.workTasks = Array.isArray(payload.tasks) ? payload.tasks : [];
     S.workTasksState = 'ready';
   } catch (error) {
-    S.workTasks = []; S.workTasksState = 'error'; S.workTasksError = error.message || 'Could not read TODAY.md';
+    S.workTasks = []; S.workTasksState = 'error'; S.workTasksError = 'Today\'s task list could not be read, so pick the task by hand.';
   }
   renderPomo();
 }
@@ -11381,31 +11385,54 @@ function workSelectTask() {
   }
   [taskEl, laneEl, projectEl].forEach(function(el) { if (el) el.disabled = !!task; });
 }
-function workStartBound() {
-  if (S.workDraft) return;
+// C25-T5 (ST-6): focus in one click. The block starts at once with no task; what it was for
+// is asked when it ends ("Log this block"), and only a logged block reaches the Worklog.
+function pomoQuickStart() {
+  if (S.workDraft || S.pomo.running) return false;
+  var now = Date.now();
+  var draft = {
+    id: 'wl_' + now + '_' + Math.floor(Math.random() * 1000000), kind: 'pomodoro', status: 'paused', unbound: true,
+    ts_start: new Date(now).toISOString(), planned_min: S.pomoCfg.focus || 25,
+    elapsed_before_ms: 0, run_started_ms: 0, pauses: 0,
+    task_id: '', task: '', lane: '', project: '', src: 'adhoc', est_min: null,
+    quant_seen_ids: (S.quantLog || []).map(_quantLogId),
+  };
+  if (!_validateWorkDraft(draft)) { toast('Focus length must be a whole number of minutes from 1 to 180. Set it in the timer options, then start.'); return false; }
+  S.workDraft = draft;
+  S.pomo.mode = 'focus'; S.pomo.remainingMs = draft.planned_min * 60000;
+  _saveWorkState();
+  // Focus stays on the timer the user just started (the panel's Pause, or the chip).
+  if (!S.pomoOpen && typeof _uiFocusAfter === 'function') _uiFocusAfter('#pomo-chip');
+  return pomoStart();
+}
+// Binds an unbound block from the Log this block fields. Returns false (and says why) if the
+// task, lane or project is missing.
+function _workBindFromForm(draft) {
   var select = document.getElementById('work-task-select');
   var taskId = select && select.value !== 'adhoc' ? select.value : '';
-  var chosen = taskId ? S.workTasks.find(function(item) { return item.id === taskId; }) : null;
+  var chosen = taskId ? (S.workTasks || []).find(function(item) { return item.id === taskId; }) : null;
   var task = chosen ? chosen.task : ((document.getElementById('work-task') || {}).value || '').trim();
   var lane = chosen ? chosen.lane : ((document.getElementById('work-lane') || {}).value || '');
   var project = chosen ? chosen.project : ((document.getElementById('work-project') || {}).value || '').trim();
-  var estRaw = ((document.getElementById('work-est') || {}).value || '').trim();
-  if (!task || WORK_LANES.indexOf(lane) < 0 || !project) { toast('Choose a task, lane, and project before starting.'); return; }
-  var est = estRaw ? Number(estRaw) : null;
-  if (est !== null && (!isFinite(est) || est < 1 || est > 1440)) { toast('Estimate must be 1–1440 minutes.'); return; }
-  var now = Date.now();
-  S.workDraft = {
-    id: 'wl_' + now + '_' + Math.floor(Math.random() * 1000000), kind: 'pomodoro', status: 'paused',
-    ts_start: new Date(now).toISOString(), planned_min: S.pomoCfg.focus || 25,
-    elapsed_before_ms: 0, run_started_ms: 0, pauses: 0,
-    task_id: taskId, task: task, lane: lane, project: project,
-    src: chosen ? 'TODAY.md' : 'adhoc', est_min: est,
-    quant_seen_ids: (S.quantLog || []).map(_quantLogId),
-  };
-  // C23 audit S1/R3: never start a session the reload path would refuse to restore.
-  if (!_validateWorkDraft(S.workDraft)) { S.workDraft = null; toast('Focus length must be a whole number of minutes from 1 to 180. Set it above, then start.'); return; }
-  S.pomo.mode = 'focus'; S.pomo.remainingMs = S.workDraft.planned_min * 60000;
-  _saveWorkState(); pomoStart();
+  if (!task || WORK_LANES.indexOf(lane) < 0 || !project) { toast('Name the task, lane and project to log this block. Nothing has been lost; the block is still here.'); return false; }
+  draft.task_id = taskId; draft.task = task; draft.lane = lane; draft.project = project;
+  draft.src = chosen ? 'TODAY.md' : 'adhoc';
+  delete draft.unbound;
+  return true;
+}
+// Ends a block without logging it; Undo brings it back for 8 seconds (R3).
+function workDiscardBlock() {
+  var draft = S.workDraft;
+  if (!draft || draft.status !== 'closeout') return;
+  var before = { draft: JSON.parse(JSON.stringify(draft)), mode: S.pomo.mode, round: S.pomo.round, remainingMs: S.pomo.remainingMs };
+  var nx = _pomoNext('focus', S.pomo.round, S.pomoCfg);
+  S.workDraft = null; S.pomo.mode = nx.mode; S.pomo.round = nx.round; S.pomo.remainingMs = _pomoDuration(nx.mode);
+  _saveWorkState(); renderPomo();
+  if (typeof _uiUndo === 'function') _uiUndo('Block not logged.', function() {
+    if (S.workDraft) return false;
+    S.workDraft = before.draft; S.pomo.mode = before.mode; S.pomo.round = before.round; S.pomo.remainingMs = before.remainingMs;
+    _saveWorkState(); renderPomo(); return true;
+  });
 }
 function _workPauseAt(nowMs) {
   if (!S.workDraft || S.workDraft.status !== 'running') return;
@@ -11422,6 +11449,8 @@ function workOpenCloseout(status) {
   S.workDraft.closeout_status = status === 'completed' ? 'completed' : 'abandoned';
   _captureQuantOutput(S.workDraft, S.quantLog);
   S.pomo.remainingMs = Math.max(0, S.workDraft.planned_min * 60000 - (S.workDraft.elapsed_before_ms || 0));
+  // C25-T5: an unbound block asks what it was for; today's task list is fetched now, silently.
+  if (S.workDraft.unbound) { S.pomoOpen = true; if (S.workTasksState === 'idle' && typeof loadWorkTasks === 'function') loadWorkTasks(); }
   _saveWorkState(); renderPomo();
 }
 function _workNumber(id) {
@@ -11433,6 +11462,7 @@ function workFinishCloseout() {
   if (!draft || draft.status !== 'closeout') return;
   var focus = _workNumber('work-focus');
   if (focus < 1 || focus > 5) { toast('Choose a focus rating from 1 to 5.'); return; }
+  if (draft.unbound) { var bound = JSON.parse(JSON.stringify(draft)); if (!_workBindFromForm(bound)) return; draft = bound; }
   var now = Date.now();
   var record = {
     id: draft.id, kind: 'pomodoro', status: draft.closeout_status || 'completed',
@@ -11450,7 +11480,7 @@ function workFinishCloseout() {
       quant_session_ids: ((draft.quant_output || {}).quant_session_ids || []).slice(),
     },
   };
-  if (!_finalizeWorkRecord(record)) { toast('Close-out is incomplete or this session was already logged.'); return; }
+  if (!_finalizeWorkRecord(record)) { toast('This block was not logged: the close-out is incomplete or the block was already logged. The block is still here.'); return; }
   if (record.status === 'completed') {
     S.pomoLog = S.pomoLog || [];
     S.pomoLog.push({ ts: now, min: record.actual_min, workId: record.id });
@@ -11460,7 +11490,7 @@ function workFinishCloseout() {
   var id = record.id, nx = _pomoNext('focus', S.pomo.round, S.pomoCfg);
   S.workDraft = null; S.pomo.mode = nx.mode; S.pomo.round = nx.round;
   S.pomo.remainingMs = _pomoDuration(nx.mode); _saveWorkState();
-  toast(record.status === 'completed' ? 'Focus logged. Exporting to System metrics…' : 'Partial work logged honestly. Exporting…');
+  toast(record.status === 'completed' ? 'Block logged. Sending it to your weekly metrics.' : 'Partial block logged. Sending it to your weekly metrics.');
   render(); exportWorkRecord(id);
 }
 function pomoStart() {
@@ -11500,7 +11530,7 @@ function pomoSkip() {
 function _pomoComplete() {
   _pomoClear(); S.pomo.running = false;
   var doneMode = S.pomo.mode;
-  if (doneMode === 'focus' && S.workDraft) { S.workDraft.elapsed_before_ms = S.workDraft.planned_min * 60000; workOpenCloseout('completed'); if (S.pomoCfg.sound) _pomoBeep(true); toast('Focus complete — add a quick close-out.'); return; }
+  if (doneMode === 'focus' && S.workDraft) { S.workDraft.elapsed_before_ms = S.workDraft.planned_min * 60000; var unbound = !!S.workDraft.unbound; workOpenCloseout('completed'); if (S.pomoCfg.sound) _pomoBeep(true); toast(unbound ? 'Focus block done. Log what it was for, or choose Do not log.' : 'Focus block done. Add a short close-out.'); return; }
   var nx = _pomoNext(doneMode, S.pomo.round, S.pomoCfg);
   S.pomo.mode = nx.mode; S.pomo.round = nx.round; S.pomo.remainingMs = _pomoDuration(nx.mode);
   if (S.pomoCfg.sound) _pomoBeep(doneMode === 'focus');
@@ -11525,7 +11555,7 @@ function _pomoBeep(isFocusEnd) {
 function pomoTogglePanel() {
   S.pomoOpen = !S.pomoOpen;
   if (S.pomoOpen && S.attnOpen) { S.attnOpen = false; rebuildTopbar(); } else { renderPomo(); }
-  if (S.pomoOpen && S.pomo.mode === 'focus' && !S.workDraft && S.workTasksState === 'idle') loadWorkTasks();
+  if (S.pomoOpen && S.workDraft && S.workDraft.status === 'closeout' && S.workTasksState === 'idle') loadWorkTasks();
 }
 function pomoClosePanel() { if (S.pomoOpen) { S.pomoOpen = false; renderPomo(); } }
 // C23-T1 (B2): focus-session length, persisted in S.pomoCfg.focus. Whole minutes, 1 to 180;
@@ -11554,6 +11584,18 @@ function _pomoRing(size, stroke, mode, frac) {
     + '<circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="var(--hairline)" stroke-width="' + stroke + '"/>'
     + '<circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="' + _pomoColor(mode) + '" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" style="transition:stroke-dashoffset .25s linear"/></svg>';
 }
+function _workBindFieldsHTML() {
+  var taskOpts = '<option value="adhoc">Ad-hoc task</option>' + (S.workTasks || []).map(function(task) {
+    return '<option value="' + esc(task.id) + '">' + esc(task.id + ' · ' + task.task) + '</option>';
+  }).join('');
+  var health = S.workTasksState === 'error' ? '<p class="small-label ink-warn mb-6">' + esc(S.workTasksError) + ' <button class="btn bg btn-sm" onclick="loadWorkTasks(true)">Retry</button></p>' : '';
+  return health
+    + ((S.workTasks || []).length ? '<select class="inp mb-6" id="work-task-select" aria-label="Task from today\'s list" onchange="workSelectTask()">' + taskOpts + '</select>' : '')
+    + '<input class="inp mb-6" id="work-task" maxlength="500" placeholder="Task" aria-label="Task">'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px"><select class="inp" id="work-lane" aria-label="Lane">'
+    + '<option value="">Lane…</option>' + WORK_LANES.map(function(lane) { return '<option value="' + lane + '">' + lane + '</option>'; }).join('') + '</select>'
+    + '<input class="inp" id="work-project" maxlength="500" placeholder="Project" aria-label="Project"></div>';
+}
 function renderPomo() {
   var el = document.getElementById('topbar-pomo'); if (!el) return;
   var preserveIds = ['work-task-select', 'work-task', 'work-lane', 'work-project', 'work-est', 'work-focus', 'work-problems', 'work-correct', 'work-proofs', 'work-pages', 'work-cards', 'work-note'];
@@ -11561,7 +11603,14 @@ function renderPomo() {
   preserveIds.forEach(function(id) { var field = document.getElementById(id); if (field) preserved[id] = field.value; });
   // frac = fraction of time REMAINING → ring is full at start and depletes (pomotroid style)
   var rem = _pomoRemaining(), total = _pomoDuration(S.pomo.mode), frac = total ? rem / total : 0, col = _pomoColor(S.pomo.mode);
-  var mini = '<button class="pomo-chip" onclick="pomoTogglePanel()" aria-haspopup="dialog" aria-expanded="' + (S.pomoOpen ? 'true' : 'false') + '" title="Pomodoro — ' + POMO_MODES[S.pomo.mode] + (S.pomo.running ? ' (running)' : '') + '" aria-label="Pomodoro ' + POMO_MODES[S.pomo.mode] + ' ' + _pomoFormat(rem) + '">'
+  // C25-T5: when nothing is running, the chip itself starts a focus block; Options opens the panel.
+  var idle = S.pomo.mode === 'focus' && !S.workDraft && !S.pomo.running;
+  if (idle) {
+    var mins = esc(String(S.pomoCfg.focus || 25));
+    var mini = '<button class="pomo-chip" id="pomo-quick" onclick="pomoQuickStart()" title="Start a ' + mins + '-minute focus block" aria-label="Start a ' + mins + '-minute focus block">'
+      + '<span class="pomo-mode-lbl">' + POMO_MODES[S.pomo.mode] + '</span><span class="pomo-time">Start · ' + _pomoFormat(rem) + '</span></button>'
+      + '<button class="pomo-chip pomo-opt" onclick="pomoTogglePanel()" aria-haspopup="dialog" aria-expanded="' + (S.pomoOpen ? 'true' : 'false') + '">Options</button>';
+  } else var mini = '<button class="pomo-chip" id="pomo-chip" onclick="pomoTogglePanel()" aria-haspopup="dialog" aria-expanded="' + (S.pomoOpen ? 'true' : 'false') + '" title="Pomodoro — ' + POMO_MODES[S.pomo.mode] + (S.pomo.running ? ' (running)' : '') + '" aria-label="Pomodoro ' + POMO_MODES[S.pomo.mode] + ' ' + _pomoFormat(rem) + '">'
     + '<span class="pomo-mode-lbl">' + POMO_MODES[S.pomo.mode] + '</span>'
     + '<span class="pomo-time">' + (S.pomo.running ? '' : 'Start · ') + _pomoFormat(rem) + '</span></button>';
   var panel = '';
@@ -11576,8 +11625,9 @@ function renderPomo() {
         ? '<p style="font-family:var(--sans);font-size:13px;color:var(--ok);margin-bottom:7px">Auto-joined ' + quantOutput.quant_session_ids.length + ' Quant session' + (quantOutput.quant_session_ids.length === 1 ? '' : 's') + (quantOutput.drill_topic ? ' · ' + esc(quantOutput.drill_topic) : '') + '. Counts remain editable.</p>'
         : '';
       workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:12px;margin-top:8px;text-align:left">'
-        + '<p class="sh" style="margin-bottom:5px">' + (S.workDraft.closeout_status === 'abandoned' ? 'Log partial work' : 'Close out focus') + '</p>'
-        + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-2);margin-bottom:10px">' + esc(S.workDraft.task) + ' · ' + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + '</p>'
+        + '<p class="sh" style="margin-bottom:5px">' + (S.workDraft.unbound ? 'Log this block' : S.workDraft.closeout_status === 'abandoned' ? 'Log partial work' : 'Close out focus') + '</p>'
+        + (S.workDraft.unbound ? _workBindFieldsHTML()
+          : '<p style="font-family:var(--sans);font-size:14px;color:var(--text-2);margin-bottom:10px">' + esc(S.workDraft.task) + ' · ' + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + '</p>')
         + quantJoin
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px">'
         + '<input class="inp" id="work-focus" type="number" min="1" max="5" placeholder="Focus 1–5" aria-label="Focus rating 1 to 5">'
@@ -11587,30 +11637,22 @@ function renderPomo() {
         + '<input class="inp" id="work-pages" type="number" min="0" placeholder="Pages" aria-label="Pages completed">'
         + '<input class="inp" id="work-cards" type="number" min="0" placeholder="Cards" aria-label="Cards reviewed"></div>'
         + '<input class="inp mb-8" id="work-note" maxlength="2000" placeholder="Optional output note" aria-label="Output note">'
-        + '<button class="btn bp" style="width:100%" onclick="workFinishCloseout()">Save &amp; export</button></div>';
+        + '<button class="btn bp" style="width:100%" onclick="workFinishCloseout()">' + (S.workDraft.unbound ? 'Log this block' : 'Save &amp; export') + '</button>'
+        + (S.workDraft.unbound ? '<button class="btn bg btn-sm" style="width:100%;margin-top:6px" onclick="workDiscardBlock()">Do not log</button>' : '') + '</div>';
+    } else if (S.pomo.mode === 'focus' && S.workDraft && S.workDraft.unbound) {
+      workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:10px;margin-top:8px;text-align:left">'
+        + '<p class="small-label">You choose what this block was for when it ends. ' + (S.workDraft.pauses || 0) + ' pause' + ((S.workDraft.pauses || 0) === 1 ? '' : 's') + '</p>'
+        + '<button class="btn bg btn-sm" style="margin-top:8px" onclick="workOpenCloseout(\'abandoned\')">End block now</button></div>';
     } else if (S.pomo.mode === 'focus' && S.workDraft) {
       workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:10px;margin-top:8px;text-align:left">'
         + '<p class="small-label">Bound to <b class="ink-primary">' + esc(S.workDraft.task) + '</b><br>'
         + esc(S.workDraft.lane) + ' / ' + esc(S.workDraft.project) + ' · ' + (S.workDraft.pauses || 0) + ' pause' + ((S.workDraft.pauses || 0) === 1 ? '' : 's') + '</p>'
         + '<button class="btn bg btn-sm" style="margin-top:8px;color:var(--warn)" onclick="workOpenCloseout(\'abandoned\')">Abandon &amp; log partial</button></div>';
     } else if (S.pomo.mode === 'focus') {
-      var taskOpts = '<option value="adhoc">Ad-hoc task</option>' + (S.workTasks || []).map(function(task) {
-        return '<option value="' + esc(task.id) + '">' + esc(task.id + ' · ' + task.task) + '</option>';
-      }).join('');
-      var taskHealth = S.workTasksState === 'loading' ? 'Loading TODAY.md…'
-        : S.workTasksState === 'error' ? '<span class="ink-warn">' + esc(S.workTasksError) + '</span> <button class="btn bg btn-sm" onclick="loadWorkTasks(true)">Retry</button>'
-        : (S.workTasks.length ? S.workTasks.length + ' dispatched task' + (S.workTasks.length === 1 ? '' : 's') + ' available' : 'Use an ad-hoc binding');
       workBlock = '<div style="border-top:1px solid var(--hairline);padding-top:12px;margin-top:8px;text-align:left">'
         + '<label class="study-label mb-8" for="pomo-focus-len">Focus length (minutes)<input class="inp" id="pomo-focus-len" type="number" min="1" max="180" step="1" value="' + esc(S.pomoCfg.focus || 25) + '" onchange="pomoSetFocusLength(this.value)"></label>'
-        + '<p class="sh mb-8">Bind focus to work</p>'
-        + '<select class="inp mb-6" id="work-task-select" onchange="workSelectTask()">' + taskOpts + '</select>'
-        + '<input class="inp mb-6" id="work-task" maxlength="500" placeholder="Task">'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px"><select class="inp" id="work-lane">'
-        + '<option value="">Lane…</option>' + WORK_LANES.map(function(lane) { return '<option value="' + lane + '">' + lane + '</option>'; }).join('') + '</select>'
-        + '<input class="inp" id="work-project" maxlength="500" placeholder="Project"></div>'
-        + '<input class="inp mb-8" id="work-est" type="number" min="1" max="1440" placeholder="Estimate in minutes (optional)">'
-        + '<p style="font-family:var(--sans);font-size:13px;color:var(--text-3);margin-bottom:8px">' + taskHealth + '</p>'
-        + '<button class="btn bp" style="width:100%" onclick="workStartBound()">Start bound focus</button></div>';
+        + '<button class="btn bp" style="width:100%" onclick="pomoQuickStart()">Start focus</button>'
+        + '<p class="small-label block-top">When the block ends you can log what it was for.</p></div>';
     }
     var pending = (S.workLog || []).filter(function(record) { return record.export_state !== 'exported'; }).length;
     var exportHealth = pending

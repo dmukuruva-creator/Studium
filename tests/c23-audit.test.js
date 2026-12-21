@@ -225,7 +225,8 @@ const PLAIN = { id: 10, front: 'Define a group.', back: 'Associative, identity, 
     assert(same(good.c.S.pomoCfg, { focus: 50, short: 10, long: 30, longEvery: 3, sound: false }), 'valid settings changed: ' + JSON.stringify(good.c.S.pomoCfg));
   });
   // 018c1e8: workStartBound built the draft from S.pomoCfg.focus and started it without validation.
-  await t('workStartBound never starts a session whose draft fails _validateWorkDraft', () => {
+  // C25-T5: the bound start became the one-click start (pomoQuickStart); the property is the same.
+  await t('the focus start never starts a session whose draft fails _validateWorkDraft', () => {
     function boundWorld(focus) {
       const fields = { 'work-task': { value: 'Problem set 4' }, 'work-lane': { value: 'math' }, 'work-project': { value: 'MATH 71' }, 'work-est': { value: '' } };
       const c = { S: { workDraft: null, workTasks: [], pomoCfg: { focus, short: 5, long: 15, longEvery: 4, sound: true }, pomo: { mode: 'focus', remainingMs: 0 }, quantLog: [] },
@@ -233,8 +234,9 @@ const PLAIN = { id: 10, front: 'Define a group.', back: 'Associative, identity, 
       c.toast = m => c.toasts.push(m); c.pomoStart = () => { c.started++; }; c._saveWorkState = () => { c.saved++; }; c._quantLogId = s => s.id;
       vm.createContext(c);
       vm.runInContext(between('var WORK_LANES =', '\n'), c);
-      ['_validateWorkDraft', 'workStartBound'].forEach(n => vm.runInContext(grab(n), c));
-      c.workStartBound();
+      ['_validateWorkDraft', 'pomoQuickStart'].forEach(n => vm.runInContext(grab(n), c));
+      c.S.pomo.running = false; c.pomoStart = () => { c.started++; return true; };
+      c.pomoQuickStart();
       return c;
     }
     for (const focus of [5000, 1441, -3, 'abc', XSS]) {

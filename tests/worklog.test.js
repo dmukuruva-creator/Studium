@@ -137,7 +137,8 @@ function ok(name, condition, detail) {
   ['_pomoFormat', '_pomoNext', '_pomoStats', '_pomoRemaining', '_pomoColor', '_pomoRing', 'renderPomo'].forEach(install);
   context.S.workDraft = null; context.S.workLog = []; context.S.pomo.running = false; context.S.pomo.remainingMs = 25 * 60000;
   context.renderPomo();
-  ok('focus UI requires task binding before start', topbar.innerHTML.includes('Bind focus to work') && topbar.innerHTML.includes('Start bound focus'));
+  // C25-T5: one control starts focus; the binding moved to Log this block at the end.
+  ok('focus UI starts in one control without a binding', topbar.innerHTML.includes('onclick="pomoQuickStart()"') && !topbar.innerHTML.includes('Start bound focus'));
   context.S.workDraft = { ...running, status: 'closeout', closeout_status: 'completed' };
   context.renderPomo();
   ok('expired focus renders explicit output closeout', topbar.innerHTML.includes('Close out focus') && topbar.innerHTML.includes('Save &amp; export'));
