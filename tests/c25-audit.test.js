@@ -474,6 +474,13 @@ const tasks404 = (u) => /\/tasks\/today/.test(u) ? Promise.resolve({ ok: false, 
     w.run("setTab('library')");
     assert(asked === 0 && w.run('S.tab') === 'library', 'asked ' + asked + ' time(s); tab ' + w.run('S.tab'));
   });
+  await t('C26 Enter on the session summary takes its suggested next learning step', async () => {
+    const w = await reviewing();
+    w.run('S.todayIdx = S.todayQ.length; render()');
+    assert(w.$('#summary-act'), 'summary next step missing');
+    await w.press('Enter', w.doc.body);
+    assert(!w.run('S.todayActive') && w.run("S.tab === 'library' && S.librarySection === 'cards' && S.newCardOpen"), 'Enter did not take the suggested learning action');
+  });
   await t('C26 navigation suspends an active review without a confirmation', async () => {
     const w = await reviewing();
     let asked = 0; w.c.confirm = () => { asked++; return false; };

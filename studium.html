@@ -5000,7 +5000,7 @@ function renderSessionSummary() {
 
   html += '<div class="actions">'
     + '<button class="btn bp" data-key="summary-next" onclick="endTodaySession()">Done</button>'
-    + '<button class="btn bg" data-key="summary-act"' + _act('summaryNext', [nextAct.kind]) + '>' + esc(nextAct.label) + '</button>'
+    + '<button id="summary-act" class="btn bg" data-key="summary-act"' + _act('summaryNext', [nextAct.kind]) + '>' + esc(nextAct.label) + '</button>'
     + '</div>';
   return html;
 }
@@ -14221,7 +14221,11 @@ document.addEventListener('DOMContentLoaded', async function() {
       var undoIds = Object.keys(_uiUndoFns).filter(function(id) { return _uiUndoKeep[id] > Date.now(); }).sort(function(a,b) { return Number(b)-Number(a); });
       if (undoIds.length) { e.preventDefault(); _uiUndoRun(undoIds[0]); return; }
     }
-    if (e.key === 'Enter' && S.tab === 'study' && S.todayActive && !typing && S.todayIdx >= S.todayQ.length) { e.preventDefault(); endTodaySession(); return; }
+    if (e.key === 'Enter' && S.tab === 'study' && S.todayActive && !typing && S.todayIdx >= S.todayQ.length) {
+      var next = document.getElementById('summary-act');
+      if (next) { try { e.preventDefault(); UI_ACTIONS.summaryNext(JSON.parse(next.getAttribute('data-args') || '[]')); } catch (err) {} }
+      return;
+    }
     if (e.key === 'Escape' && S.attnOpen) { e.preventDefault(); S.attnOpen = false; rebuildTopbar(); return; }
     if (e.key === 'Escape' && S.pomoOpen) { e.preventDefault(); S.pomoOpen = false; renderPomo(); return; }
     if (e.ctrlKey && e.key === 'Enter' && S.tab === 'study' && S.studyIntent === 'drill' && !S.weekPractice && !S.result && _gradingStream === null) { submitQ(); return; }
