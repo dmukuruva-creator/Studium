@@ -40,7 +40,7 @@ node tests/gre-recovery.test.js  # GRE book fetch recovery and retry
 node tests/hardening.test.js     # durability, merges, exposure export, bank wiring — 27
 node tests/math.test.js          # answer normalisation, $ pairing — 36
 node tests/sections.test.js      # heading discipline, list items, .tex markers — 42
-node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread — 26
+node tests/fsrs.test.js          # scheduler: lapse collapse + rating spread; undone rating restores FSRS exactly — 30
 node tests/models.test.js        # Anthropic request shape / sampling gate — 18
 node tests/persistence.test.js   # atomic IndexedDB replacement/ordering — 14
 node tests/backup.test.js        # complete validated restore — 22
@@ -63,7 +63,7 @@ node tests/session-integrity.test.js # exam/batch/draft session accounting, warn
 node tests/data-safety.test.js   # a failed read never erases a store; restore marker; prune; cross-tab; reviews — 35
 node tests/honest-surfaces.test.js # protected stores refuse up front; Worklog batch; leech acknowledgement — 15
 node tests/themes.test.js        # light/dark theme boot script (saved, system, storage blocked) — 14
-node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours come from theme tokens — 69
+node tests/theme-tokens.test.js  # both themes pass WCAG AA; render colours from tokens; three paper ramps and eight course hues — 80
 node tests/presentation.test.js  # new≠due + daily cap, routing ceiling, $ pairing, light Markdown, Focus notices — 71
 node tests/quant-pause.test.js   # Quant pause: paused quant cards leave every review path; FSRS untouched — 19
 node tests/ui-alignment.test.js  # control heights, lock badge, flashcard controls, mobile strips — 14
@@ -87,6 +87,7 @@ node tests/c23-features.test.js  # card task kind, rubric and source; attempt be
 node tests/c23-audit.test.js     # cycle 23 audit pins: pomoCfg bounds and escaping, attempt ids, week reveal, review journal — 15
 node tests/c24-client.test.js    # cycle 24 client pins: hostile ids refused, restore keeps AI routing, state keys, erase all data — 18
 node tests/c24-audit.test.js     # cycle 24 audit pins: cross-tab erase, failed erase, restore keeps fallback/OCR, review courseId, lint holes — 21
+node tests/c25-contract.test.js  # cycle 25 whole-app pins: keyed render and focus, response primitives and undo, warmth/motion, status line and microcopy, one-click focus, session reflection, context defaults — 38
 node tests/lint.js               # integrity gates — see below
 python3 tests/test_server_security.py   # SSRF / Host/Origin / body-cap
 python3 tests/test_worklog_server.py    # frozen tasks + idempotent JSONL export
@@ -124,6 +125,8 @@ argument) and fails if:
 7. an `_act('name', …)` names no entry of `UI_ACTIONS`, or a `UI_ACTIONS` entry is referenced by no
    literal `_act()` and is not in the lint's `DYNAMIC_ACTIONS` list (today `overrideScore` and
    `todayOverrideScore`, which `_overrideHTML` passes through a variable).
+8. any `text-transform:uppercase` appears, in CSS or in a rendered style attribute: labels are
+   sentence case (C25-T3).
 
 So when you add UI: declare every state key at the top level of `S`, give every element you query a
 matching `id`, and define every handler you reference. **An element that acts on data uses

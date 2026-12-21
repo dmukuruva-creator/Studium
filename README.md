@@ -4,14 +4,18 @@ Local, AI-optional study app for recall, understanding and application across su
 Quant preparation is one supported workflow. Current direction: [GOALS.md](GOALS.md);
 proposed proof-aware and general study improvements: [study plan](docs/PLAN_Study.md).
 
-The top-bar Pomodoro can also be bound to a dispatched or ad-hoc task. Its focus length is set in
-the panel, in whole minutes from 1 to 180 (default 25); a bound or running session keeps the length
-it started with. Completed and abandoned focus sessions are kept locally, remain visible in
+The top-bar timer starts a focus block in one click. When the block ends, **Log this block** asks
+what it was for (a task from today's list, if there is one, or an ad-hoc task, with lane and
+project); **Do not log** ends it without a record. Its focus length is set under **Options**, in
+whole minutes from 1 to 180 (default 25); a running block keeps the length it started with. Completed and abandoned focus sessions are kept locally, remain visible in
 Progress, and are exported idempotently to the canonical System metrics JSONL file. Studium reads task identity but never edits the task store.
 
 ## Study a week
 
-Import notes in **Library → Courses**, then confirm the suggested course and week. Each import
+Import notes in **Library → Courses** (a pasted note needs no title; its first line names it).
+When the open week or chosen course, or the only course you have, makes the course clear, the
+import is filed there at once and **Make a card** starts a card with that source and course;
+otherwise confirm the suggested course and week. Each import
 ends with one confirmation stating how many documents were imported and, if any, how many PDF
 pages read poorly; the details stay in the Library warning.
 Blank weeks stay unassigned; unit labels and documents spanning several weeks are supported.
@@ -148,7 +152,11 @@ To see a bundle's status without launching it: `./install_studium.sh --check --t
 2. Choose a study scope. **Today** explains its suggested next action; expand the mode
    chooser for alternatives and the specific reason any mode is unavailable.
 3. Use **Due / new** for scheduled reviews and unreviewed cards, or **All** to browse. Ratings update
-   scheduling and advance the Library selection.
+   scheduling and advance the Library selection. In Review, Space reveals and 1 to 4 rate; each
+   rating, card deletion and suspension can be undone for 8 seconds. A rating that could not be
+   saved is not counted: the card keeps its schedule and the review says so, with Retry. The
+   session summary says which cards moved between new, learning and review, when the next card
+   is due, and one next step. The streak is still recorded and kept in backups but not shown.
    A card may optionally carry a **task kind** (definition, proof, example or counterexample,
    application), a **rubric** and a **source** locator (for example a section and page). A card
    with a kind or a rubric is a task: its reference, rubric and source stay hidden until you submit
@@ -163,7 +171,8 @@ To see a bundle's status without launching it: `./install_studium.sh --check --t
    marked as assisted) rated Hard or better, attempts by task kind, and the share verified. Cards
    whose course was deleted are counted under "No course". These are self-reported counts, not a
    mastery score.
-6. Choose **Settings → Appearance** for Paper, Night, or Follow system. Review routing and
+6. Choose **Settings → Appearance** for Paper, Night, or Follow system. Paper uses a warm ramp
+   (Linen); `PAPER_RAMP` in the theme script selects one of two candidates, Vellum or Oat. Review routing and
    course permissions before using AI. Export a backup from Settings to keep a separate copy.
 
 ## Set up on another computer
@@ -239,6 +248,13 @@ Respect each course's AI policy; AI feedback is a model assessment, not ground t
 
 ### Courses and AI permission
 
+The top bar shows what happens to the material in front of you: **AI off for this course**,
+**AI on · asks before sending** (an AI-allowed course and a key for the chosen model), or **On
+this Mac**; the model itself is named in Settings.
+
+Each course has an identity colour (one of eight muted hues, assigned in creation order and
+changeable beside the course), shown as a thin rule, a dot and a chip next to its name.
+
 Library › **Courses · AI permission**: create a course, assign documents to it, and set it to
 **AI: manual only** (the default) or **AI: allowed** — only where that course's policy permits
 AI for personal study. Documents in no course are manual only. A manual-only course's notes and
@@ -281,8 +297,9 @@ python3 studium_server.py
 `Problem Bank/` folder); `STUDIUM_QUANT_PROBLEM_BANK` adds one more allowed bank folder. Environment variables
 apply to source-mode launches only; a double-clicked `Studium.app` uses the defaults.
 
-If `TODAY.md` is stale or does not match the frozen stable-ID format, Studium reports the format
-error and leaves ad-hoc binding available. Failed exports stay pending with a Retry control; they
+If there is no `TODAY.md`, nothing is shown and Log this block offers ad-hoc binding. If it is
+stale or does not match the frozen stable-ID format, Log this block says the list could not be
+read and leaves ad-hoc binding available. Failed exports stay pending with a Retry control; they
 are never reported as exported before the JSONL append is flushed.
 
 ### Operational environment settings
