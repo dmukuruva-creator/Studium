@@ -481,6 +481,17 @@ const tasks404 = (u) => /\/tasks\/today/.test(u) ? Promise.resolve({ ok: false, 
     await w.press('Enter', w.doc.body);
     assert(!w.run('S.todayActive') && w.run("S.tab === 'library' && S.librarySection === 'cards' && S.newCardOpen"), 'Enter did not take the suggested learning action');
   });
+  await t('C26 rating undo survives navigation and restores the same session card', async () => {
+    const w = await reviewing();
+    const id = w.run('S.todayQ[S.todayIdx].id');
+    await w.run('rateCard(' + id + ', 3)'); await settle(30);
+    assert(w.run('S.todayIdx') === 1, 'rating did not advance');
+    w.run("setTab('progress'); setTab('settings'); setTab('library'); resumeReviewSession()");
+    assert(w.run('S.todayIdx') === 1 && w.run('S.todayActive'), 'session position changed on return');
+    const undo = undoBtn(w); assert(undo, 'rating undo was cleared during navigation');
+    await w.run('_uiUndoRun(' + JSON.parse(undo.getAttribute('data-args'))[0] + ')'); await settle(30);
+    assert(w.run('S.todayIdx') === 0 && w.run('S.todayActive'), 'undo did not restore the card and session position');
+  });
   await t('C26 navigation suspends an active review without a confirmation', async () => {
     const w = await reviewing();
     let asked = 0; w.c.confirm = () => { asked++; return false; };

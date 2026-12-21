@@ -230,6 +230,8 @@ input.inp{height:42px}
 #toast{position:fixed;bottom:24px;right:24px;z-index:500;display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:min(360px,calc(100vw - 48px))}
 .toast{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--control);border-radius:0;padding:10px 16px;font-family:var(--sans);font-size:15px;line-height:20px;color:var(--text)}
 .toast-act{flex-shrink:0}
+#toast.session-offset{bottom:calc(78px + env(safe-area-inset-bottom))}
+@media(max-width:600px){#toast.session-offset{bottom:calc(132px + env(safe-area-inset-bottom))}}
 .ui-saved{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:12px 0;font-family:var(--sans);font-size:15px;line-height:20px;color:var(--text)}
 .ui-check{display:inline-block;width:6px;height:11px;margin:0 4px 3px 2px;border:solid var(--ok);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .ui-fail{margin:12px 0;padding:12px 16px;border:1px solid var(--bad);font-family:var(--sans);font-size:15px;line-height:20px;color:var(--text)}
@@ -4659,7 +4661,7 @@ async function rateCard(cardId, ratingNum, opts) {
     // C25-T2 (R3): one undo, for 8 seconds, restores the card's exact previous state.
     if (typeof _uiUndo === 'function') _uiUndo('Rated ' + ['', 'Again', 'Hard', 'Good', 'Easy'][ratingNum] + '.', function() {
       return _undoRating({ cardId: cardId, rating: ratingNum, snapshot: snapshot, reviewId: review.id, review: review, reviewSaved: reviewSaved, session: sessionBefore, idxAfter: idxAfter, attempt: attemptBefore });
-    });
+    }, { keep: true });
     return true;
   } catch(e) {
     toast(_failText('The rating', e, 'The card keeps its previous schedule.'));
@@ -6070,7 +6072,7 @@ function renderReader(doc) {
       + '<div class="rich math-rich">' + _mathNormalize(x.content) + '</div></section>';
   }).join('');
   var suggestion = !course ? _suggestCourseForDoc(doc) : null;
-  var suggestHTML = suggestion ? '<p class="help" role="status">' + (suggestion.course ? 'Suggested from the note title: ' + esc(suggestion.course.name) + ' (manual only).' : 'No course match. Create a manual-only course from this title?')
+  var suggestHTML = suggestion ? '<p class="help" role="status">' + (suggestion.course ? 'Suggested from the note title: ' + esc(suggestion.course.name) + (suggestion.course.ai === 'allowed' ? ' (this course already allows AI).' : ' (manual only).') : 'No course match. Create a manual-only course from this title?')
     + '<button class="btn bg btn-sm"' + _act('acceptCourseSuggestion', [doc.name]) + '>' + (suggestion.course ? 'Use this course' : 'Create manual-only course') + '</button></p>' : '';
   return '<button class="btn bg btn-sm back-link" onclick="closeReader()">&#x2190; Library</button>'
     + '<div class="surface-head"><div><h1 class="ph clip-wrap">' + esc(doc.name) + '</h1>'
@@ -12162,6 +12164,8 @@ function _renderReviewSessionBar() {
   if (!bar) return;
   var active = !!(S.todayActive || S.reviewSuspended);
   bar.classList.toggle('active', active);
+  var toastHost = document.getElementById('toast');
+  if (toastHost) toastHost.classList.toggle('session-offset', active);
   var app = document.getElementById('app');
   if (app) app.classList.toggle('session-active', active);
   if (!active) return;
